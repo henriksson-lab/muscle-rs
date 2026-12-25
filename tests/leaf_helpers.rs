@@ -18,12 +18,6 @@ use std::sync::Mutex;
 static RNG_TEST_LOCK: Mutex<()> = Mutex::new(());
 static GLOBAL_STATE_TEST_LOCK: Mutex<()> = Mutex::new(());
 
-#[cfg(unix)]
-unsafe extern "C" {
-    fn tmpfile() -> *mut CppFile;
-    fn fclose(stream: *mut CppFile) -> i32;
-}
-
 fn original_muscle_bin() -> Option<String> {
     if let Ok(path) = std::env::var("MUSCLE_CPP_BIN") {
         if std::path::Path::new(&path).is_file() {
@@ -3857,14 +3851,6 @@ fn platform_helpers_have_cpp_shape() {
     free_buffer(&mut io_buffer);
     assert_eq!(io_buffer.len(), 32_000);
     assert_eq!(io_buffer.capacity(), original_capacity);
-    #[cfg(unix)]
-    unsafe {
-        let file = tmpfile();
-        assert!(!file.is_null());
-        assert_eq!(alloc_buffer_cpp_literal(file), 0);
-        assert_eq!(alloc_buffer_cpp_literal(file), 0);
-        assert_eq!(fclose(file), 0);
-    }
     reset_pcb();
     mysleep_l952(0);
     mysleep_l957(0);

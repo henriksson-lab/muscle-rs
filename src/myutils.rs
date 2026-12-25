@@ -233,64 +233,6 @@ pub fn alloc_buffer() -> Vec<u8> {
 
 const MY_IO_BUFSIZ: usize = 32_000;
 
-#[cfg(unix)]
-#[repr(C)]
-pub struct CppFile {
-    _private: [u8; 0],
-}
-
-#[cfg(unix)]
-unsafe extern "C" {
-    fn fileno(stream: *mut CppFile) -> i32;
-    fn setvbuf(stream: *mut CppFile, buffer: *mut i8, mode: i32, size: usize) -> i32;
-}
-
-#[cfg(unix)]
-static CPP_IO_BUFFERS: std::sync::OnceLock<std::sync::Mutex<Vec<Option<Vec<u8>>>>> =
-    std::sync::OnceLock::new();
-
-/// Mirrors C++ `AllocBuffer(FILE*)` for callers that own a C stdio stream.
-///
-/// # Safety
-///
-/// `file` must be either null or a valid live C `FILE *`. The installed
-/// descriptor buffer is retained for process lifetime, matching the C++ static
-/// `g_IOBuffers` table.
-#[cfg(unix)]
-#[track_caller]
-pub unsafe fn alloc_buffer_cpp_literal(file: *mut CppFile) -> i32 {
-    if file.is_null() {
-        return 0;
-    }
-    let fd = unsafe { fileno(file) };
-    if !(0..256).contains(&fd) {
-        return 0;
-    }
-    let buffers = CPP_IO_BUFFERS.get_or_init(|| {
-        let mut buffers = Vec::with_capacity(256);
-        buffers.resize_with(256, || None);
-        std::sync::Mutex::new(buffers)
-    });
-    let mut buffers = buffers.lock().unwrap();
-    if buffers[fd as usize].is_none() {
-        buffers[fd as usize] = Some(vec![0; MY_IO_BUFSIZ]);
-    }
-    let buffer = buffers[fd as usize].as_mut().unwrap();
-    unsafe { setvbuf(file, buffer.as_mut_ptr().cast::<i8>(), 0, MY_IO_BUFSIZ) }
-}
-
-#[cfg(not(unix))]
-#[repr(C)]
-pub struct CppFile {
-    _private: [u8; 0],
-}
-
-#[cfg(not(unix))]
-#[track_caller]
-pub unsafe fn alloc_buffer_cpp_literal(_file: *mut CppFile) -> i32 {
-    0
-}
-
 /// Mirrors the compiled C++ `FreeBuffer(FILE*)`, whose body is disabled.
 #[track_caller]
 pub fn free_buffer(_buffer: &mut Vec<u8>) {}
@@ -603,72 +545,20 @@ pub fn read_all_stdio_file64_l476(f: &mut std::fs::File) -> Vec<byte> {
 /// Opens `file_name`, truncates the probed size to 32 bits, and reads that many bytes.
 #[track_caller]
 pub fn read_all_stdio_file32(file_name: &str) -> Vec<byte> {
-    #[cfg(unix)]
-    {
-        use std::ffi::CString;
-        use std::os::raw::{c_char, c_int, c_void};
-
-        unsafe extern "C" {
-            fn open(pathname: *const c_char, flags: c_int) -> c_int;
-            fn lseek(fd: c_int, offset: i64, whence: c_int) -> i64;
-            fn read(fd: c_int, buf: *mut c_void, count: usize) -> isize;
-            fn close(fd: c_int) -> c_int;
-        }
-
-        const O_RDONLY: c_int = 0;
-        const SEEK_SET: c_int = 0;
-        const SEEK_END: c_int = 2;
-
-        let c_file_name = CString::new(file_name)
-            .unwrap_or_else(|_| panic!("ReadAllStdioFile:Cannot open {file_name}"));
-        let h = unsafe { open(c_file_name.as_ptr(), O_RDONLY) };
-        if h < 0 {
-            panic!("ReadAllStdioFile:Cannot open {file_name}");
-        }
-        let file_size64 = unsafe { lseek(h, 0, SEEK_END) };
-        #[cfg(not(target_os = "macos"))]
-        if file_size64 == -1 {
-            panic!("ReadAllStdioFile:Error seeking {file_name}");
-        }
-        let file_size = file_size64 as uint32;
-        let st_bytes = file_size as usize;
-        if st_bytes as i64 != i64::from(file_size) {
-            panic!("ReadAllStdioFile: off_t overflow");
-        }
-        let mut buffer = vec![0; st_bytes];
-        unsafe {
-            lseek(h, 0, SEEK_SET);
-        }
-        let n = unsafe { read(h, buffer.as_mut_ptr().cast::<c_void>(), st_bytes) };
-        if n != isize::try_from(file_size).unwrap_or(isize::MAX) {
-            panic!(
-                "ReadAllStdioFile, Error reading {file_name}, attempted {} got {}",
-                file_size, n
-            );
-        }
-        unsafe {
-            close(h);
-        }
-        return buffer;
-    }
-
-    #[cfg(not(unix))]
-    {
-        let mut f = std::fs::File::open(file_name)
-            .unwrap_or_else(|_| panic!("ReadAllStdioFile:Cannot open {file_name}"));
-        let file_size = std::io::Seek::seek(&mut f, std::io::SeekFrom::End(0))
-            .unwrap_or_else(|_| panic!("ReadAllStdioFile:Error seeking {file_name}"))
-            as uint32;
-        set_stdio_file_pos(&mut f, 0);
-        let mut buffer = vec![0; file_size as usize];
-        std::io::Read::read_exact(&mut f, &mut buffer).unwrap_or_else(|_| {
-            panic!(
-                "ReadAllStdioFile, Error reading {file_name}, attempted {} got short read",
-                file_size
-            )
-        });
-        buffer
-    }
+    let mut f = std::fs::File::open(file_name)
+        .unwrap_or_else(|_| panic!("ReadAllStdioFile:Cannot open {file_name}"));
+    let file_size = std::io::Seek::seek(&mut f, std::io::SeekFrom::End(0))
+        .unwrap_or_else(|_| panic!("ReadAllStdioFile:Error seeking {file_name}"))
+        as uint32;
+    set_stdio_file_pos(&mut f, 0);
+    let mut buffer = vec![0; file_size as usize];
+    std::io::Read::read_exact(&mut f, &mut buffer).unwrap_or_else(|_| {
+        panic!(
+            "ReadAllStdioFile, Error reading {file_name}, attempted {} got short read",
+            file_size
+        )
+    });
+    buffer
 }
 
 /// Seeks to `pos` and writes `buffer` to `f`.
