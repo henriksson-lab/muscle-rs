@@ -40,7 +40,9 @@ where
     FAlignMSAsFlat: FnMut(&str, &MultiSequence, &MultiSequence, uint, &mut String) -> f32,
 {
     let msa_file_names = read_strings_from_file(list_file_name);
-    assert!(msa_file_names.len() > 1);
+    if !(msa_file_names.len() > 1) {
+        myassertfail("MSACount > 1", "pprogt.cpp", 30);
+    }
 
     let mut pp = PProg {
         target_pair_count: target_pair_count.unwrap_or(2000),

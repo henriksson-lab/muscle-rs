@@ -184,6 +184,14 @@ where
     assert!(!output_file_name.is_empty());
     let mut sequences = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut sequences, input_file_name, true);
+    // Same input checks as -align (show_seq_stats); upstream divides by
+    // zero or asserts on these.
+    if sequences.seqs.is_empty() {
+        die("No sequences in input file");
+    }
+    if let Some(seq) = sequences.seqs.iter().find(|s| s.char_vec.is_empty()) {
+        die(&format!("Empty sequence >{}", seq.label));
+    }
     let _ = progress_log_input_summary(input_file_name, &sequences);
     set_global_input_ms(&sequences);
     let is_nucleo = multi_sequence_guess_is_nucleo(&sequences);

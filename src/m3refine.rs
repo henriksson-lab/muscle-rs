@@ -4,8 +4,9 @@ use crate::*;
 
 /// Normalize a vector of sequence weights so they sum to 1.
 pub fn normalize_weights(seq_weights: &mut [f32]) {
-    let n = seq_weights.len();
-    assert!(n > 0);
+    if seq_weights.is_empty() {
+        myassertfail("N > 0", "m3refine.cpp", 7);
+    }
     let mut sum = 0.0;
     for &weight in seq_weights.iter() {
         sum += weight;
@@ -158,7 +159,9 @@ where
 {
     let mut msa = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut msa, input_file_name, false);
-    assert!(multi_sequence_is_aligned(&msa));
+    if !multi_sequence_is_aligned(&msa) {
+        myassertfail("MSA.IsAligned()", "m3refine.cpp", 131);
+    }
     let seq_count = msa.seqs.len() as uint;
 
     let mut labels = Vec::new();

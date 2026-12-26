@@ -118,7 +118,9 @@ pub fn multi_sequence_load_mfa_l99(
 
 /// Return the column count of an aligned `MultiSequence`; panic if not aligned.
 pub fn multi_sequence_get_col_count(ms: &MultiSequence) -> uint {
-    assert!(multi_sequence_is_aligned(ms));
+    if !multi_sequence_is_aligned(ms) {
+        myassertfail("IsAligned()", "multisequence.cpp", 144);
+    }
     ms.seqs[0].char_vec.len() as uint
 }
 

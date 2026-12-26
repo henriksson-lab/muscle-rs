@@ -6,7 +6,9 @@ use crate::*;
 #[track_caller]
 pub fn validate_join_order(indexes1: &[uint], indexes2: &[uint]) {
     let join_count = indexes1.len() as uint;
-    assert!(indexes2.len() as uint == join_count);
+    if !(indexes2.len() as uint == join_count) {
+        myassertfail("SIZE(Indexes2) == JoinCount", "guidetreejoinorder.cpp", 11);
+    }
 
     let leaf_count = join_count + 1;
     let node_count = 2 * leaf_count - 1;
@@ -20,14 +22,36 @@ pub fn validate_join_order(indexes1: &[uint], indexes2: &[uint]) {
     for join_index in 0..join_count {
         let index1 = indexes1[join_index as usize];
         let index2 = indexes2[join_index as usize];
-        assert!(index1 != index2);
-        assert!(index1 < node_count);
-        assert!(index2 < node_count);
+        if !(index1 != index2) {
+            myassertfail("Index1 != Index2", "guidetreejoinorder.cpp", 25);
+        }
+        if !(index1 < node_count) {
+            myassertfail("Index1 < NodeCount", "guidetreejoinorder.cpp", 26);
+        }
+        if !(index2 < node_count) {
+            myassertfail("Index2 < NodeCount", "guidetreejoinorder.cpp", 27);
+        }
 
-        assert!(!used[index1 as usize]);
-        assert!(!used[index2 as usize]);
-        assert!(pending.contains(&index1));
-        assert!(pending.contains(&index2));
+        if !(!used[index1 as usize]) {
+            myassertfail("Used[Index1] == false", "guidetreejoinorder.cpp", 29);
+        }
+        if !(!used[index2 as usize]) {
+            myassertfail("Used[Index2] == false", "guidetreejoinorder.cpp", 30);
+        }
+        if !(pending.contains(&index1)) {
+            myassertfail(
+                "Pending.find(Index1) != Pending.end()",
+                "guidetreejoinorder.cpp",
+                31,
+            );
+        }
+        if !(pending.contains(&index2)) {
+            myassertfail(
+                "Pending.find(Index2) != Pending.end()",
+                "guidetreejoinorder.cpp",
+                32,
+            );
+        }
 
         let join_node_index = leaf_count + join_index;
         used[index1 as usize] = true;
@@ -37,7 +61,9 @@ pub fn validate_join_order(indexes1: &[uint], indexes2: &[uint]) {
         pending.remove(&index2);
         pending.insert(join_node_index);
     }
-    assert!(pending.len() == 1);
+    if !(pending.len() == 1) {
+        myassertfail("SIZE(Pending) == 1", "guidetreejoinorder.cpp", 42);
+    }
     let mut used_count = 0_u32;
     let mut not_used_count = 0_u32;
     for node_index in 0..node_count {
@@ -48,7 +74,9 @@ pub fn validate_join_order(indexes1: &[uint], indexes2: &[uint]) {
         }
     }
     assert!(used_count == node_count - 1);
-    assert!(not_used_count == 1);
+    if !(not_used_count == 1) {
+        myassertfail("NotUsedCount == 1", "guidetreejoinorder.cpp", 52);
+    }
 }
 
 /// Returns the leaf label whose entry in the map equals `index`.

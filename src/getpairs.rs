@@ -33,13 +33,14 @@ pub fn get_all_pairs_l18(count1: uint, count2: uint) -> (Vec<uint>, Vec<uint>) {
 /// Returns up to `target_pair_count` random (or all) pairs from two index ranges.
 #[track_caller]
 pub fn get_pairs(count1: uint, count2: uint, target_pair_count: uint) -> (Vec<uint>, Vec<uint>) {
-    let all_pair_count = count1 * count2;
-    if target_pair_count == uint::MAX || all_pair_count < target_pair_count * 3 / 2 {
+    // uint arithmetic wraps as in C++.
+    let all_pair_count = count1.wrapping_mul(count2);
+    if target_pair_count == uint::MAX || all_pair_count < target_pair_count.wrapping_mul(3) / 2 {
         return get_all_pairs_l18(count1, count2);
     }
 
     let mut pair_set = std::collections::BTreeSet::new();
-    let max_counter = target_pair_count * 10;
+    let max_counter = target_pair_count.wrapping_mul(10);
     let mut counter = 0;
     while counter < max_counter && (pair_set.len() as uint) < target_pair_count {
         counter += 1;
@@ -52,6 +53,8 @@ pub fn get_pairs(count1: uint, count2: uint, target_pair_count: uint) -> (Vec<ui
     }
 
     let pair_count = pair_set.len() as uint;
-    assert!(pair_count > target_pair_count / 2);
+    if pair_count <= target_pair_count / 2 {
+        myassertfail("PairCount > TargetPairCount/2", "getpairs.cpp", 60);
+    }
     pair_set.into_iter().unzip()
 }

@@ -102,6 +102,11 @@ pub fn super4_split_big_mfa_random(
     split_mfas: &mut Vec<MultiSequence>,
 ) {
     split_mfas.clear();
+    // Upstream uses -paircount as the max cluster size; 0 makes the loop
+    // below allocate empty clusters forever.
+    if max_size == 0 {
+        die("-paircount must be > 0");
+    }
     let input_seq_count = input_mfa.seqs.len() as uint;
     assert!(input_seq_count > max_size);
     let mut output_seq_count = 0;

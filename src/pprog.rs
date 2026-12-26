@@ -65,6 +65,18 @@ pub fn read_strings_from_file(file_name: &str) -> Vec<String> {
     strings
 }
 
+/// Reads all of `file_name` as text (lossy UTF-8); dies like C++
+/// `OpenStdioFile` when the name is empty or the file cannot be opened.
+#[track_caller]
+pub fn read_text_file_or_die(file_name: &str) -> String {
+    if file_name.is_empty() {
+        die("Missing input file name");
+    }
+    let bytes = std::fs::read(file_name)
+        .unwrap_or_else(|e| die(&format!("Cannot open {file_name}, {}", errno_msg(&e))));
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
 /// Swaps `X` and `Y` columns of a `B/X/Y` PProg path (leaving `B` unchanged).
 pub fn invert_path(path: &str) -> String {
     let mut inverted_path = String::new();
@@ -195,17 +207,29 @@ pub fn p_prog_get_msa_label(pp: &PProg, index: uint) -> &str {
 /// Stores `msa` as MSA `index`.
 #[track_caller]
 pub fn p_prog_set_msa(pp: &mut PProg, index: uint, msa: &MultiSequence) {
-    assert!((index as usize) < pp.msas.len());
+    if !((index as usize) < pp.msas.len()) {
+        myassertfail("Index < SIZE(m_MSAs)", "pprog.cpp", 141);
+    }
     pp.msas[index as usize] = Some(msa.clone());
 }
 
 /// Sets the label for MSA `index`, registering it in the label-to-index map.
 #[track_caller]
 pub fn p_prog_set_msa_label(pp: &mut PProg, index: uint, label: &str) {
-    assert!((index as usize) < pp.msa_labels.len());
-    assert!(pp.msa_labels[index as usize].is_empty());
+    if !((index as usize) < pp.msa_labels.len()) {
+        myassertfail("Index < SIZE(m_MSALabels)", "pprog.cpp", 148);
+    }
+    if !(pp.msa_labels[index as usize].is_empty()) {
+        myassertfail("m_MSALabels[Index].empty()", "pprog.cpp", 149);
+    }
     pp.msa_labels[index as usize] = label.to_string();
-    assert!(!pp.msa_label_to_index.contains_key(label));
+    if !(!pp.msa_label_to_index.contains_key(label)) {
+        myassertfail(
+            "m_MSALabelToIndex.find(Label) == m_MSALabelToIndex.end()",
+            "pprog.cpp",
+            151,
+        );
+    }
     pp.msa_label_to_index.insert(label.to_string(), index);
 }
 
@@ -258,7 +282,9 @@ pub fn p_prog_load_ms_as(pp: &mut PProg, file_names: &[String]) -> bool {
     pp.msa_labels.clear();
 
     pp.input_msa_count = file_names.len() as uint;
-    assert!(pp.input_msa_count > 1);
+    if !(pp.input_msa_count > 1) {
+        myassertfail("m_InputMSACount > 1", "pprog.cpp", 201);
+    }
 
     let total_msa_count = 2 * pp.input_msa_count - 1;
     pp.msas.resize(total_msa_count as usize, None);
@@ -283,7 +309,9 @@ pub fn p_prog_load_ms_as(pp: &mut PProg, file_names: &[String]) -> bool {
         if msa_index == 0 {
             is_nucleo = is_nuc;
         } else {
-            assert_eq!(is_nucleo, is_nuc);
+            if !(is_nucleo == is_nuc) {
+                myassertfail("IsNucleo == IsNuc", "pprog.cpp", 220);
+            }
         }
 
         let msa_label = get_base_name(file_name);
@@ -574,14 +602,16 @@ pub fn cmd_pprog<FAlignMSAsFlat>(
 where
     FAlignMSAsFlat: FnMut(&str, &MultiSequence, &MultiSequence, uint, &mut String) -> f32,
 {
-    let text = std::fs::read_to_string(list_file_name).expect("failed to read PProg file list");
+    let text = read_text_file_or_die(list_file_name);
     let msa_file_names = text
         .lines()
         .map(str::trim)
         .filter(|line| !line.is_empty())
         .map(ToString::to_string)
         .collect::<Vec<_>>();
-    assert!(msa_file_names.len() > 1);
+    if !(msa_file_names.len() > 1) {
+        myassertfail("MSACount > 1", "pprog.cpp", 441);
+    }
 
     let mut pp = PProg {
         target_pair_count: 2000,

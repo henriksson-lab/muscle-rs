@@ -162,14 +162,16 @@ pub fn cmd_pprog2<FAlignMSAsFlat>(
 where
     FAlignMSAsFlat: FnMut(&str, &MultiSequence, &MultiSequence, uint, &mut String) -> f32,
 {
-    let text = std::fs::read_to_string(list_file_name).expect("failed to read PProg2 file list");
+    let text = read_text_file_or_die(list_file_name);
     let msa_file_names = text
         .lines()
         .map(str::trim)
         .filter(|line| !line.is_empty())
         .map(ToString::to_string)
         .collect::<Vec<_>>();
-    assert!(msa_file_names.len() > 1);
+    if !(msa_file_names.len() > 1) {
+        myassertfail("MSACount > 1", "pprog2.cpp", 85);
+    }
 
     let mut pp = PProg {
         target_pair_count: 2000,
@@ -187,7 +189,7 @@ where
     });
     init_probcons();
 
-    let joins_text = std::fs::read_to_string(joins_file_name).expect("failed to read joins file");
+    let joins_text = read_text_file_or_die(joins_file_name);
     let mut indexes1 = Vec::new();
     let mut indexes2 = Vec::new();
     for line in joins_text
@@ -196,7 +198,9 @@ where
         .filter(|line| !line.is_empty())
     {
         let fields = split(line, '\t');
-        assert_eq!(fields.len(), 2);
+        if !(fields.len() == 2) {
+            myassertfail("SIZE(Fields) == 2", "pprog2.cpp", 105);
+        }
         indexes1.push(str_to_uint_l1278(&fields[0], false));
         indexes2.push(str_to_uint_l1278(&fields[1], false));
     }

@@ -14,10 +14,18 @@ pub fn p_prog_align_ms_as_flat(
 ) -> f32 {
     let seq_count1 = msa1.seqs.len() as uint;
     let seq_count2 = msa2.seqs.len() as uint;
-    assert!(seq_count1 > 0);
-    assert!(seq_count2 > 0);
-    assert!(multi_sequence_is_aligned(msa1));
-    assert!(multi_sequence_is_aligned(msa2));
+    if seq_count1 == 0 {
+        myassertfail("SeqCount1 > 0", "alnmsasflat.cpp", 10);
+    }
+    if seq_count2 == 0 {
+        myassertfail("SeqCount2 > 0", "alnmsasflat.cpp", 11);
+    }
+    if !multi_sequence_is_aligned(msa1) {
+        myassertfail("MSA1.IsAligned()", "alnmsasflat.cpp", 13);
+    }
+    if !multi_sequence_is_aligned(msa2) {
+        myassertfail("MSA2.IsAligned()", "alnmsasflat.cpp", 14);
+    }
 
     let col_count1 = multi_sequence_get_col_count(msa1);
     let col_count2 = multi_sequence_get_col_count(msa2);

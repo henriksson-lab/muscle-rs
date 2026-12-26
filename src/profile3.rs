@@ -83,7 +83,9 @@ pub fn profile3_from_msa(
     for w in seq_weights.iter().take(seq_count) {
         sum_weights += *w;
     }
-    assert!(sum_weights > 0.9 && sum_weights < 1.1);
+    if !(sum_weights > 0.9 && sum_weights < 1.1) {
+        myassertfail("SumWeights > 0.9 && SumWeights < 1.1", "profile3.cpp", 75);
+    }
 
     prof.pps.clear();
     prof.pps.reserve(col_count as usize);
