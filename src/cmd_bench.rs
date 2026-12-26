@@ -22,13 +22,18 @@ where
     bench.show_progress = true;
     let msa_count = bench.inputs.len() as uint;
 
-    bench_run(&mut bench, ap, false, run_case);
-    bench_t_cs_to_file(&bench, tsv_out_file_name);
-
+    // C++ cmd_bench.cpp forces quiet during the run, then clears it for
+    // the summary (shown even with -quiet). Scoped here so a library or
+    // test caller gets its quiet state back.
+    with_quiet(true, || {
+        bench_run(&mut bench, ap, false, run_case);
+        bench_t_cs_to_file(&bench, tsv_out_file_name);
+    });
     let log = format!(
         "AvgQ={:.3} AvgTC={:.3} N={}\n",
         bench.mean_q, bench.mean_tc, msa_count
     );
+    with_quiet(false, || progress_log(&log));
     (bench, log)
 }
 
@@ -51,6 +56,8 @@ where
     bench.show_progress = true;
     let msa_count = bench.inputs.len() as uint;
 
+    // C++ cmd_bench.cpp sets quiet for the rest of the command.
+    let saved_quiet = set_quiet(true);
     let mut tsv = String::new();
     if !tsv_out_file_name.is_empty() {
         tsv.push_str("BLOSUM\tParamSet\tQ\tTC\tPerturbSeed\tDelta\n");
@@ -104,10 +111,18 @@ where
                 bench_run(&mut bench, &ap, false, &mut run_case);
 
                 let delta_s = format_g3(delta);
-                log.push_str(&format!(
+                // C++ printf()s one line to stdout and Log()s another
+                // (two spaces after the colon field).
+                println!(
+                    "BLOSUM{pct_id}:{n} perturb={perturb_seed} delta={delta_s:>7} AvgQ={:.4} AvgTC={:.4} N={msa_count}",
+                    bench.mean_q, bench.mean_tc
+                );
+                let line = format!(
                     "BLOSUM{pct_id}:{n}  perturb={perturb_seed} delta={delta_s:>7} AvgQ={:.4} AvgTC={:.4} N={msa_count}\n",
                     bench.mean_q, bench.mean_tc
-                ));
+                );
+                crate::log(&line);
+                log.push_str(&line);
                 if !tsv_out_file_name.is_empty() {
                     tsv.push_str(&format!(
                         "{pct_id}\t{n}\t{:.5}\t{:.5}\t{perturb_seed}\t{delta_s}\n",
@@ -118,6 +133,7 @@ where
         }
     }
 
+    set_quiet(saved_quiet);
     let tsv_written = if tsv_out_file_name.is_empty() {
         None
     } else {

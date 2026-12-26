@@ -178,9 +178,20 @@ where
         bench.mean_q = sum_q / counter as f64;
         bench.mean_tc = sum_tc / counter as f64;
     }
+    // C++ bench.cpp:194-210 prints progress to stdout. The time-based
+    // in-place "[n / N]" lines are omitted (wall-clock dependent).
+    if bench.show_progress {
+        println!();
+    }
 
     bench.mean_q = sum_q / msa_count as f64;
     bench.mean_tc = sum_tc / msa_count as f64;
+    if bench.show_progress {
+        println!(
+            "  AvgQ={:6.4} AvgTC={:6.4} N={msa_count}",
+            bench.mean_q, bench.mean_tc
+        );
+    }
     bench.final_score = bench.mean_q + bench.mean_tc;
     bench.final_score
 }

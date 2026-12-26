@@ -15997,7 +15997,8 @@ fn sweep_specs_and_gap_stripping_match_cpp_logic() {
     assert!(!sweep_calls[0].3);
     assert_eq!(sweep_calls[0].6, 2);
     assert!(saw_streamed_sweep_fev);
-    assert!(sweep_log.contains("Top params:"));
+    // The returned text is what C++ printf()s; LogTop goes to the log only.
+    assert!(!sweep_log.contains("Top params:"));
     assert_eq!(std::fs::read_to_string(&sweep_fev).unwrap(), sweep_fev_text);
     std::fs::remove_dir_all(&sweep_root).unwrap();
 
@@ -16053,8 +16054,10 @@ fn sweep_specs_and_gap_stripping_match_cpp_logic() {
     assert_eq!(spatter_s2.param_names, vec!["gapopen", "center"]);
     assert!(saw_streamed_spatter_output1);
     assert!(saw_streamed_spatter_fev);
-    assert!(spatter_log.contains("Warmup done"));
-    assert!(spatter_log.contains("Top params:"));
+    // "Warmup done" is ProgressLog()ged and LogTop goes to the log only;
+    // neither is part of the printf() text returned here.
+    assert!(!spatter_log.contains("Warmup done"));
+    assert!(!spatter_log.contains("Top params:"));
     assert!(spatter_log.contains("  gapopen="));
     assert_ne!(spatter_log.find("gapopen="), Some(0));
     assert_eq!(

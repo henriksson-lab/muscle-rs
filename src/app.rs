@@ -758,7 +758,7 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
         "labels2randomchaintree" => &["output"],
         "relabel" => &["labels2", "output"],
         "resample" => &["output", "max_gap_fract", "minconf", "replicates"],
-        "perturbhmm" => &["nt", "amino"],
+        "perturbhmm" => &["nt"],
         "sw" => &[],
         "swmasm" => &["query", "output"],
         "swmasm_seq" => &["input", "input2", "output"],
@@ -1634,7 +1634,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
                 (files, log)
             },
         );
-        log
+        // Already emitted (Progress / ProgressLog / Warning) as it happened.
+        let _ = log;
+        String::new()
     } else if let Some(input_file_name) = &cli.profalign {
         let (_hp, _msa) = cmd_profalign(
             input_file_name,
@@ -1662,11 +1664,11 @@ pub fn main_with_args(raw_args: Vec<String>) {
             },
             |mpc, pair_index| mpc_flat_calc_posterior(mpc, pair_index),
         );
-        if paths.is_empty() {
-            String::new()
-        } else {
-            format!("{}\n", paths.join("\n"))
+        // C++ profseq.cpp:94 `Log("%s\n", Path)`: log file only.
+        for path in &paths {
+            crate::log(&format!("{path}\n"));
         }
+        String::new()
     } else if let Some(input_file_name) = &cli.build_prof3 {
         let mut ap = M3AlnParams::default();
         let _ = m3_aln_params_set_from_cmd_line(
@@ -1689,7 +1691,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
             &ap.subst_mx_letter,
             ap.gap_open,
         );
-        log
+        // C++ `Prof.LogMe(&MSA)` writes the profile table to the log only.
+        crate::log(&log);
+        String::new()
     } else if let Some(input_file_name) = &cli.profprof3 {
         let mut ap = M3AlnParams::default();
         let _ = m3_aln_params_set_from_cmd_line(
@@ -1706,7 +1710,8 @@ pub fn main_with_args(raw_args: Vec<String>) {
             None,
             cli.treeiters,
         );
-        let (_msa, _prof1, _prof2, _prof12_msa, _prof12_path, _diff_count, log) = cmd_profprof3(
+        // Logs / ProgressLogs internally; C++ writes nothing to stdout.
+        let (_msa, _prof1, _prof2, _prof12_msa, _prof12_path, _diff_count, _log) = cmd_profprof3(
             input_file_name,
             cli.input2.as_deref().unwrap_or(""),
             cli.output.as_deref().unwrap_or(""),
@@ -1720,7 +1725,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
                 align_two_profs_given_path(prof1, w1, prof2, w2, subst_mx_letter, gap_open, path)
             },
         );
-        log
+        String::new()
     } else if let Some(input_file_name) = &cli.protdists {
         // The returned text is the -output file contents.
         let _ = cmd_protdists_threaded(
@@ -1810,9 +1815,11 @@ pub fn main_with_args(raw_args: Vec<String>) {
         );
         String::new()
     } else if let Some(input_file_name) = &cli.perturbhmm {
-        assert!(!cli.nt || !cli.amino);
+        // C++ reads only opt(nt) (-amino is reported as not used) and
+        // ProgressLogs each iteration; nothing goes to stdout.
         let iters = str_to_uint_l1278(input_file_name, false);
-        cmd_perturbhmm(iters, cli.nt)
+        let _ = cmd_perturbhmm(iters, cli.nt);
+        String::new()
     } else if let Some(input_file_name) = &cli.sw {
         // C++ sw.cpp writes this text with Log() only.
         log_out(cmd_sw(input_file_name))
@@ -1848,7 +1855,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
         );
         String::new()
     } else if let Some(input_file_name) = &cli.newbench_selectpfams {
-        cmd_newbench_selectpfams(input_file_name, cli.output.as_deref().unwrap_or(""))
+        // The returned rows are the -output file contents, not stdout.
+        let _ = cmd_newbench_selectpfams(input_file_name, cli.output.as_deref().unwrap_or(""));
+        String::new()
     } else if let Some(input_file_name) = &cli.msaselfscore3 {
         let mut ap = M3AlnParams::default();
         let _ = m3_aln_params_set_from_cmd_line(
@@ -1867,7 +1876,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
         );
         let (_prof, _self_score, log) =
             cmd_msaselfscore3(input_file_name, &ap.subst_mx_letter, ap.gap_open);
-        log
+        // Logs / ProgressLogs internally; C++ writes nothing to stdout.
+        let _ = log;
+        String::new()
     } else if let Some(input_file_name) = &cli.muscle3 {
         let (_msa, _tree) = cmd_muscle3(
             input_file_name,
@@ -2079,7 +2090,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
                 (qs.q as f64, qs.tc as f64)
             },
         );
-        log
+        // Logs / ProgressLogs internally; C++ writes nothing to stdout.
+        let _ = log;
+        String::new()
     } else if let Some(input_file_name) = &cli.bench_blosums {
         let (_bench, log, _tsv) = cmd_bench_blosums(
             input_file_name,
@@ -2127,17 +2140,21 @@ pub fn main_with_args(raw_args: Vec<String>) {
                 (qs.q as f64, qs.tc as f64)
             },
         );
-        log
+        // Logs / ProgressLogs internally; C++ writes nothing to stdout.
+        let _ = log;
+        String::new()
     } else if let Some(input_file_name) = &cli.m3ensemble {
         assert!(cli.n.is_none());
         if cli.output.as_deref().unwrap_or("").is_empty() {
             die("Must set -output");
         }
-        cmd_m3ensemble(
+        // The returned EFA is the -output file contents, not stdout.
+        let _ = cmd_m3ensemble(
             input_file_name,
             cli.output.as_deref().unwrap(),
             cli.replicates,
-        )
+        );
+        String::new()
     } else if let Some(input_file_name) = &cli.m3select {
         cmd_m3select(
             input_file_name,
@@ -2163,7 +2180,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
                 })
             },
         );
-        log
+        // Logs / ProgressLogs internally; C++ writes nothing to stdout.
+        let _ = log;
+        String::new()
     } else if let Some(input_file_name) = &cli.swdistmx {
         // C++ uses `opt(guidetreeout)` (swdistmx.cpp:135), not `-output`.
         cmd_swdistmx(input_file_name, cli.guidetreeout.as_deref().unwrap_or(""));
@@ -2366,7 +2385,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
                 )
             },
         );
-        log
+        // Logs / ProgressLogs internally; C++ writes nothing to stdout.
+        let _ = log;
+        String::new()
     } else if let Some(input_file_name) = &cli.super5 {
         let perm = cli.perm.as_deref().map(str_to_treeperm);
         let (_s5, _files, log) = cmd_super5(
@@ -2634,7 +2655,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
                 )
             },
         );
-        log
+        // Logs / ProgressLogs internally; C++ writes nothing to stdout.
+        let _ = log;
+        String::new()
     } else if let Some(input_file_name) = &cli.upgma5 {
         let (_u, _tree, log) = cmd_upgma5(
             input_file_name,
@@ -2649,7 +2672,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
                 tree
             },
         );
-        log
+        // Logs / ProgressLogs internally; C++ writes nothing to stdout.
+        let _ = log;
+        String::new()
     } else if let Some(input_file_name) = &cli.upgma5_msa {
         let (_u, _tree, log) = cmd_upgma5_msa(
             input_file_name,
@@ -2662,9 +2687,15 @@ pub fn main_with_args(raw_args: Vec<String>) {
                 tree
             },
         );
-        log
+        // Logs / ProgressLogs internally; C++ writes nothing to stdout.
+        let _ = log;
+        String::new()
     } else if let Some(input_file_name) = &cli.guide_tree_join_order {
-        cmd_guide_tree_join_order(input_file_name, cli.output.as_deref())
+        // C++ LogGuideTreeJoinOrder(): Log() only.
+        log_out(cmd_guide_tree_join_order(
+            input_file_name,
+            cli.output.as_deref(),
+        ))
     } else if let Some(input_file_name) = &cli.permute_tree {
         let (_tree_abc, _tree_acb, _tree_bca, _labels_a, _labels_b, _labels_c) =
             cmd_permute_tree(input_file_name, cli.prefix.as_deref());
@@ -2699,7 +2730,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
                 cli.guidetreein.as_deref(),
                 cli.distmxin.as_deref(),
             );
-            log
+            // Done. etc. were ProgressLog()ged already.
+            let _ = log;
+            String::new()
         } else {
             let mega_loaded = MEGA_STATE
                 .lock()
@@ -2768,7 +2801,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
                     )
                 },
             );
-            log
+            // Done. etc. were ProgressLog()ged already.
+            let _ = log;
+            String::new()
         }
     } else if let Some(input_file_name) = &cli.sweep {
         let grid_spec = cli.gridspec.as_deref().unwrap_or_else(|| {
@@ -3051,7 +3086,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
                 pi
             },
         );
-        log
+        // Logs / ProgressLogs internally; C++ writes nothing to stdout.
+        let _ = log;
+        String::new()
     } else if let Some(input_file_name) = &cli.hmmdump {
         let _files = cmd_hmmdump(input_file_name, cli.nt, |hp| {
             hmm_params_cmd_line_update(

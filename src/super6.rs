@@ -109,22 +109,23 @@ where
         assert_same_labels("super6.cpp", 39, &cluster_mfa);
         let seq_count = cluster_mfa.seqs.len() as uint;
 
-        if seq_count == 1 {
-            out.push_str(&format!(
+        // C++ Progress(): stderr only, and returned for callers.
+        let msg = if seq_count == 1 {
+            format!(
                 "Align cluster {} / {} (1 seq)\n",
                 cluster_index + 1,
                 cluster_count
-            ));
+            )
         } else {
-            out.push('\n');
-            out.push_str(&format!(
-                "Align cluster {} / {} ({} seqs)\n",
+            format!(
+                "\nAlign cluster {} / {} ({} seqs)\n\n",
                 cluster_index + 1,
                 cluster_count,
                 seq_count
-            ));
-            out.push('\n');
-        }
+            )
+        };
+        progress(&msg);
+        out.push_str(&msg);
 
         s6.mpc.tree_perm = TREEPERM::TP_None;
         let cluster_msa = run_mpc(&mut s6.mpc, &cluster_mfa);
@@ -176,7 +177,9 @@ pub fn super6_split_big_mfa_random(
 pub fn super6_prepare_clusters(s6: &mut Super6) -> String {
     let mut out = String::new();
     let mut cluster_count = s6.cluster_mfas.len() as uint;
-    out.push_str(&format!("{cluster_count} clusters pass 1\n"));
+    out.push_str(&progress_log_ret(&format!(
+        "{cluster_count} clusters pass 1\n"
+    )));
     for cluster_index in 0..cluster_count {
         let seq_count = {
             let mfa = &s6.cluster_mfas[cluster_index as usize];
@@ -203,7 +206,9 @@ pub fn super6_prepare_clusters(s6: &mut Super6) -> String {
     }
 
     cluster_count = s6.cluster_mfas.len() as uint;
-    out.push_str(&format!("{cluster_count} clusters pass 2\n"));
+    out.push_str(&progress_log_ret(&format!(
+        "{cluster_count} clusters pass 2\n"
+    )));
 
     let input_seqs = s6
         .input_seqs
@@ -334,4 +339,11 @@ where
     let final_msa = p_prog_get_final_msa(&s6.pp).clone();
     multi_sequence_write_mfa(&final_msa, output_file_name);
     (s6, log)
+}
+
+/// C++ `ProgressLog()`: emit `s` now (log + stderr), and return it for callers
+/// that collect the run's messages.
+fn progress_log_ret(s: &str) -> String {
+    progress_log(s);
+    s.to_string()
 }

@@ -189,7 +189,9 @@ where
 
     let mut out = String::new();
     let mut cluster_count = s4.cluster_mfas.len() as uint;
-    out.push_str(&format!("{cluster_count} clusters pass 1\n"));
+    out.push_str(&progress_log_ret(&format!(
+        "{cluster_count} clusters pass 1\n"
+    )));
 
     let mut cluster_index = 0usize;
     while cluster_index < s4.cluster_mfas.len() {
@@ -219,7 +221,9 @@ where
     }
 
     cluster_count = s4.cluster_mfas.len() as uint;
-    out.push_str(&format!("{cluster_count} clusters pass 2\n"));
+    out.push_str(&progress_log_ret(&format!(
+        "{cluster_count} clusters pass 2\n"
+    )));
     assert_same_seqs_vec_l111("super4.cpp", 139, &input_seqs, &s4.cluster_mfas);
 
     s4.cluster_labels.clear();
@@ -247,22 +251,23 @@ where
         assert_same_labels("super4.cpp", 164, &cluster_mfa);
         let seq_count = cluster_mfa.seqs.len() as uint;
 
-        if seq_count == 1 {
-            out.push_str(&format!(
+        // C++ Progress(): stderr only, and returned for callers.
+        let msg = if seq_count == 1 {
+            format!(
                 "Align cluster {} / {} (1 seq)\n",
                 cluster_index + 1,
                 cluster_count
-            ));
+            )
         } else {
-            out.push('\n');
-            out.push_str(&format!(
-                "Align cluster {} / {} ({} seqs)\n",
+            format!(
+                "\nAlign cluster {} / {} ({} seqs)\n\n",
                 cluster_index + 1,
                 cluster_count,
                 seq_count
-            ));
-            out.push('\n');
-        }
+            )
+        };
+        progress(&msg);
+        out.push_str(&msg);
 
         s4.mpc.tree_perm = TREEPERM::TP_None;
         let cluster_msa = run_mpc(&mut s4.mpc, &cluster_mfa);
@@ -469,28 +474,28 @@ where
 
     match tree_perm {
         TREEPERM::TP_ABC => {
-            out.push_str("Guide tree ABC\n");
+            out.push_str(&progress_log_ret("Guide tree ABC\n"));
             s4.final_msa = run_pp_guide_tree(&mut s4.pp, &s4.guide_tree_abc);
         }
         TREEPERM::TP_ACB => {
-            out.push_str("Guide tree ACB\n");
+            out.push_str(&progress_log_ret("Guide tree ACB\n"));
             s4.final_msa = run_pp_guide_tree(&mut s4.pp, &s4.guide_tree_acb);
         }
         TREEPERM::TP_BCA => {
-            out.push_str("Guide tree BCA\n");
+            out.push_str(&progress_log_ret("Guide tree BCA\n"));
             s4.final_msa = run_pp_guide_tree(&mut s4.pp, &s4.guide_tree_bca);
         }
         TREEPERM::TP_All => {
-            out.push_str("Guide tree (default)\n");
+            out.push_str(&progress_log_ret("Guide tree (default)\n"));
             s4.final_msa_none = run_pp_guide_tree(&mut s4.pp, &s4.guide_tree_none);
 
-            out.push_str("Guide tree ABC\n");
+            out.push_str(&progress_log_ret("Guide tree ABC\n"));
             s4.final_msa_abc = run_pp_guide_tree(&mut s4.pp, &s4.guide_tree_abc);
 
-            out.push_str("Guide tree ACB\n");
+            out.push_str(&progress_log_ret("Guide tree ACB\n"));
             s4.final_msa_acb = run_pp_guide_tree(&mut s4.pp, &s4.guide_tree_acb);
 
-            out.push_str("Guide tree BCA\n");
+            out.push_str(&progress_log_ret("Guide tree BCA\n"));
             s4.final_msa_bca = run_pp_guide_tree(&mut s4.pp, &s4.guide_tree_bca);
         }
         TREEPERM::TP_None => unreachable!(),
@@ -533,4 +538,11 @@ where
     let log = run_super4(&mut s4, &input_seqs, tp);
     multi_sequence_write_mfa(&s4.final_msa, output_file_name);
     (s4, log)
+}
+
+/// C++ `ProgressLog()`: emit `s` now (log + stderr), and return it for callers
+/// that collect the run's messages.
+fn progress_log_ret(s: &str) -> String {
+    progress_log(s);
+    s.to_string()
 }

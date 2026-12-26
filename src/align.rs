@@ -112,7 +112,9 @@ where
     if let Some(minsuper) = minsuper {
         if input_seq_count >= minsuper {
             multi_sequence_clear(&mut input_seqs);
+            // C++ Progress(): stderr only.
             let mut out = format!("{input_seq_count} seqs, running Super5 algorithm\n");
+            progress(&out);
             let (files, super5_log) = run_super5(input_seq_count);
             out.push_str(&super5_log);
             return (MPCFlat::default(), files, out);
@@ -218,13 +220,16 @@ where
             3 => TREEPERM::TP_BCA,
             _ => unreachable!(),
         });
-        log.push_str(&format!(
+        let rep_msg = format!(
             "Replicate {}/{}, {}.{}\n",
             rep_index + 1,
             rep_count,
             treeperm_to_str(tp),
             perturb_seed
-        ));
+        );
+        // C++ ProgressLog() (align.cpp:155).
+        progress_log(&rep_msg);
+        log.push_str(&rep_msg);
         let write_efa_header = !output_wildcard;
         let (_hp, out) = align(
             &mut m,

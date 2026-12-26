@@ -261,7 +261,8 @@ where
         start_value_vec.push(s1.param_values_vec[*index as usize].clone());
     }
 
-    log.push_str("\nWarmup done\n");
+    // C++ ProgressLog (stderr is quiet here, so effectively log only).
+    progress_log("\nWarmup done\n");
     top_score = 0.0;
     let mut s2 = Sweeper {
         grid_counter: uint::MAX,
@@ -304,7 +305,8 @@ where
             },
         )
     };
-    log.push_str(&sweeper_log_top(&s2, 10));
+    // C++ `S2.LogTop()` writes to the log only (sweeper_log_top logs).
+    let _ = sweeper_log_top(&s2, 10);
 
     (s1, s2, bench, warmup_bench, log, output1_fev, fev)
 }

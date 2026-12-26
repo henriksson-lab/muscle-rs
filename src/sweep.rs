@@ -245,7 +245,8 @@ where
         })
     };
     fev.push_str(&grid_fev);
-    log.push_str(&sweeper_log_top(&s, 10));
+    // C++ `S.LogTop()` writes to the log only (sweeper_log_top logs).
+    let _ = sweeper_log_top(&s, 10);
 
     (s, bench, log, fev)
 }
