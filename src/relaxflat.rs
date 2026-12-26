@@ -1,7 +1,7 @@
 // Generated translation scaffold. Regenerate from CCC output when needed.
+use crate::hotidx::HotIdx;
 #[allow(unused_imports)]
 use crate::*;
-use crate::hotidx::HotIdx;
 
 /// ProbCons-style posterior relaxation: accumulate WeightZ * P(X,Z) * P(Z,Y) into Post[X,Y].
 #[inline(always)]

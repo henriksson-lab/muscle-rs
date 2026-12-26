@@ -284,7 +284,9 @@ pub fn make_log_odds_s_mx(a: &Sequence, b: &Sequence, log_odds_mx: &[Vec<f32>]) 
         col_count: lb as uint,
         data: vec![vec![0.0; lb]; la],
     };
-    let state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let state = ALPHA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     for i in 0..la {
         let ai = state.char_to_letter[a.char_vec[i] as usize];
         for j in 0..lb {

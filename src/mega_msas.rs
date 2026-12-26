@@ -5,7 +5,9 @@ use crate::*;
 /// Map a feature letter index to a display character (BLOSUM order for AA, A-Z/a-z otherwise).
 pub fn get_feature_char(is_aa: bool, letter: uint) -> byte {
     if is_aa {
-        let state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let state = ALPHA_STATE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         return state.char_to_letter[letter as usize] as byte;
     }
     if letter < 26 {
@@ -23,7 +25,10 @@ pub fn cmd_mega_msas(fasta_file_name: &str, output_prefix: &str) -> Vec<(String,
     let aln = msa_from_fasta_file_preserve_case(fasta_file_name);
     let seq_count = aln.seqs.len() as uint;
     let col_count = multi_sequence_get_col_count(&aln);
-    let feature_count = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).feature_count;
+    let feature_count = MEGA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .feature_count;
     if feature_count == 0 {
         panic!("No features in {}", fasta_file_name);
     }

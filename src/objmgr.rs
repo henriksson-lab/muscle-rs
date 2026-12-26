@@ -256,7 +256,9 @@ impl CppObjMgr {
 #[track_caller]
 pub fn obj_mgr_get_obj_mgr() -> ObjMgr {
     let thread_index = get_thread_index();
-    let mgr = OBJ_MGR_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mgr = OBJ_MGR_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if thread_index >= 32 {
         assert!(thread_index < uint::MAX);
     }
@@ -302,7 +304,9 @@ pub fn obj_mgr_obj_mgr() -> ObjMgr {
 pub fn obj_mgr_down(obj: &mut Obj) {
     assert!(obj.ref_count > 0);
     {
-        let mut mgr = OBJ_MGR_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut mgr = OBJ_MGR_STATE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let busy = mgr.busy.entry(obj.type_).or_default();
         let pos = busy
             .iter()
@@ -321,7 +325,9 @@ pub fn obj_mgr_down(obj: &mut Obj) {
 pub fn obj_mgr_up(obj: &mut Obj) {
     assert!(obj.ref_count != 0);
     {
-        let mut mgr = OBJ_MGR_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut mgr = OBJ_MGR_STATE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let busy = mgr.busy.entry(obj.type_).or_default();
         let pos = busy
             .iter()
@@ -353,7 +359,9 @@ pub fn obj_mgr_alloc_new(type_: ObjType) -> Obj {
 #[track_caller]
 pub fn obj_mgr_thread_get_obj(type_: ObjType) -> Obj {
     obj_mgr_validate_type(type_);
-    let mut mgr = OBJ_MGR_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut mgr = OBJ_MGR_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut new_obj = mgr
         .free
         .entry(type_)
@@ -375,7 +383,9 @@ pub fn obj_mgr_thread_get_obj(type_: ObjType) -> Obj {
 pub fn obj_mgr_free_obj(obj: Obj) {
     assert_eq!(obj.ref_count, 0);
     assert!(obj.type_ < ObjType::OTCount);
-    let mut mgr = OBJ_MGR_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut mgr = OBJ_MGR_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let busy = mgr.busy.entry(obj.type_).or_default();
     if let Some(pos) = busy
         .iter()
@@ -429,7 +439,9 @@ pub fn obj_mgr_get_max_ref_count(type_: ObjType) -> uint {
 #[track_caller]
 pub fn obj_mgr_get_total_mem(type_: ObjType) -> f32 {
     obj_mgr_validate_type(type_);
-    let mgr = OBJ_MGR_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mgr = OBJ_MGR_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     obj_mgr_get_total_mem_locked(&mgr, type_)
 }
 
@@ -442,7 +454,9 @@ fn obj_mgr_get_total_mem_locked(mgr: &ObjMgr, type_: ObjType) -> f32 {
 #[track_caller]
 pub fn obj_mgr_validate_type(type_: ObjType) {
     assert!(type_ < ObjType::OTCount);
-    let mgr = OBJ_MGR_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mgr = OBJ_MGR_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let alloc_count = mgr.free.get(&type_).map(|v| v.len()).unwrap_or(0)
         + mgr.busy.get(&type_).map(|v| v.len()).unwrap_or(0);
 
@@ -471,7 +485,9 @@ pub fn obj_mgr_validate_type(type_: ObjType) {
 /// Asserts internal consistency across all object types.
 #[track_caller]
 pub fn obj_mgr_validate() {
-    let mgr = OBJ_MGR_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mgr = OBJ_MGR_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     for (type_, objs) in &mgr.free {
         assert!(*type_ < ObjType::OTCount);
         for obj in objs {
@@ -497,8 +513,12 @@ pub fn obj_mgr_update_global_stats() {
 /// Folds the per-thread pool counts into the global stats accumulator.
 #[track_caller]
 pub fn obj_mgr_thread_update_global_stats() {
-    let mgr = OBJ_MGR_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let mut stats = OBJ_GLOBAL_STATS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mgr = OBJ_MGR_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut stats = OBJ_GLOBAL_STATS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     for type_ in [ObjType::OT_SeqInfo, ObjType::OT_PathInfo] {
         let i = type_ as usize;
         let free_count = mgr.free.get(&type_).map(|v| v.len() as uint).unwrap_or(0);
@@ -519,7 +539,9 @@ pub fn obj_mgr_thread_update_global_stats() {
 /// Returns a C++-style global stats table accumulated by `UpdateGlobalStats`.
 #[track_caller]
 pub fn obj_mgr_log_global_stats() -> String {
-    let stats = OBJ_GLOBAL_STATS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let stats = OBJ_GLOBAL_STATS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut out = String::new();
     out.push('\n');
     out.push_str(

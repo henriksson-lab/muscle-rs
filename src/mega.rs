@@ -71,7 +71,9 @@ pub fn mega_reset_duplicate_sequence_warning_for_tests() {
 /// Return the global sequence index for a label, panicking if not found.
 #[track_caller]
 pub fn mega_get_gsi_by_label(label: &str) -> uint {
-    let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mega = MEGA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     *mega
         .label_to_idx
         .get(label)
@@ -81,7 +83,9 @@ pub fn mega_get_gsi_by_label(label: &str) -> uint {
 /// Return the label of the profile at the given global sequence index.
 #[track_caller]
 pub fn mega_get_label_by_gsi(gsi: uint) -> String {
-    let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mega = MEGA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let idx = gsi as usize;
     assert!(idx < mega.labels.len());
     mega.labels[idx].clone()
@@ -90,7 +94,9 @@ pub fn mega_get_label_by_gsi(gsi: uint) -> String {
 /// Return a clone of the Mega profile at the given global sequence index.
 #[track_caller]
 pub fn mega_get_profile_by_gsi(gsi: uint) -> Vec<Vec<byte>> {
-    let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mega = MEGA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let idx = gsi as usize;
     assert!(idx < mega.profiles.len());
     mega.profiles[idx].clone()
@@ -99,7 +105,9 @@ pub fn mega_get_profile_by_gsi(gsi: uint) -> Vec<Vec<byte>> {
 /// Look up a Mega profile by label, panicking if missing.
 #[track_caller]
 pub fn mega_get_profile_by_label(label: &str) -> Vec<Vec<byte>> {
-    let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mega = MEGA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let idx = *mega
         .label_to_idx
         .get(label)
@@ -117,7 +125,9 @@ where
     // Clone both profiles under the lock (O(L), negligible next to the O(LX*LY)
     // DP that `f` runs) so `f` never sees state that a reload could free.
     let (profile_x, profile_y) = {
-        let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mega = MEGA_STATE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let get = |label: &str| -> Vec<Vec<byte>> {
             let idx = *mega
                 .label_to_idx
@@ -135,7 +145,9 @@ where
 /// Look up a Mega profile by ungapped sequence, optionally panicking when missing.
 #[track_caller]
 pub fn mega_get_profile_by_seq(seq: &str, fail_on_error: bool) -> Option<Vec<Vec<byte>>> {
-    let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mega = MEGA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(idx) = mega.seq_to_idx.get(seq) else {
         if fail_on_error {
             let prefix: String = seq.chars().take(16).collect();
@@ -150,7 +162,9 @@ pub fn mega_get_profile_by_seq(seq: &str, fail_on_error: bool) -> Option<Vec<Vec
 
 #[track_caller]
 pub fn mega_get_scoring_snapshot() -> MegaScoringSnapshot {
-    let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mega = MEGA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     MegaScoringSnapshot {
         weights: mega.weights.clone(),
         log_probs_vec: mega.log_probs_vec.clone(),
@@ -162,7 +176,9 @@ pub fn mega_get_scoring_snapshot() -> MegaScoringSnapshot {
 /// Consume and return the next line from the Mega input buffer.
 #[track_caller]
 pub fn mega_get_next_line() -> String {
-    let mut mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut mega = MEGA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let idx = mega.next_line_nr as usize;
     if idx >= mega.lines.len() {
         die(&format!("Unexpected end of mega file {}", mega.file_name));
@@ -254,7 +270,9 @@ pub fn mega_from_file(file_name: &str) {
         die("Missing mega filename");
     }
     {
-        let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mega = MEGA_STATE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         assert!(mega.feature_names.is_empty());
         assert_eq!(mega.feature_count, 0);
         assert!(mega.profiles.is_empty());
@@ -475,7 +493,9 @@ pub fn mega_from_file(file_name: &str) {
         local.seq_to_idx.insert(s, profile_idx);
     }
     local.lines.clear();
-    *MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = local;
+    *MEGA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = local;
     MEGA_LOADED.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
@@ -484,7 +504,9 @@ pub fn mega_from_file(file_name: &str) {
 pub fn mega_get_ins_score(profile: &[Vec<byte>], pos: uint) -> f32 {
     assert!((pos as usize) < profile.len());
     let prof_col = &profile[pos as usize];
-    let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mega = MEGA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut score = 0.0_f32;
     for i in 0..mega.feature_count as usize {
         let log_probs = &mega.log_probs_vec[i];
@@ -514,7 +536,9 @@ pub fn mega_scoring_get_ins_score(
 /// Return the name of the feature at the given index.
 #[track_caller]
 pub fn mega_get_feature_name(feature_index: uint) -> String {
-    let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mega = MEGA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let idx = feature_index as usize;
     assert!(idx < mega.feature_names.len());
     mega.feature_names[idx].clone()
@@ -523,7 +547,9 @@ pub fn mega_get_feature_name(feature_index: uint) -> String {
 /// Return the alphabet size of the given feature.
 #[track_caller]
 pub fn mega_get_alpha_size(feature_index: uint) -> uint {
-    let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mega = MEGA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let idx = feature_index as usize;
     assert!(idx < mega.alpha_sizes.len());
     mega.alpha_sizes[idx]
@@ -532,7 +558,9 @@ pub fn mega_get_alpha_size(feature_index: uint) -> uint {
 /// Return the scoring weight of the given feature.
 #[track_caller]
 pub fn mega_get_weight(feature_index: uint) -> f32 {
-    let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mega = MEGA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let idx = feature_index as usize;
     assert!(idx < mega.weights.len());
     mega.weights[idx]
@@ -541,7 +569,9 @@ pub fn mega_get_weight(feature_index: uint) -> f32 {
 /// Return the label of the profile at the given index.
 #[track_caller]
 pub fn mega_get_label(profile_idx: uint) -> String {
-    let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mega = MEGA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let idx = profile_idx as usize;
     assert!(idx < mega.profiles.len());
     mega.labels[idx].clone()
@@ -550,7 +580,9 @@ pub fn mega_get_label(profile_idx: uint) -> String {
 /// Return a clone of the Mega profile at the given index.
 #[track_caller]
 pub fn mega_get_profile(profile_idx: uint) -> Vec<Vec<byte>> {
-    let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mega = MEGA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let idx = profile_idx as usize;
     assert!(idx < mega.profiles.len());
     mega.profiles[idx].clone()
@@ -568,7 +600,9 @@ pub fn mega_get_match_score_log_odds(
     assert!((pos_y as usize) < profile_y.len());
     let prof_col_x = &profile_x[pos_x as usize];
     let prof_col_y = &profile_y[pos_y as usize];
-    let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mega = MEGA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut score = 0.0_f32;
     for i in 0..mega.feature_count as usize {
         let subst_mx = &mega.log_odds_mx_vec[i];
@@ -592,7 +626,9 @@ pub fn mega_get_match_score(
     assert!((pos_y as usize) < profile_y.len());
     let prof_col_x = &profile_x[pos_x as usize];
     let prof_col_y = &profile_y[pos_y as usize];
-    let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mega = MEGA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut score = 0.0_f32;
     for i in 0..mega.feature_count as usize {
         let subst_mx = &mega.log_prob_mx_vec[i];
@@ -673,7 +709,9 @@ pub fn mega_log_mx(name: &str, mx: &[Vec<f32>]) -> String {
 #[track_caller]
 pub fn mega_log_feature_params(idx: uint) -> String {
     let (name, weight, probs, mx) = {
-        let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mega = MEGA_STATE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let idx = idx as usize;
         assert!(idx < mega.feature_names.len());
         assert!(idx < mega.log_prob_mx_vec.len());
@@ -698,7 +736,9 @@ pub fn mega_log_feature_params(idx: uint) -> String {
 /// Return the index of the AA feature, panicking if absent.
 #[track_caller]
 pub fn mega_get_aa_feature_idx() -> uint {
-    let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mega = MEGA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     for feature_idx in 0..mega.feature_names.len() {
         if mega.feature_names[feature_idx] == "AA" {
             return feature_idx as uint;
@@ -710,7 +750,9 @@ pub fn mega_get_aa_feature_idx() -> uint {
 /// Initialise the global Mega state from an MSA using only the AA feature and BLOSUM62.
 #[track_caller]
 pub fn mega_from_msa_aa_only(aln: &MultiSequence, gap_open: f32, gap_ext: f32) {
-    let mut mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut mega = MEGA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     mega.file_name = "FromMSA_AAOnly()".to_string();
     mega.lines.clear();
 

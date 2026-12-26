@@ -62,7 +62,9 @@ pub fn get_alpha_size(alpha: ALPHA) -> uint {
 /// Resets all character-to-letter lookup tables to their uninitialised state.
 #[track_caller]
 pub fn init_arrays() {
-    let mut state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut state = ALPHA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     state.char_to_letter = [INVALID_LETTER; 256];
     state.char_to_letter_ex = [INVALID_LETTER; 256];
     state.letter_to_char = [b'?'; 256];
@@ -76,7 +78,9 @@ pub fn init_arrays() {
 /// Registers `c` as a gap character in the extended letter and align/unalign tables.
 #[track_caller]
 pub fn set_gap_char(c: char) {
-    let mut state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut state = ALPHA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let u = c as usize;
     state.char_to_letter_ex[u] = AX_GAP;
     state.letter_ex_to_char[AX_GAP as usize] = c as byte;
@@ -87,7 +91,9 @@ pub fn set_gap_char(c: char) {
 /// Populates the alphabet tables for the generic nucleotide alphabet (DNA+RNA + IUPAC wildcards).
 #[track_caller]
 pub fn set_alpha_nucleo() {
-    let mut state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut state = ALPHA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     for (c, letter, residue) in [
         ('A', 0, true),
         ('C', 1, true),
@@ -132,7 +138,9 @@ pub fn set_alpha_nucleo() {
 /// Populates the alphabet tables for DNA (ACGT plus IUPAC wildcards).
 #[track_caller]
 pub fn set_alpha_dna() {
-    let mut state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut state = ALPHA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     for (c, letter, residue) in [
         ('A', 0, true),
         ('C', 1, true),
@@ -176,7 +184,9 @@ pub fn set_alpha_dna() {
 /// Populates the alphabet tables for RNA (ACGU plus IUPAC wildcards).
 #[track_caller]
 pub fn set_alpha_rna() {
-    let mut state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut state = ALPHA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     for (c, letter, residue) in [
         ('A', 0, true),
         ('C', 1, true),
@@ -221,7 +231,9 @@ pub fn set_alpha_rna() {
 /// Populates the alphabet tables for the 20 amino acids plus B/X/Z wildcards.
 #[track_caller]
 pub fn set_alpha_amino() {
-    let mut state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut state = ALPHA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     for (c, letter, residue) in [
         ('A', 0, true),
         ('C', 1, true),
@@ -280,7 +292,9 @@ pub fn set_alpha_l209(alpha: ALPHA) {
         ALPHA::ALPHA_Nucleo => set_alpha_nucleo(),
         _ => panic!("Invalid Alpha={alpha:?}"),
     }
-    let mut state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut state = ALPHA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     state.alpha_size = get_alpha_size(alpha);
     state.alpha = alpha;
 }
@@ -288,7 +302,11 @@ pub fn set_alpha_l209(alpha: ALPHA) {
 /// Returns `'X'` for protein or `'N'` for nucleotide, panics otherwise.
 #[track_caller]
 pub fn get_wildcard_char() -> char {
-    match ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).alpha {
+    match ALPHA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .alpha
+    {
         ALPHA::ALPHA_Amino => 'X',
         ALPHA::ALPHA_Nucleo => 'N',
         alpha => panic!("Invalid Alpha={alpha:?}"),
@@ -316,14 +334,18 @@ pub fn is_rna(c: char) -> bool {
 /// Resets the accumulated set of invalid-letter warnings.
 #[track_caller]
 pub fn clear_invalid_letter_warning() {
-    let mut state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut state = ALPHA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     state.invalid_letters = [false; 256];
 }
 
 /// Records that letter `c` was rejected by the current alphabet (for later reporting).
 #[track_caller]
 pub fn invalid_letter_warning(c: char, _w: char) {
-    let mut state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut state = ALPHA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     state.invalid_letters[c as usize] = true;
     state.invalid_letter_count += 1;
 }
@@ -331,7 +353,9 @@ pub fn invalid_letter_warning(c: char, _w: char) {
 /// Returns a warning message listing accumulated invalid letters, or `None` if none seen.
 #[track_caller]
 pub fn report_invalid_letters() -> Option<String> {
-    let state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let state = ALPHA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if state.invalid_letter_count == 0 {
         return None;
     }

@@ -339,7 +339,9 @@ pub fn ensemble_set_ungapped_seqs(e: &mut Ensemble) {
             );
             let ungapped_seq = msa_get_ungapped_seq_str(m, seq_index);
             if ungapped_seq != e.ungapped_seqs[seq_index as usize] {
-                die(&format!("MSA {msa_index} UngappedSeq != m_UngappedSeqs[{seq_index}]"));
+                die(&format!(
+                    "MSA {msa_index} UngappedSeq != m_UngappedSeqs[{seq_index}]"
+                ));
             }
         }
     }

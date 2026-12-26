@@ -218,7 +218,9 @@ pub fn cpp_mx_base_alloc<M: CppMxBaseVirtual>(
     name: &str,
 ) {
     mx.cpp_base_mut().name = name.to_string();
-    let mut counts = MX_BASE_COUNTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut counts = MX_BASE_COUNTS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     counts.alloc_count += 1;
     if mx.cpp_base().allocated_row_count == 0 {
         counts.zero_alloc_count += 1;
@@ -309,7 +311,9 @@ pub fn mx_base_on_dtor(mx: &mut MxBase) {
 #[track_caller]
 pub fn mx_base_alloc(mx: &mut MxBase, row_count: uint, col_count: uint, name: &str) {
     mx.name = name.to_string();
-    let mut counts = MX_BASE_COUNTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut counts = MX_BASE_COUNTS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     counts.alloc_count += 1;
     if mx.allocated_row_count == 0 {
         counts.zero_alloc_count += 1;
@@ -412,7 +416,9 @@ pub fn mx_base_log_me(mx: &MxBase, with_data: bool, opts: i32) -> String {
 /// Returns a formatted summary of the global `MxBase` allocation counters.
 #[track_caller]
 pub fn mx_base_log_counts() -> String {
-    let counts = MX_BASE_COUNTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let counts = MX_BASE_COUNTS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut out = String::new();
     out.push('\n');
     out.push_str("MxBase::LogCounts()\n");

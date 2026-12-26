@@ -57,8 +57,12 @@ fn account_cpp_allocation(bytes: usize) {
         return;
     }
 
-    let mut sum_alloc = SUM_ALLOC.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let mut last_sum_alloc = LAST_SUM_ALLOC.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut sum_alloc = SUM_ALLOC
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut last_sum_alloc = LAST_SUM_ALLOC
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     *sum_alloc += bytes as f64;
     if *sum_alloc - *last_sum_alloc > 1e9 {
         let ram = get_phys_mem_bytes();
@@ -115,7 +119,9 @@ pub fn myalloc(n: usize, m: usize) -> Vec<byte> {
     if n != 0 {
         assert_eq!(bytes / n, m);
     }
-    *SUM_ALLOC.lock().unwrap_or_else(std::sync::PoisonError::into_inner) += bytes as f64;
+    *SUM_ALLOC
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) += bytes as f64;
     vec![0; bytes]
 }
 
@@ -130,7 +136,9 @@ pub fn myalloc_track(file_name: &str, line_nr: i32, n: usize, m: usize) -> (Vec<
     let bytes = (n * m) as f64;
     let ptr_name = file_name.rsplit(['/', '\\']).next().unwrap_or(file_name);
     let loc_str = format!("{ptr_name}:{line_nr}");
-    let mut tracked = TRACKED_ALLOCS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut tracked = TRACKED_ALLOCS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     *tracked.entry(loc_str.clone()).or_insert(0.0) += bytes;
     (p, loc_str)
 }
@@ -139,7 +147,9 @@ pub fn myalloc_track(file_name: &str, line_nr: i32, n: usize, m: usize) -> (Vec<
 #[track_caller]
 pub fn myfree_track(p: Option<Vec<byte>>, loc_str: &str) {
     if let Some(ref bytes) = p {
-        let mut tracked = TRACKED_ALLOCS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut tracked = TRACKED_ALLOCS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(size) = tracked.get_mut(loc_str) {
             *size -= bytes.len() as f64;
         }
@@ -195,7 +205,9 @@ pub fn get_size_from_str(s: &str) -> f64 {
 /// Logs the top tracked allocations (per file:line) and the total leaked bytes.
 #[track_caller]
 pub fn log_allocs_l132() -> String {
-    let tracked = TRACKED_ALLOCS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let tracked = TRACKED_ALLOCS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut rows: Vec<(String, f64)> = tracked
         .iter()
         .filter(|(_, bytes)| **bytes != 0.0)

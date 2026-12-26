@@ -53,7 +53,9 @@ pub fn assert_seqs_eq_input(file: &str, line: uint, ms: &MultiSequence) {
         }
 
         if gsi >= gn {
-            die(&format!("{file}:{line} AssertSeqsEqInput GSI={gsi} > GN={gn}"));
+            die(&format!(
+                "{file}:{line} AssertSeqsEqInput GSI={gsi} > GN={gn}"
+            ));
         }
         gsis.insert(gsi);
 
@@ -102,7 +104,9 @@ pub fn assert_same_seqs_vec_l91(file: &str, line: uint, ms: &MultiSequence, v: &
         }
     }
     assert_same_seqs(file, line, ms, &combined_ms);
-    *ASSERT_SAME_SEQS_OK_COUNT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
+    *ASSERT_SAME_SEQS_OK_COUNT
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
 }
 
 /// Asserts that `ms` contains the same sequences as the union of MSAs in `v` (owned slice variant).
@@ -118,7 +122,9 @@ pub fn assert_same_seqs_vec_l111(file: &str, line: uint, ms: &MultiSequence, v: 
         }
     }
     assert_same_seqs(file, line, ms, &combined_ms);
-    *ASSERT_SAME_SEQS_OK_COUNT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
+    *ASSERT_SAME_SEQS_OK_COUNT
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
 }
 
 /// Asserts that the join of `ms1` and `ms2` is identical (label-wise) to `ms12`.
@@ -137,7 +143,9 @@ pub fn assert_same_seqs_join(
 /// Returns the count of successful `assert_same_seqs` invocations so far.
 #[track_caller]
 pub fn get_assert_same_seqs_ok_count() -> uint {
-    *ASSERT_SAME_SEQS_OK_COUNT.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    *ASSERT_SAME_SEQS_OK_COUNT
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// Panics if any label in `ms` is unknown, duplicated, or mismatches the global input MSA.
@@ -152,7 +160,9 @@ pub fn assert_same_labels(file: &str, line: uint, ms: &MultiSequence) {
         let seq = &ms.seqs[i];
         let gsi = get_gsi_by_label(&seq.label);
         if gsi >= gn {
-            die(&format!("{file}:{line} AssertSameLabels GSI1={gsi} > GN={gn}"));
+            die(&format!(
+                "{file}:{line} AssertSameLabels GSI1={gsi} > GN={gn}"
+            ));
         }
         if gsis.contains(&gsi) {
             die(&format!("{file}:{line} AssertSameLabels dupe GSI={gsi}"));
@@ -179,7 +189,9 @@ pub fn assert_same_seqs(file: &str, line: uint, ms1: &MultiSequence, ms2: &Multi
     let seq_count = ms1.seqs.len();
     let seq_count2 = ms2.seqs.len();
     if seq_count2 != seq_count {
-        die(&format!("{file}:{line} AssertSameSeqs N1={seq_count}, N22={seq_count2}"));
+        die(&format!(
+            "{file}:{line} AssertSameSeqs N1={seq_count}, N22={seq_count2}"
+        ));
     }
 
     let mut gsis1 = std::collections::BTreeSet::<uint>::new();
@@ -190,10 +202,14 @@ pub fn assert_same_seqs(file: &str, line: uint, ms1: &MultiSequence, ms2: &Multi
         let gsi1 = get_gsi_by_label(&seq1.label);
         let gsi2 = get_gsi_by_label(&seq2.label);
         if gsi1 >= gn {
-            die(&format!("{file}:{line} AssertSameSeqs GSI1={gsi1} > GN={gn}"));
+            die(&format!(
+                "{file}:{line} AssertSameSeqs GSI1={gsi1} > GN={gn}"
+            ));
         }
         if gsi2 >= gn {
-            die(&format!("{file}:{line} AssertSameSeqs GSI2={gsi2} > GN={gn}"));
+            die(&format!(
+                "{file}:{line} AssertSameSeqs GSI2={gsi2} > GN={gn}"
+            ));
         }
         if gsis1.contains(&gsi1) {
             die(&format!("{file}:{line} AssertSameSeqs dupe GSI1={gsi1}"));
@@ -226,15 +242,21 @@ pub fn assert_same_seqs(file: &str, line: uint, ms1: &MultiSequence, ms2: &Multi
 
     for gsi1 in &gsis1 {
         if !gsis2.contains(gsi1) {
-            die(&format!("{file}:{line} AssertSameSeqs GSI1={gsi1} missing in MS2"));
+            die(&format!(
+                "{file}:{line} AssertSameSeqs GSI1={gsi1} missing in MS2"
+            ));
         }
     }
 
     for gsi2 in &gsis2 {
         if !gsis1.contains(gsi2) {
-            die(&format!("{file}:{line} AssertSameSeqs GSI2={gsi2} missing in MS1"));
+            die(&format!(
+                "{file}:{line} AssertSameSeqs GSI2={gsi2} missing in MS1"
+            ));
         }
     }
 
-    *ASSERT_SAME_SEQS_OK_COUNT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
+    *ASSERT_SAME_SEQS_OK_COUNT
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
 }

@@ -77,7 +77,9 @@ pub fn add_pair(a: char, b: char) {
         return;
     }
 
-    let mut state = MAKE_SUBST_MX_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut state = MAKE_SUBST_MX_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     state.total_letters += 2;
     state.letter_counts[lettera as usize] += 1;
     state.letter_counts[letterb as usize] += 1;
@@ -111,7 +113,9 @@ pub fn add_rows(a: &str, b: &str) {
     }
 
     let (min_pct_id, max_pct_id) = {
-        let mut state = MAKE_SUBST_MX_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut state = MAKE_SUBST_MX_STATE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         state.aln_count += 1;
         (state.min_pct_id, state.max_pct_id)
     };
@@ -121,7 +125,9 @@ pub fn add_rows(a: &str, b: &str) {
         return;
     }
     {
-        let mut state = MAKE_SUBST_MX_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut state = MAKE_SUBST_MX_STATE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         state.pct_id_counts[pct_id as usize] += 1;
     }
 
@@ -148,7 +154,9 @@ pub fn cmd_make_substmx(
         (0, 100)
     };
     {
-        let mut state = MAKE_SUBST_MX_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut state = MAKE_SUBST_MX_STATE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         *state = MakeSubstMxState {
             aln_count: 0,
             pct_id_counts: vec![0; 101],
@@ -165,7 +173,9 @@ pub fn cmd_make_substmx(
     let mx_name = label.unwrap_or("MX");
     let msa_file_names = read_strings_from_file(input_file_name);
     {
-        let mut label_pair_to_rows = MAKE_SUBST_MX_LABEL_PAIR_TO_ROWS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut label_pair_to_rows = MAKE_SUBST_MX_LABEL_PAIR_TO_ROWS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         label_pair_to_rows.clear();
     }
     let msa_count = msa_file_names.len();
@@ -186,7 +196,9 @@ pub fn cmd_make_substmx(
                 let row_j = delete_not_upper(&msa_get_row_str(&msa, j as uint));
                 assert_eq!(row_i.len(), row_j.len());
                 let key = (label_i.clone(), label_j);
-                let mut label_pair_to_rows = MAKE_SUBST_MX_LABEL_PAIR_TO_ROWS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                let mut label_pair_to_rows = MAKE_SUBST_MX_LABEL_PAIR_TO_ROWS
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 if let Some((curr_row_i, _curr_row_j)) = label_pair_to_rows.get(&key) {
                     if curr_row_i.len() < col_count {
                         label_pair_to_rows.insert(key, (row_i.clone(), row_j));
@@ -198,7 +210,9 @@ pub fn cmd_make_substmx(
         }
     }
 
-    let label_pair_to_rows = MAKE_SUBST_MX_LABEL_PAIR_TO_ROWS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let label_pair_to_rows = MAKE_SUBST_MX_LABEL_PAIR_TO_ROWS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let aln_count = label_pair_to_rows.len();
     for (counter, (_label_pair, rows)) in label_pair_to_rows.iter().enumerate() {
         let _ = progress_step(counter as uint, aln_count as uint, "Counting letters");
@@ -206,7 +220,9 @@ pub fn cmd_make_substmx(
     }
     drop(label_pair_to_rows);
 
-    let state = MAKE_SUBST_MX_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let state = MAKE_SUBST_MX_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     assert!(state.total_letters > 0);
     assert!(state.total_pairs > 0);
     let mut log = String::new();

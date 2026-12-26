@@ -2,6 +2,7 @@
 
 A Rust implementation of [MUSCLE](https://drive5.com/muscle5) (MUltiple Sequence Comparison by Log-Expectation), a widely-used multiple sequence alignment tool for biological sequences.
 
+* 2026-12-26: Audit pass: translation bugs, unsound `unsafe`, a threading race and reachable panics fixed; upstream bugs no longer replicated (see [Differences from upstream](#differences-from-upstream) and [upstream-bugs/](upstream-bugs/README.md)); new opt-in `validateinput` feature
 * 2026-08-15: CI added, bug fixed
 * 2026-05-24: Careful testing on real data now possible. But beware, there is global state that should be removed in future versions!
 
@@ -28,6 +29,17 @@ The default build is library-only. Build the optional CLI binary with:
 ```sh
 cargo build --release --features cli-bin
 ```
+
+Optional extra validation (bounds-checked indexing in the alignment DP
+kernels; output is identical, a few percent slower at most):
+
+```sh
+cargo build --release --features cli-bin,validateinput
+```
+
+All input checks that are cheap (once per file or per sequence) are always
+on; the feature only adds checks to the per-cell hot loops, whose bounds are
+already established at entry.
 
 The release binary is then written to `target/release/muscle_rs` on Unix-like
 systems or `target/release/muscle_rs.exe` on Windows.
@@ -100,20 +112,22 @@ Run the standard Rust checks:
 
 ```sh
 cargo fmt --check
-cargo clippy -- -D warnings
-cargo test -- --test-threads=1
+cargo clippy --all-targets --features cli-bin -- -D warnings
+cargo test --features cli-bin -- --test-threads=1
 ```
 
 The exact-output parity tests compare translated Rust behavior against an
 in-tree build of the original MUSCLE C++ binary. The command below is for a
 Unix-like shell with OpenMP-capable `g++`; on other platforms, set
 `MUSCLE_CPP_BIN` to an existing original MUSCLE binary or let those tests skip.
-Build it once before running the test suite:
+Build it once before running the test suite. `-ffp-contract=off` matters on
+CPUs with FMA (e.g. arm64): otherwise the compiler fuses multiply-adds in
+`LOG_ADD` and the C++ results drift by one ulp, which can change alignments:
 
 ```sh
 cd muscle/src
 echo '"0"' > gitver.txt
-g++ -O2 -fopenmp -o muscle $(grep -oE 'ClCompile Include="[^"]+\.cpp"' muscle.vcxproj | sort -u | sed 's/.*"\(.*\)"/\1/')
+g++ -O2 -ffp-contract=off -fopenmp -o muscle $(grep -oE 'ClCompile Include="[^"]+\.cpp"' muscle.vcxproj | sort -u | sed 's/.*"\(.*\)"/\1/')
 ```
 
 The tests auto-discover the binary at `muscle/src/muscle` relative to the
@@ -159,6 +173,49 @@ byte-identical.
 | `-align` | RDRP25 | 1 | 19.13s | 11.13s | 1.72x | 43.0 MiB | 24.0 MiB | 1.79x |
 | `-align` | RDRP25 | 5 | 5.86s | 2.96s | 1.98x | 109.9 MiB | 53.4 MiB | 2.06x |
 
+
+## Differences from upstream
+
+On valid input the output is meant to be byte-identical to upstream MUSCLE
+(verified on the parity suite and on `-align`, `-super5`, `-super6` for all
+`test_data/fa` sets and all `test_data/mega` sets). Deliberate differences:
+
+**Upstream bugs are not replicated.** Upstream crashes, reads or writes out
+of bounds, divides by zero or prints garbage on a number of inputs; this
+translation instead stops with a `---Fatal error---` message (exit status 1;
+a `MuscleError` from the library API), or makes the command work where the
+intent is clear. The verified upstream bugs, with reproducers, are listed in
+[upstream-bugs/README.md](upstream-bugs/README.md). In particular:
+
+- Rejected with an error: empty input, empty or all-gap sequences,
+  residues with bytes ≥ 0x80, unaligned FASTA given to MSA commands,
+  mega files with out-of-alphabet symbols or zero-length chains,
+  `-anchor_letter` values that are not one ASCII character, k-mer distances
+  on sequences shorter than the word length, `-shrub` with fewer than 2
+  shrubs, `-core_blocks` without `-output`, `-labels2randomchaintree` with
+  fewer than 2 labels.
+- Working where upstream always fails: `-perm abc|acb|bca` and
+  permutation-based ensembles (upstream `Tree::Ladderize` corrupts edge
+  lengths; output equals upstream with that one-line fix), `-super7`, `-sw`,
+  `-swdistmx` and other Smith-Waterman commands (off-by-one assert),
+  `-super7`/`-swdistmx` on one sequence or all-equal distances, `-consseq`,
+  `-eadistmx`, `-transaln`, `-letterconf -html`, `-shrub`, `-sweep`,
+  `-muscle3`, `-eesort`, `-usorter` hit counts, `-cmp_ref_msas` (Q no
+  longer exceeds 1).
+- Deeply nested Newick trees are parsed without stack overflow.
+
+**Other differences:**
+
+- Carriage returns are stripped from labels (upstream keeps `\r` from CRLF
+  files in output labels).
+- `-` means standard input for every input file.
+- Labels are stored as UTF-8: bytes that are not valid UTF-8 in labels
+  become U+FFFD.
+- `-calnout` writes the consensus alignment (upstream always dies).
+- `-q2` is accepted but reported as not used.
+- The library API resets all process-global state (random seed, options,
+  log) before each call, so repeated calls give the same result as fresh
+  runs of the binary.
 
 ## Faithfulness note: unstable quicksort
 

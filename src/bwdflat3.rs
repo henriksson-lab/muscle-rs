@@ -1,7 +1,7 @@
 // Generated translation scaffold. Regenerate from CCC output when needed.
+use crate::hotidx::HotIdx;
 #[allow(unused_imports)]
 use crate::*;
-use crate::hotidx::HotIdx;
 
 /// Backward HMM pass: `Bwd[s][i][j]` is the probability of starting in state `s`
 /// and aligning the last `LX-i` letters of `X` to the last `LY-j` letters of `Y`.
@@ -16,10 +16,18 @@ pub fn calc_bwd_flat_l10(x: &[byte], lx: uint, y: &[byte], ly: uint, flat: &mut 
     assert!(y.len() >= ly as usize);
     assert!(flat.len() >= get_fb_size(lx, ly) as usize);
 
-    let start_score = *PAIR_HMM_START_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let trans_score = *PAIR_HMM_TRANS_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let ins_score = *PAIR_HMM_INS_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let match_score = PAIR_HMM_MATCH_SCORE.read().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let start_score = *PAIR_HMM_START_SCORE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let trans_score = *PAIR_HMM_TRANS_SCORE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let ins_score = *PAIR_HMM_INS_SCORE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let match_score = PAIR_HMM_MATCH_SCORE
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
 
     let t_sm = start_score[HMMSTATE_M as usize];
     let t_si = start_score[HMMSTATE_IX as usize];
@@ -85,16 +93,11 @@ pub fn calc_bwd_flat_l10(x: &[byte], lx: uint, y: &[byte], ly: uint, flat: &mut 
                 // SAFETY: flat size and sequence lengths were checked above;
                 // this branch only indexes valid successor DP cells.
                 unsafe {
-                    let next_m =
-                        *flat.hget(base_i1_j1 as usize + HMMSTATE_M as usize) + emit_xy;
-                    let next_ix =
-                        *flat.hget(base_i1_j as usize + HMMSTATE_IX as usize) + emit_x;
-                    let next_jx =
-                        *flat.hget(base_i1_j as usize + HMMSTATE_JX as usize) + emit_x;
-                    let next_iy =
-                        *flat.hget(base_i_j1 as usize + HMMSTATE_IY as usize) + emit_y;
-                    let next_jy =
-                        *flat.hget(base_i_j1 as usize + HMMSTATE_JY as usize) + emit_y;
+                    let next_m = *flat.hget(base_i1_j1 as usize + HMMSTATE_M as usize) + emit_xy;
+                    let next_ix = *flat.hget(base_i1_j as usize + HMMSTATE_IX as usize) + emit_x;
+                    let next_jx = *flat.hget(base_i1_j as usize + HMMSTATE_JX as usize) + emit_x;
+                    let next_iy = *flat.hget(base_i_j1 as usize + HMMSTATE_IY as usize) + emit_y;
+                    let next_jy = *flat.hget(base_i_j1 as usize + HMMSTATE_JY as usize) + emit_y;
 
                     if i > 0 && j > 0 {
                         // Match the right-associative LOG_ADD grouping from

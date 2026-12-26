@@ -1,7 +1,7 @@
 // Generated translation scaffold. Regenerate from CCC output when needed.
+use crate::hotidx::HotIdx;
 #[allow(unused_imports)]
 use crate::*;
-use crate::hotidx::HotIdx;
 
 /// Apply ProbCons-style consistency relaxation to a single sequence pair using all other sequences as third-party Z.
 #[track_caller]

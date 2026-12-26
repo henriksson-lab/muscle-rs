@@ -1,7 +1,7 @@
 // Generated translation scaffold. Regenerate from CCC output when needed.
+use crate::hotidx::HotIdx;
 #[allow(unused_imports)]
 use crate::*;
-use crate::hotidx::HotIdx;
 
 /// Converts forward and backward HMM matrices into a dense posterior matrix,
 /// normalizing by total probability and clamping out-of-range scores.

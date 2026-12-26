@@ -13,7 +13,9 @@ pub struct USorter {
 /// Configure the sorter for the current alphabet (word length and dictionary size).
 #[track_caller]
 pub fn u_sorter_init(sorter: &mut USorter) {
-    let state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let state = ALPHA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     assert!(state.alpha_size > 0);
     match state.alpha {
         ALPHA::ALPHA_Amino => {
@@ -34,7 +36,10 @@ pub fn u_sorter_init(sorter: &mut USorter) {
 /// Encode a window of characters into a dictionary word, dispatching by alphabet.
 #[track_caller]
 pub fn u_sorter_chars_to_word(sorter: &USorter, chars: &[byte]) -> uint {
-    let alpha = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).alpha;
+    let alpha = ALPHA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .alpha;
     match alpha {
         ALPHA::ALPHA_Amino => u_sorter_chars_to_word_amino(sorter, chars),
         ALPHA::ALPHA_Nucleo => u_sorter_chars_to_word_nucleo(sorter, chars),
@@ -45,7 +50,9 @@ pub fn u_sorter_chars_to_word(sorter: &USorter, chars: &[byte]) -> uint {
 /// Encode an amino-acid window of length `word_length` as a base-20 word.
 #[track_caller]
 pub fn u_sorter_chars_to_word_amino(sorter: &USorter, chars: &[byte]) -> uint {
-    let state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let state = ALPHA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut word = 0;
     for i in 0..sorter.word_length as usize {
         let c = chars[i] as usize;
@@ -61,7 +68,9 @@ pub fn u_sorter_chars_to_word_amino(sorter: &USorter, chars: &[byte]) -> uint {
 /// Encode a nucleotide window of length `word_length` as a base-4 word.
 #[track_caller]
 pub fn u_sorter_chars_to_word_nucleo(sorter: &USorter, chars: &[byte]) -> uint {
-    let state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let state = ALPHA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut word = 0;
     for i in 0..sorter.word_length as usize {
         let c = chars[i] as usize;
@@ -77,7 +86,13 @@ pub fn u_sorter_chars_to_word_nucleo(sorter: &USorter, chars: &[byte]) -> uint {
 /// Index every word of `seq` so it can be retrieved by word lookup.
 #[track_caller]
 pub fn u_sorter_add_seq(sorter: &mut USorter, seq: &[byte], seq_index: uint) {
-    assert!(ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).alpha_size > 0);
+    assert!(
+        ALPHA_STATE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .alpha_size
+            > 0
+    );
     let index = sorter.index_seq_indexes.len() as uint;
     if seq.len() < sorter.word_length as usize {
         return;

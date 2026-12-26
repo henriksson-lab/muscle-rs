@@ -12,7 +12,9 @@ pub(crate) static PERTURB_SEED: std::sync::Mutex<Option<uint>> = std::sync::Mute
 /// both disable perturbation, matching C++ `optset_perturb && opt(perturb) > 0`.
 #[track_caller]
 pub fn set_perturb_seed(seed: Option<uint>) {
-    *PERTURB_SEED.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = seed;
+    *PERTURB_SEED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = seed;
 }
 
 /// Process-global `-guidetreeout` path mirroring C++ `opt(guidetreeout)` /
@@ -22,12 +24,17 @@ pub(crate) static GUIDETREEOUT_PATH: std::sync::Mutex<Option<String>> = std::syn
 
 #[track_caller]
 pub fn set_guidetreeout_path(path: Option<String>) {
-    *GUIDETREEOUT_PATH.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = path;
+    *GUIDETREEOUT_PATH
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = path;
 }
 
 #[track_caller]
 pub fn guidetreeout_path() -> Option<String> {
-    let path = GUIDETREEOUT_PATH.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+    let path = GUIDETREEOUT_PATH
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone();
     if path.is_some() {
         set_cmd_opt_used("guidetreeout");
     }
@@ -41,7 +48,9 @@ pub(crate) static HMMIN_PATH: std::sync::Mutex<Option<String>> = std::sync::Mute
 
 #[track_caller]
 pub fn set_hmmin_path(path: Option<String>) {
-    *HMMIN_PATH.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = path;
+    *HMMIN_PATH
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = path;
 }
 
 /// Process-global `-hmmout` path: when set, `init_probcons` writes the (
@@ -51,7 +60,9 @@ pub(crate) static HMMOUT_PATH: std::sync::Mutex<Option<String>> = std::sync::Mut
 
 #[track_caller]
 pub fn set_hmmout_path(path: Option<String>) {
-    *HMMOUT_PATH.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = path;
+    *HMMOUT_PATH
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = path;
 }
 
 /// Process-global transition overrides consumed by `init_probcons`, mirroring
@@ -74,7 +85,10 @@ pub fn set_hmm_cmd_line_update(
     is_is: Option<f32>,
     il_il: Option<f32>,
 ) {
-    *HMM_CMD_LINE_UPDATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = (s_is, s_il, m_is, m_il, is_is, il_il);
+    *HMM_CMD_LINE_UPDATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) =
+        (s_is, s_il, m_is, m_il, is_is, il_il);
 }
 
 /// Process-global `-randomchaintree` flag: when true, MPCFlat builds a
@@ -84,12 +98,16 @@ pub(crate) static RANDOMCHAINTREE_ENABLED: std::sync::Mutex<bool> = std::sync::M
 
 #[track_caller]
 pub fn set_randomchaintree_enabled(enabled: bool) {
-    *RANDOMCHAINTREE_ENABLED.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = enabled;
+    *RANDOMCHAINTREE_ENABLED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = enabled;
 }
 
 #[track_caller]
 pub fn randomchaintree_enabled() -> bool {
-    let enabled = *RANDOMCHAINTREE_ENABLED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let enabled = *RANDOMCHAINTREE_ENABLED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if enabled {
         set_cmd_opt_used("randomchaintree");
     }
@@ -100,18 +118,27 @@ pub fn randomchaintree_enabled() -> bool {
 #[track_caller]
 pub fn init_probcons() -> bool {
     {
-        let done = INIT_PROBCONS_DONE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let done = INIT_PROBCONS_DONE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if *done {
             return false;
         }
     }
 
-    let alpha = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).alpha;
+    let alpha = ALPHA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .alpha;
     assert!(alpha == ALPHA::ALPHA_Amino || alpha == ALPHA::ALPHA_Nucleo);
     let nucleo = alpha == ALPHA::ALPHA_Nucleo;
     // Mirror C++ setprobconsparams.cpp:13-19: `-hmmin` overrides built-in
     // defaults.
-    let mut hp = if let Some(path) = HMMIN_PATH.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone() {
+    let mut hp = if let Some(path) = HMMIN_PATH
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone()
+    {
         set_cmd_opt_used("hmmin");
         let _ = progress_log(&format!("Reading HMM parameters from {path}\n"));
         hmm_params_from_file(&path)
@@ -121,7 +148,10 @@ pub fn init_probcons() -> bool {
     // Mirror C++ setprobconsparams.cpp:26-35: if -perturb is set, ResetRand
     // and PerturbProbs (which itself ResetRands again) before publishing
     // to the global pair-HMM tables.
-    if let Some(seed) = *PERTURB_SEED.lock().unwrap_or_else(std::sync::PoisonError::into_inner) {
+    if let Some(seed) = *PERTURB_SEED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+    {
         set_cmd_opt_used("perturb");
         if seed > 0 {
             let _ = progress_log(&format!("Perturbing HMM parameters with seed {seed}\n"));
@@ -130,15 +160,23 @@ pub fn init_probcons() -> bool {
         }
     }
     // Mirror C++ setprobconsparams.cpp:37-38: optional dump after perturb.
-    if let Some(path) = HMMOUT_PATH.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone() {
+    if let Some(path) = HMMOUT_PATH
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone()
+    {
         set_cmd_opt_used("hmmout");
         let _ = hmm_params_to_file(&hp, &path);
     }
     {
-        let (s_is, s_il, m_is, m_il, is_is, il_il) = *HMM_CMD_LINE_UPDATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let (s_is, s_il, m_is, m_il, is_is, il_il) = *HMM_CMD_LINE_UPDATE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         hmm_params_cmd_line_update(&mut hp, s_is, s_il, m_is, m_il, is_is, il_il);
     }
     hmm_params_to_pair_hmm(&hp);
-    *INIT_PROBCONS_DONE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = true;
+    *INIT_PROBCONS_DONE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = true;
     true
 }

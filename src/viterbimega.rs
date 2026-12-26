@@ -37,7 +37,9 @@ pub static VITERBI_MEGA_GAPS: std::sync::Mutex<ViterbiMegaGapState> =
 /// Configure interior and terminal gap penalties for `viterbi_mega`.
 #[track_caller]
 pub fn set_gaps(int_open: f32, int_ext: f32, term_open: f32, term_ext: f32) {
-    let mut gaps = VITERBI_MEGA_GAPS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut gaps = VITERBI_MEGA_GAPS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     gaps.l_open_a = term_open;
     gaps.l_open_b = term_open;
     gaps.l_ext_a = term_ext;
@@ -73,7 +75,9 @@ pub fn viterbi_mega(
         die(&format!("ViterbiMega, seqs too long LA={la}, LB={lb}"));
     }
 
-    let gaps = *VITERBI_MEGA_GAPS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let gaps = *VITERBI_MEGA_GAPS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     mem.max_la = la;
     mem.max_lb = lb;
     mem.buffer1 = vec![MINUS_INFINITY; lb as usize + 1];
@@ -181,7 +185,9 @@ pub fn align_mega2(
     term_gap_ext: Option<f32>,
 ) -> (f32, PathInfo, Option<String>) {
     {
-        let mut gaps = VITERBI_MEGA_GAPS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut gaps = VITERBI_MEGA_GAPS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let int_open = -gap_open.unwrap_or(0.85);
         let int_ext = -gap_ext.unwrap_or(0.10);
         let term_open = -term_gap_open.unwrap_or(0.0);
@@ -201,7 +207,9 @@ pub fn align_mega2(
     }
 
     let (prof_a, prof_b, seq_a, seq_b, label_a, label_b) = {
-        let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mega = MEGA_STATE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let profile_count = mega.profiles.len() as uint;
         if profile_count != 2 {
             die(&format!(

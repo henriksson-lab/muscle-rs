@@ -98,7 +98,10 @@ pub fn set_dimers_ii(_ppa: &ProfPos3, wa: f32, ppb: &ProfPos3, wb: f32, ppab: &m
 /// Sets the merged ProfPos3 letter frequencies from a single profile (weighted copy).
 #[track_caller]
 pub fn set_freqs1(pp: &ProfPos3, w: f32, ppab: &mut ProfPos3) {
-    let alpha_size = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).alpha_size as usize;
+    let alpha_size = ALPHA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .alpha_size as usize;
     for i in 0..alpha_size {
         ppab.freqs[i] = w * pp.freqs[i];
     }
@@ -107,7 +110,10 @@ pub fn set_freqs1(pp: &ProfPos3, w: f32, ppab: &mut ProfPos3) {
 /// Sets the merged ProfPos3 letter frequencies as the weighted sum of two profile positions.
 #[track_caller]
 pub fn set_freqs2(ppa: &ProfPos3, wa: f32, ppb: &ProfPos3, wb: f32, ppab: &mut ProfPos3) {
-    let alpha_size = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).alpha_size as usize;
+    let alpha_size = ALPHA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .alpha_size as usize;
     for i in 0..alpha_size {
         ppab.freqs[i] = wa * ppa.freqs[i] + wb * ppb.freqs[i];
     }

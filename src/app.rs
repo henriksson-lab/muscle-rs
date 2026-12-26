@@ -1275,7 +1275,10 @@ pub fn main_with_args(raw_args: Vec<String>) {
         );
         String::new()
     } else if let Some(input_file_name) = &cli.disperse {
-        progress_log_out(cmd_disperse(input_file_name, cli.max_gap_fract.unwrap_or(0.5)))
+        progress_log_out(cmd_disperse(
+            input_file_name,
+            cli.max_gap_fract.unwrap_or(0.5),
+        ))
     } else if let Some(input_file_name) = &cli.efa_bestconf {
         let (out, _best_total, _best_median) =
             cmd_efa_bestconf(input_file_name, cli.output.as_deref().unwrap_or(""));
@@ -1973,7 +1976,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
             &ap,
             |m3, ap, input_seqs| {
                 static BATCH_GLOBAL_INPUT_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-                let _global_input_guard = BATCH_GLOBAL_INPUT_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                let _global_input_guard = BATCH_GLOBAL_INPUT_LOCK
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 set_global_input_ms(input_seqs);
                 muscle3_run(
                     m3,
@@ -2069,7 +2074,8 @@ pub fn main_with_args(raw_args: Vec<String>) {
                     },
                 );
                 let mut qs = QScorer::default();
-                let _ = q_scorer_run_l346(&mut qs, ref_name, &final_msa, ref_msa, qscorer_bysequence());
+                let _ =
+                    q_scorer_run_l346(&mut qs, ref_name, &final_msa, ref_msa, qscorer_bysequence());
                 (qs.q as f64, qs.tc as f64)
             },
         );
@@ -2116,7 +2122,8 @@ pub fn main_with_args(raw_args: Vec<String>) {
                     },
                 );
                 let mut qs = QScorer::default();
-                let _ = q_scorer_run_l346(&mut qs, ref_name, &final_msa, ref_msa, qscorer_bysequence());
+                let _ =
+                    q_scorer_run_l346(&mut qs, ref_name, &final_msa, ref_msa, qscorer_bysequence());
                 (qs.q as f64, qs.tc as f64)
             },
         );
@@ -2694,7 +2701,10 @@ pub fn main_with_args(raw_args: Vec<String>) {
             );
             log
         } else {
-            let mega_loaded = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).loaded;
+            let mega_loaded = MEGA_STATE
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .loaded;
             let (_s7, _guide_tree, log) = cmd_super7(
                 input_file_name,
                 cli.output.as_deref().unwrap_or(""),
@@ -2809,7 +2819,8 @@ pub fn main_with_args(raw_args: Vec<String>) {
                     },
                 );
                 let mut qs = QScorer::default();
-                let _ = q_scorer_run_l346(&mut qs, ref_name, &final_msa, ref_msa, qscorer_bysequence());
+                let _ =
+                    q_scorer_run_l346(&mut qs, ref_name, &final_msa, ref_msa, qscorer_bysequence());
                 (qs.q as f64, qs.tc as f64)
             },
         );
@@ -2887,7 +2898,8 @@ pub fn main_with_args(raw_args: Vec<String>) {
                     },
                 );
                 let mut qs = QScorer::default();
-                let _ = q_scorer_run_l346(&mut qs, ref_name, &final_msa, ref_msa, qscorer_bysequence());
+                let _ =
+                    q_scorer_run_l346(&mut qs, ref_name, &final_msa, ref_msa, qscorer_bysequence());
                 (qs.q as f64, qs.tc as f64)
             },
         );
@@ -3002,7 +3014,10 @@ pub fn main_with_args(raw_args: Vec<String>) {
         String::new()
     } else if let Some(query_file_name) = &cli.usorter {
         // C++ usorter.cpp: DB file is opt(db); the text goes to Log() only.
-        log_out(cmd_usorter(query_file_name, cli.db.as_deref().unwrap_or("")))
+        log_out(cmd_usorter(
+            query_file_name,
+            cli.db.as_deref().unwrap_or(""),
+        ))
     } else if let Some(input_file_name) = &cli.transaln {
         let (_ta, _extended) = cmd_transaln(
             input_file_name,

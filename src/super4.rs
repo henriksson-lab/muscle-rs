@@ -311,7 +311,9 @@ pub(crate) static SUPER4_CALNOUT: std::sync::Mutex<Option<String>> = std::sync::
 
 /// Sets the `-calnout` file name used by `super4_coarse_align`.
 pub fn set_super4_calnout(file_name: Option<String>) {
-    *SUPER4_CALNOUT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = file_name;
+    *SUPER4_CALNOUT
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = file_name;
 }
 
 /// Seed the progressive aligner with the per-cluster MSAs and labels.
@@ -386,7 +388,10 @@ where
         run_mpc(mpc, cluster_mfa)
     }));
     super4_get_consensus_seqs(s4);
-    let calnout = SUPER4_CALNOUT.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+    let calnout = SUPER4_CALNOUT
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone();
     if let Some(calnout) = calnout {
         // C++ Super4::GetConsensusSeqs: m_MPC.Run(&m_ConsensusSeqs) + WriteMFA.
         set_cmd_opt_used("calnout");

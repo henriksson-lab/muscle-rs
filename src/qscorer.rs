@@ -3,7 +3,8 @@
 use crate::*;
 
 /// C++ `opt(bysequence)`, consulted by `QScorer::Run` / `CmpRefMSAs`.
-static QSCORER_BYSEQUENCE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static QSCORER_BYSEQUENCE: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 
 /// Publishes the `-bysequence` command-line flag for QScorer runs.
 pub fn set_qscorer_bysequence(on: bool) {
@@ -291,7 +292,9 @@ pub fn q_scorer_init_col_pos_vecs1(qs: &mut QScorer, i: uint) {
             let ref_char = ref_msa.seqs[ref_seq_index as usize].char_vec[ref_col as usize];
             assert!(!matches!(test_char, '-' | '.') && !matches!(ref_char, '-' | '.'));
             if test_char.to_ascii_uppercase() != ref_char.to_ascii_uppercase() {
-                die(&format!("Sequences differ pos {pos} test {test_char} ref {ref_char} >{label}"));
+                die(&format!(
+                    "Sequences differ pos {pos} test {test_char} ref {ref_char} >{label}"
+                ));
             }
             qs.ref_col_to_test_col_vec[i as usize][ref_col as usize] = test_col;
         }

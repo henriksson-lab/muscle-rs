@@ -77,7 +77,9 @@ where
     let shrub_count = s7m.base.shrub_lcas.len() as uint;
     if shrub_count == 1 {
         let seq_count = input_seqs.seqs.len() as uint;
-        let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mega = MEGA_STATE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         for i in 0..seq_count {
             let l = input_seqs.seqs[i as usize].char_vec.len() as uint;
             let profile = &mega.profiles[i as usize];

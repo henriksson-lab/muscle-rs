@@ -15,10 +15,18 @@ pub fn pair_hmm_write_params_report_l4(file_name: &str) {
 #[track_caller]
 pub fn pair_hmm_write_params_report_l13() -> String {
     let fmt5 = |x: f32| -> String { c_fmt_g(f64::from(x), 5) };
-    let start_score = *PAIR_HMM_START_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let trans_score = *PAIR_HMM_TRANS_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let ins_score = *PAIR_HMM_INS_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let match_score = PAIR_HMM_MATCH_SCORE.read().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let start_score = *PAIR_HMM_START_SCORE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let trans_score = *PAIR_HMM_TRANS_SCORE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let ins_score = *PAIR_HMM_INS_SCORE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let match_score = PAIR_HMM_MATCH_SCORE
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
 
     let mut init_probs = Vec::new();
     let mut init_scores = Vec::new();

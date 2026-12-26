@@ -26,7 +26,9 @@ pub(crate) fn reset_process_globals() {
     set_log_file_name("");
     set_quiet(false);
     progress_prefix(true);
-    *FASTA_UPPER.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = true;
+    *FASTA_UPPER
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = true;
     reset_cmd_opt_state();
 }
 
@@ -151,7 +153,9 @@ impl MuscleBuilder {
 
     /// Run the alignment and return aligned FASTA text.
     pub fn build(self) -> Result<Alignment, MuscleError> {
-        let _guard = API_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _guard = API_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.build_inner()));
         match result {
             Ok(result) => result,
@@ -223,7 +227,9 @@ fn run_alignment(
     set_quiet(builder.quiet);
     set_perturb_seed(builder.perturb_seed);
     {
-        let mut argv = G_ARGV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut argv = G_ARGV
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         argv.clear();
         argv.push("muscle".to_string());
         argv.push("-align".to_string());

@@ -9,7 +9,9 @@ pub fn load_input(input_file_name: &str, mega: bool) -> MultiSequence {
     if mega || ends_with(input_file_name, ".mega") {
         mega_from_file(input_file_name);
         let (labels, seqs) = {
-            let mega_state = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mega_state = MEGA_STATE
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             (mega_state.labels.clone(), mega_state.seqs.clone())
         };
         multi_sequence_from_strings(&mut input_seqs, &labels, &seqs);

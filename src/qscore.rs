@@ -242,8 +242,14 @@ pub fn cmd_qscore_with_options(
         ));
         log("\n");
         // C++ passes uint64 values to %u: the low 32 bits are printed.
-        log(&format!("CorrectPairCount     {}\n", correct_pair_count as u32));
-        log(&format!("RefAlignedPairCount  {}\n", ref_aligned_pair_count as u32));
+        log(&format!(
+            "CorrectPairCount     {}\n",
+            correct_pair_count as u32
+        ));
+        log(&format!(
+            "RefAlignedPairCount  {}\n",
+            ref_aligned_pair_count as u32
+        ));
         log(&format!("CorrectColCount      {correct_col_count}\n"));
         log(&format!("RefAlignedColCount   {ref_aligned_col_count}\n"));
         log(&format!("Q                    {q:.4}\n"));

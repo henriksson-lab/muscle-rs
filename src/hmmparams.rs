@@ -62,7 +62,9 @@ pub fn set_hmm_params_anchor_letter(anchor_letter: Option<&str>) {
         }
         s.as_bytes()[0]
     });
-    *HMM_PARAMS_ANCHOR_LETTER.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = value;
+    *HMM_PARAMS_ANCHOR_LETTER
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = value;
 }
 
 /// Compatibility wrapper for the C++ `anchor_letter` option name.
@@ -502,7 +504,9 @@ pub fn hmm_params_to_pair_hmm(params: &HMMParams) {
     assert!(myfeq(sum_inserts as f64, 1.0));
 
     {
-        let mut start_score = PAIR_HMM_START_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut start_score = PAIR_HMM_START_SCORE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         start_score[HMMSTATE_M as usize] = scores.trans[HMMTRANS::HMMTRANS_START_M as usize];
         start_score[HMMSTATE_IX as usize] = scores.trans[HMMTRANS::HMMTRANS_START_IS as usize];
         start_score[HMMSTATE_IY as usize] = scores.trans[HMMTRANS::HMMTRANS_START_IS as usize];
@@ -511,7 +515,9 @@ pub fn hmm_params_to_pair_hmm(params: &HMMParams) {
     }
 
     {
-        let mut trans_score = PAIR_HMM_TRANS_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut trans_score = PAIR_HMM_TRANS_SCORE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         for i in 0..HMMSTATE_COUNT as usize {
             for j in 0..HMMSTATE_COUNT as usize {
                 trans_score[i][j] = LOG_ZERO;
@@ -547,7 +553,9 @@ pub fn hmm_params_to_pair_hmm(params: &HMMParams) {
 
     let wildcard_insert_prob = 1.0 / alpha_size as f32;
     {
-        let mut ins_score = PAIR_HMM_INS_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut ins_score = PAIR_HMM_INS_SCORE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         for i in 0..256 {
             ins_score[i] = wildcard_insert_prob.ln();
         }
@@ -560,7 +568,9 @@ pub fn hmm_params_to_pair_hmm(params: &HMMParams) {
     }
 
     {
-        let mut match_score = PAIR_HMM_MATCH_SCORE.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut match_score = PAIR_HMM_MATCH_SCORE
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let wild_score = (wildcard_insert_prob * wildcard_insert_prob).ln();
         for i in 0..256 {
             for j in 0..256 {
@@ -582,7 +592,10 @@ pub fn hmm_params_to_pair_hmm(params: &HMMParams) {
                 match_score[i_a as usize][i_b as usize] = p;
             }
         }
-        if let Some(anchor_letter) = *HMM_PARAMS_ANCHOR_LETTER.lock().unwrap_or_else(std::sync::PoisonError::into_inner) {
+        if let Some(anchor_letter) = *HMM_PARAMS_ANCHOR_LETTER
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        {
             set_cmd_opt_used("anchor_letter");
             match_score[anchor_letter as usize][anchor_letter as usize] = -0.1;
         }
@@ -597,12 +610,16 @@ pub fn hmm_params_to_pair_hmm(params: &HMMParams) {
 #[track_caller]
 pub fn pair_hmm_fix_ut() {
     {
-        let mut ins_score = PAIR_HMM_INS_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut ins_score = PAIR_HMM_INS_SCORE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         ins_score[b'U' as usize] = ins_score[b'T' as usize];
         ins_score[b'u' as usize] = ins_score[b't' as usize];
     }
 
-    let mut match_score = PAIR_HMM_MATCH_SCORE.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut match_score = PAIR_HMM_MATCH_SCORE
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     for i in 0..256 {
         let p = match_score[b'T' as usize][i];
         match_score[b'U' as usize][i] = p;
