@@ -775,8 +775,12 @@ pub fn ensemble_get_dispersion(e: &Ensemble, max_gap_fract: f64) -> (f64, f64) {
 
             let q = (qij + qji) / 2.0;
             let tc = (tcij + tcji) / 2.0;
-            assert!((0.0..=1.0).contains(&q));
-            assert!((0.0..=1.0).contains(&tc));
+            if !(0.0..=1.0).contains(&q) {
+                myassertfail("Q >= 0 && Q <= 1", "ensemble.cpp", 779);
+            }
+            if !(0.0..=1.0).contains(&tc) {
+                myassertfail("TC >= 0 && TC <= 1", "ensemble.cpp", 780);
+            }
             q_vals.push(q);
             tc_vals.push(tc);
         }

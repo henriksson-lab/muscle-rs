@@ -185,6 +185,45 @@ clear.
 - Cause: with fewer than 2 MSAs there are no pairs, so the median is taken
   of an empty vector. muscle-rs dies with "Ensemble needs at least 2 MSAs".
 
+### U70 — Empty `-gridspec` for `-sweep` / `-spatter`: segfault in `Sweeper::ExploreGrid`
+- `muscle -sweep inputs/accs2.txt -refdir ref_alns -gridspec ""`. The same
+  happens with `-spatter ... -gridspec "" -spatterspec ""`.
+- Result: segfault (exit 139). ASan: SEGV in `Sweeper::ExploreGrid`
+  (`sweeper.cpp:59`), reading `Sizes[0]` of an empty vector.
+- Cause: `ParseGridSpec` accepts a spec with no fields, so there are no
+  parameters. muscle-rs dies with "Empty grid spec".
+
+### U71 — `-swmasm` with a MASM that doesn't match the `-query` Mega file reads freed / out-of-bounds memory
+- `muscle -swmasm inputs/swmasm_alpha5.masm -query mega/BB11001.mega -output o.tsv`
+  (MASM feature 0 has alphabet size 5, the Mega file has 20), or
+  `inputs/swmasm_feat1.masm` (1 feature, the Mega file has 8).
+- Result: exit 0 with garbage scores, or segfault (exit 139). ASan:
+  heap-use-after-free / heap-buffer-overflow in `MASM::MakeSMx` (`ScorePP`).
+- Cause: `ScorePP` indexes the MASM column's score vectors with the Mega
+  feature count and Mega letters. Nothing checks that the two files have the
+  same features and alphabet sizes. muscle-rs dies with "MASM ... does not
+  match the features of ...".
+
+### U72 — `-muscle3` with one sequence and `-treeiters 0` deletes the sequence twice
+- `muscle -muscle3 one.fa -output o.afa -treeiters 0`, with
+  `>a\nMKVLAAGIVALLLAAGCS\n`.
+- Result: the output is written, then abort (exit 134) at exit. ASan:
+  heap-use-after-free in `MultiSequence::~MultiSequence` (from
+  `cmd_muscle3`).
+- Cause: with one sequence the leaf is the root, so `PProg3::GetAlignedSeq`
+  returns the input `Sequence` itself. `BuildMSA` adds it to `m_MSA` as owned,
+  so both `m_MSA` and the input `MultiSequence` delete it. Without
+  `-treeiters 0` the run dies earlier in `GetGSIByLabel` (U24). muscle-rs
+  writes the one-sequence alignment and exits 0.
+
+### U70-notes
+- Non-finite `-gridspec` / `-spatterspec` values (`nan`, `-inf`, or a number
+  that overflows `float`) reach the same `nwsmall3.cpp:307` assert as a
+  non-finite `-substmx` cell, e.g.
+  `-sweep inputs/accs2.txt -refdir ref_alns -gridspec gapopen,-,-inf,-1,2`.
+  A NaN bound gives `sweeper.cpp(30) assert failed: Lo < Hi` instead.
+  muscle-rs dies with "Invalid value '...' in spec1='...'".
+
 ## B. Commands that always (or usually) fail on valid input
 
 ### U16 — Smith-Waterman traceback assert is off by one (`-super7`, `-sw`, `-swdistmx`, `-swmasm`, `-swtest`, `-swsimple2`)
@@ -341,9 +380,12 @@ clear.
 - Result: `Assertion failed: (uColCount > 0), function ToFASTAFile, fasta.cpp, line 127.`
 - This is a plain `assert`, so with `NDEBUG` the code runs on with 0 columns.
 
-### U41 — Blank line in a `-sweep` / `-spatter` / `-bench` accession list
+### U41 — Blank line in a `-sweep` / `-spatter` / `-bench` / `-batch` name list
 - `muscle -sweep inputs/accs_blank.txt -refdir ref_alns -gridspec "gapopen,-,-2,-1,2/center,-,0,0.5,2"`,
   where the list is `BB11001`, an empty line, `BB11009`.
+- `muscle -batch inputs/accs_blank.txt -indir bd -outdir out -threads 1`,
+  where `bd` holds copies of `fa/BB11001` and `fa/BB11009`: same assert
+  (`cmd_batch.cpp` loads `InputDir + ""`).
 - Only reachable once U24 is fixed (unpatched upstream dies with U24 first).
   With U24 fixed: `upgma5.cpp:197 Assertion (Lmin != UINT_MAX)` (exit 134).
 - Cause: `Bench::Load` builds the path `RefDir + ""` and `LoadMFA` opens the

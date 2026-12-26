@@ -25,13 +25,8 @@ where
 {
     let score = get_local_score(pos_a, pos_b, path);
     let log = if state.log_all_paths {
-        let mut score_s = format!("{score:.3}");
-        while score_s.contains('.') && score_s.ends_with('0') {
-            score_s.pop();
-        }
-        if score_s.ends_with('.') {
-            score_s.pop();
-        }
+        // C++ %10.3g
+        let score_s = c_fmt_g(f64::from(score), 3);
         Some(format!("{score_s:>10}  {pos_a:5}  {pos_b:5}  {path}\n"))
     } else {
         None

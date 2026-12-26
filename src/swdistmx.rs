@@ -188,9 +188,16 @@ pub fn calc_guide_tree_sw_blosum62(input: &MultiSequence, t: &mut Tree) -> (Vec<
     } else {
         let shared_td = std::sync::Mutex::new(td);
         std::thread::scope(|scope| {
+            let mut handles = Vec::new();
             for thread_index in 0..thread_count {
                 let shared_td_ref = &shared_td;
-                scope.spawn(move || thread_body_shared(thread_index, shared_td_ref));
+                handles.push(scope.spawn(move || thread_body_shared(thread_index, shared_td_ref)));
+            }
+            for handle in handles {
+                // Re-raise a worker's die() with its original message.
+                handle
+                    .join()
+                    .unwrap_or_else(|payload| std::panic::resume_unwind(payload));
             }
         });
         td = shared_td.into_inner().unwrap();

@@ -347,6 +347,11 @@ pub fn mega_from_file(file_name: &str) {
         );
         let feature_name = flds[1].clone();
         let alpha_size = str_to_uint_l1278(&flds[2], false);
+        // C++ adds up to 3 in unsigned arithmetic (wraps for huge sizes).
+        check(
+            alpha_size.checked_add(3).is_some(),
+            "alphabet size too large",
+        );
         let weight = str_to_float_l1204(&flds[3], false) as f32;
         local.feature_names.push(feature_name);
         local.alpha_sizes.push(alpha_size);

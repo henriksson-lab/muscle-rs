@@ -13,9 +13,11 @@ fn searchpd_setup(
 ) -> (MultiSequence, MultiSequence) {
     let mut query = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut query, input_file_name, true);
+    die_on_empty_seq(&query);
 
     let mut db = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut db, db_file_name, true);
+    die_on_empty_seq(&db);
 
     let is_nucleo = multi_sequence_guess_is_nucleo(&query);
     set_alpha_l209(if is_nucleo {

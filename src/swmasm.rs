@@ -34,11 +34,28 @@ where
     masm_from_file(&mut m, masm_file_name);
     let label_m = m.label.clone();
 
-    let query_profile_count = MEGA_STATE
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .profiles
-        .len() as uint;
+    let query_profile_count = {
+        let mega = MEGA_STATE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // Every Mega letter must index the MASM's score tables (upstream reads
+        // freed / out-of-bounds memory otherwise, U71).
+        let ok = m.feature_count == mega.feature_count
+            && m.alpha_sizes.len() == mega.alpha_sizes.len()
+            && m.cols
+                .iter()
+                .all(|c| c.scores_vec.len() == mega.alpha_sizes.len())
+            && m.alpha_sizes
+                .iter()
+                .zip(&mega.alpha_sizes)
+                .all(|(a, b)| a >= b);
+        if !ok {
+            die(&format!(
+                "MASM {masm_file_name} does not match the features of {mega_file_name}"
+            ));
+        }
+        mega.profiles.len() as uint
+    };
     let mut mem = XDPMem::default();
     let mut out = String::new();
     let mut tab = String::new();

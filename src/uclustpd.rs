@@ -164,7 +164,7 @@ pub fn u_clust_pd_run<F>(
     input_seqs: &MultiSequence,
     subset_seq_indexes: &[uint],
     max_pd: f64,
-    thread_count: uint,
+    thread_count: Option<uint>,
     mut search: F,
 ) -> String
 where
@@ -180,7 +180,8 @@ where
     uc.subset_index_to_centroid_index.clear();
     uc.subset_index_to_dist.clear();
 
-    uc.thread_count = thread_count;
+    // C++ UClustPD::Run: m_ThreadCount = GetRequestedThreadCount().
+    uc.thread_count = thread_count.unwrap_or_else(get_requested_thread_count);
     uc.max_pd = max_pd;
     uc.input_seqs = Some(input_seqs.clone());
     uc.subset_seq_indexes = subset_seq_indexes.to_vec();
@@ -471,7 +472,7 @@ pub fn cmd_uclustpd<FGetProtDistPair>(
     input_file_name: &str,
     tsv_out_file_name: &str,
     max_pd: f64,
-    thread_count: uint,
+    thread_count: Option<uint>,
     mut get_prot_dist_pair: FGetProtDistPair,
 ) -> (UClustPD, String, String)
 where
@@ -479,6 +480,7 @@ where
 {
     let mut input = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut input, input_file_name, true);
+    die_on_empty_seq(&input);
     let _ = progress_log(&format!("{} seqs, maxpd {max_pd:.2}\n", input.seqs.len()));
     // C++ divides by zero in GuessIsNucleo on an empty file.
     if input.seqs.is_empty() {

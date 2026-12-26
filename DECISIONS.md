@@ -249,6 +249,31 @@ replicate upstream bugs; expensive checks go behind the opt-in
   to stderr before `Muscle::build` returns it as `MuscleError`. A quiet
   hook would be process-wide and would also silence the host's own panics.
   `main_with_args` still exits on fatal errors, as documented.
+- **D47 (round 3). `-threads` works like upstream `GetRequestedThreadCount`
+  everywhere.** The value comes from the parsed options (last one wins;
+  `-threads` or `--threads`, also inside a `file:`), not from a scan of
+  argv, so `-label -threads` takes `-threads` as the label. The default is the number of CPU cores, capped at the core count,
+  and "CPU has N cores, running N threads" is printed once per run. The
+  library builder's `threads()` sets the same value. `-uclustpd`,
+  `-uclustpd2` and `-super6` now use it too (they used 1 when `-threads`
+  was not given). These three pick new cluster seeds in batches of the
+  thread count, so their output depends on the thread count exactly as
+  upstream's does. Our reference C++ build is single-threaded (OpenMP
+  stubbed, so it always runs 1 thread): compare it with `-threads 1`.
+  `-protdists`, `-searchpd` and `-m3select` also cap `-threads` at the
+  core count now, as upstream does; their output does not depend on it.
+- **D48 (round 3). Hyphen aliases go through the upstream option parser.**
+  Rust-only spellings such as `--strip-gappy-cols` or `-max-gap-fract` are
+  rewritten to the underscore name first. After that, a run behaves exactly
+  as if the underscore name had been typed: same errors, `-version`, log
+  header, `[cmd]` line, and "not used" warnings. The `[cmd]` line and the log
+  show the underscore name.
+- **D49 (round 3). Log timestamps use C `ctime_r` (local time) on Unix**,
+  which prints the same text as upstream's `asctime(localtime())`. Other
+  platforms print UTC in the same format.
+- **D50 (round 3). `-consseq` on empty input writes an empty output and
+  exits 0.** This is unchanged; README now lists it as the exception to
+  "empty input is rejected". Upstream never gets that far (U13).
 
 - **D60 (round 3). HMM transitions from the command line must not be
   negative; zero transitions work.** A negative `-s_is`, `-s_il`, `-m_is`,
@@ -275,6 +300,41 @@ replicate upstream bugs; expensive checks go behind the opt-in
   written up to the failing assert. Non-finite scores are written as `nan`,
   `inf` and `-inf`, as C does. `-permute_tree` with an unrooted tree also
   dies with the upstream assert text.
+
+## Round 3 (sweep / MASM / SW / clustering inputs)
+
+- **D70 (round 3). Bad `-gridspec` / `-spatterspec` values die while the
+  spec is parsed.** An empty grid spec dies with "Empty grid spec" (upstream
+  segfaults, U70). A NaN or infinite number, or one that overflows `float`,
+  dies with "Invalid value '...' in spec1='...'". Upstream fails later, with
+  `sweeper.cpp(30) assert failed: Lo < Hi` or the `nwsmall3.cpp` assert. A
+  grid whose point count overflows 32 bits dies with "Grid too large".
+  Upstream wraps the count. It then trips `asserta(!Ok)`, or, if the count
+  wraps to 0, evaluates nothing and exits 0. The sweeper's own
+  asserts (`sweeper.cpp(30/31/80/82)`, `spatter.cpp(163)`) go through
+  `myassertfail`, as in D28.
+- **D71 (round 3). `-swmasm` checks that the MASM fits the `-query` Mega
+  file.** The feature counts must be equal, and each MASM alphabet must be
+  at least as large as the Mega alphabet for that feature. Otherwise it dies
+  with "MASM X does not match the features of Y". Upstream reads freed or
+  out-of-bounds memory (U71). A larger MASM alphabet is still accepted,
+  because upstream handles it without error.
+- **D72 (round 3). Malformed `.masm` files die with upstream's messages.**
+  These are `Expected N tabbed fields, got M`, `Unxpected end-of-file in
+  tabbed text` and the `masm.cpp` / `masmcol.cpp` assert texts. Like
+  upstream, a last line without a newline is accepted, and a column index
+  that doesn't match its position is not checked. A NaN or positive gap
+  penalty in the header dies with `sw.cpp(151/152) assert failed`, as
+  upstream does.
+- **D73 (round 3). More commands die on an empty sequence.** `-protdists`,
+  `-searchpd` (query and `-db`), `-uclustpd` and `-uclustpd2` die with
+  "Empty sequence >label" after loading, as `-uclust` does (U02). Upstream
+  asserts in `Sequence::GetChar`. All-gap records count as empty only where
+  the loader strips gaps, so all-gap records still work in `-protdists`, as
+  upstream. `-sw` now loads through `LoadInput` as upstream does. It prints
+  the "Input: N seqs" line, and it dies on duplicate labels and empty
+  sequences. Like `-pprog_tree` and `-eacluster`, it reads a `.mega` input
+  by its file extension, but it ignores the `-mega` flag.
 - **D80 (round 3). `GetPairs` keeps upstream's cross-profile `i == j`
   skip; revisit later** (U81). The skip leaves out valid pairs and biases
   the sample. Removing it would change which pairs are sampled, and so the

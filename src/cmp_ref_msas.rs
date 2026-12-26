@@ -18,7 +18,9 @@ pub(crate) static CMP_MSA_COLOR_STATE: std::sync::Mutex<CmpMsaColorState> =
 
 /// Map a Q-score in [0,1] to a single display character: `|`, `:`, `.`, `@`, or `*`.
 pub fn get_q_char(q: f64) -> char {
-    assert!((0.0..=1.0).contains(&q));
+    if !(0.0..=1.0).contains(&q) {
+        myassertfail("Q >= 0 && Q <= 1", "cmp_ref_msas.cpp", 10);
+    }
     if q == 1.0 {
         '|'
     } else if q >= 0.9 {
@@ -85,7 +87,9 @@ pub fn cmd_cmp_ref_msas(
 
     out.push('\n');
     let anc = test_cols.len();
-    assert!(anc > 0);
+    if anc == 0 {
+        myassertfail("aNC > 0", "cmp_ref_msas.cpp", 75);
+    }
     let mut fixed_test_cols = vec![test_cols[0]];
     let mut fixed_ref_cols = vec![ref_cols[0]];
     let mut fixed_qs = vec![qs_col_qs[0]];

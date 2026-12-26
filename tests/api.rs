@@ -97,3 +97,29 @@ fn main_with_args_runs_do_not_share_hmm_or_mega_state() {
     let fasta2 = cli_output(&align, "align2.afa");
     assert!(fasta1 == fasta2, "Mega state leaked into a FASTA run");
 }
+
+#[test]
+fn builder_tree_perm_all_is_an_error() {
+    let err = Muscle::builder()
+        .input_file(BB11005)
+        .threads(1)
+        .tree_perm(TREEPERM::TP_All)
+        .quiet(true)
+        .build()
+        .expect_err("-perm all is not supported");
+    assert!(
+        err.to_string()
+            .contains("-perm all not supported, use -stratified"),
+        "{err}"
+    );
+}
+
+#[test]
+fn requested_thread_count_uses_published_value() {
+    set_requested_threads(Some(1));
+    assert_eq!(get_requested_thread_count(), 1);
+    set_requested_threads(Some(u32::MAX));
+    assert_eq!(get_requested_thread_count(), get_cpu_core_count().max(1));
+    set_requested_threads(None);
+    assert_eq!(get_requested_thread_count(), get_cpu_core_count().max(1));
+}

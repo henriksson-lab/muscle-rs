@@ -81,7 +81,7 @@ pub fn cmd_uclustpd2<FGetProtDistPair, FSearchAll>(
     output2_file_name: &str,
     centroids_file_name: &str,
     max_pd: f64,
-    thread_count: uint,
+    thread_count: Option<uint>,
     mut get_prot_dist_pair: FGetProtDistPair,
     mut search_all: FSearchAll,
 ) -> (
@@ -99,6 +99,7 @@ where
 {
     let mut input = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut input, input_file_name, true);
+    die_on_empty_seq(&input);
     if input.seqs.is_empty() {
         die(&format!("No sequences in {input_file_name}"));
     }

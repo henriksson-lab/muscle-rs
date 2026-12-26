@@ -82,7 +82,7 @@ pub fn parse_spatter_spec(spec: &str) -> (Vec<String>, Vec<f32>) {
         }
 
         let name = fields2[0].clone();
-        let delta = str_to_float_l1209(&fields2[1], false) as f32;
+        let delta = spec_value(&fields2[1], &spec1);
         names.push(name);
         deltas.push(delta);
     }
@@ -252,7 +252,9 @@ where
     output1_fev.push_str(&grid_fev);
 
     let warmup_indexes = sweeper_get_distinct_top_indexes(&s1, 8, 0.05, 1.0);
-    assert!(!warmup_indexes.is_empty());
+    if warmup_indexes.is_empty() {
+        myassertfail("WarmupIndexCount > 0", "spatter.cpp", 163);
+    }
     let mut start_value_vec = Vec::<Vec<f32>>::new();
     for index in &warmup_indexes {
         start_value_vec.push(s1.param_values_vec[*index as usize].clone());

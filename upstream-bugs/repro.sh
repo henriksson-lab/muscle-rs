@@ -99,7 +99,9 @@ want U31 && { run U31 "$MUSCLE" -align "$DATA/fa/BB11005" -perm abc -threads 1 -
 want U30 && { run U30 "$MUSCLE" -squeeze_inserts empty.fa -output o.afa; }
 want U40 && { run U40 "$MUSCLE" -disperse "$HERE/inputs/disperse_one.efa"; asan U40 "$MUSCLE_ASAN" -disperse "$HERE/inputs/disperse_one.efa"; }
 # U41 needs a build with U24 fixed (set MUSCLE_U24FIX); plain upstream hits U24 first.
-want U41 && { run U41 "${MUSCLE_U24FIX:-$MUSCLE}" -sweep "$HERE/inputs/accs_blank.txt" -refdir "$DATA/ref_alns" -gridspec "gapopen,-,-2,-1,2/center,-,0,0.5,2"; }
+want U41 && { run U41 "${MUSCLE_U24FIX:-$MUSCLE}" -sweep "$HERE/inputs/accs_blank.txt" -refdir "$DATA/ref_alns" -gridspec "gapopen,-,-2,-1,2/center,-,0,0.5,2";
+  mkdir -p bd bout; cp "$DATA/fa/BB11001" "$DATA/fa/BB11009" bd/;
+  run U41b "${MUSCLE_U24FIX:-$MUSCLE}" -batch "$HERE/inputs/accs_blank.txt" -indir bd -outdir bout -threads 1; }
 printf '%s\n' "$DATA/ref_alns/BB11001" "$DATA/ref_alns/BB11002" > list2.txt
 printf '%s\n' "$DATA/ref_alns/BB11001" "$DATA/ref_alns/BB11002" "$DATA/ref_alns/BB11005" "$DATA/ref_alns/BB11007" > list4.txt
 printf '((BB11001,BB11002),(BB11005,BB11007));\n' > pt4.nwk
@@ -136,6 +138,10 @@ want U36 && { run U36 "$MUSCLE" -transalnref "$DATA/ref_alns/BB11005" -input2 on
 want U37 && { run U37 "$MUSCLE" -letterconf_html "$DATA/ref_alns/BB11001" -ref "$DATA/ref_alns/BB11001"; grep -a -A1 Fatal U37.plain.err | tail -1 | sed 's/^/    /'; }
 want U38 && { run U38 "$MUSCLE" -trimtoref "$DATA/ref_alns/BB11005" -ref sub3.afa -output o.afa; }
 want U39 && { run U39 "$MUSCLE" -align "$DATA/fa/BB11001" -consiters 4294967297 -threads 1 -output o.afa; tr '\r' '\n' < U39.plain.err | grep -a -m1 "100.0% Consistency" | sed 's/^/    /'; }
+want U70 && { run U70 "$MUSCLE" -sweep "$HERE/inputs/accs2.txt" -refdir "$DATA/ref_alns" -gridspec ""; asan U70 "$MUSCLE_ASAN" -sweep "$HERE/inputs/accs2.txt" -refdir "$DATA/ref_alns" -gridspec ""; }
+want U71 && { run U71 "$MUSCLE" -swmasm "$HERE/inputs/swmasm_feat1.masm" -query "$DATA/mega/BB11001.mega" -output o.tsv
+              asan U71 "$MUSCLE_ASAN" -swmasm "$HERE/inputs/swmasm_alpha5.masm" -query "$DATA/mega/BB11001.mega" -output o.tsv; }
+want U72 && { run U72 "$MUSCLE" -muscle3 one.fa -output o.afa -treeiters 0; asan U72 "$MUSCLE_ASAN" -muscle3 one.fa -output o.afa -treeiters 0; }
 # U80 allocates tens of GB within seconds: manual-only. It runs only when
 # named and RUN_UNBOUNDED=1, under a 4 GB address-space limit where the
 # shell supports one, and a 10 second timeout.

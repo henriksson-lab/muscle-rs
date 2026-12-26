@@ -59,7 +59,9 @@ target/release/muscle_rs -tree_subset_nodes tree.nwk -nodes nodes.tsv -output su
 target/release/muscle_rs -divide_tree tree.nwk -label1 A -label2 B -subtreeout sub.nwk -supertreeout super.nwk
 ```
 
-Clap also accepts long double-dash forms and hyphen aliases for many options:
+Long double-dash forms (`--output`) work as upstream. Hyphen aliases for
+many options are also accepted; they are rewritten to the underscore name
+before parsing, so they behave exactly like it:
 
 ```sh
 target/release/muscle_rs --strip-gappy-cols input.fa --output stripped.fa
@@ -146,8 +148,11 @@ published benchmarks. The C++ binary is `muscle/src/muscle`; the Rust binary is
 `target/release/muscle_rs`.
 
 The BAliBASE rows use fixtures from `muscle/test_data/fa`. C++ and Rust outputs
-were byte-identical except for `-super6 BB11005 -threads 5`, which is
-thread-order sensitive in the original clustering path. Ratio columns are
+were byte-identical except for `-super6 BB11005 -threads 5`. `-super6`
+(like `-uclustpd` and `-uclustpd2`) picks new cluster seeds in batches of
+the thread count, so its output depends on `-threads` (default: the number
+of CPU cores) exactly as upstream's does; compare the two at the same thread
+count, e.g. `-threads 1`. Ratio columns are
 `C++ / Rust`, so values above `1.00x` mean Rust is faster or uses less RSS.
 
 | Command | Fixture | Threads | C++ time | Rust time | Speed ratio | C++ RSS | Rust RSS | RSS ratio | Same output |
@@ -187,14 +192,17 @@ a `MuscleError` from the library API), or makes the command work where the
 intent is clear. The verified upstream bugs, with reproducers, are listed in
 [upstream-bugs/README.md](upstream-bugs/README.md). In particular:
 
-- Rejected with an error: empty input, empty or all-gap sequences,
+- Rejected with an error: empty input (except `-consseq`, which writes an
+  empty output and exits 0), empty or all-gap sequences,
   residues with bytes ≥ 0x80, unaligned FASTA given to MSA commands,
   mega files with out-of-alphabet symbols or zero-length chains,
   `-anchor_letter` values that are not one ASCII character, k-mer distances
   on sequences shorter than the word length, `-shrub` with fewer than 2
   shrubs, `-core_blocks` without `-output`, `-labels2randomchaintree` with
   fewer than 2 labels, negative, NaN or infinite values in a `-hmmin` file,
-  `-upgma5` distance matrices with missing pairs.
+  `-upgma5` distance matrices with missing pairs, an empty or non-finite
+  `-gridspec` / `-spatterspec`, malformed `.masm` files, and a `-swmasm`
+  MASM whose features don't match the `-query` mega file.
 - Working where upstream always fails: `-perm abc|acb|bca` and
   permutation-based ensembles (upstream `Tree::Ladderize` corrupts edge
   lengths; output equals upstream with that one-line fix), `-super7`, `-sw`,
@@ -206,7 +214,8 @@ intent is clear. The verified upstream bugs, with reproducers, are listed in
   `-pprog`, `-pprogt`, `-eadistmx_msas`, `-profseq`, `-m3ensemble`,
   `-bench` / `-bench_blosums` (upstream dies in `GetGSIByLabel`),
   `-trimtoref` / `-trimtoref_efa` when test and reference have different
-  sequence counts.
+  sequence counts, `-muscle3 -treeiters 0` on one sequence (upstream frees
+  it twice).
 - Deeply nested Newick trees are parsed without stack overflow.
 
 **Other differences:**
