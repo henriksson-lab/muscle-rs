@@ -101,8 +101,12 @@ pub fn sweeper_get_random_values(s: &Sweeper, los: &[f32], his: &[f32]) -> Vec<f
 /// optionally jittered by `grid_noise_fract`.
 #[track_caller]
 pub fn sweeper_get_grid_value(s: &Sweeper, lo: f32, hi: f32, step: uint, n: uint) -> f32 {
-    assert!(lo < hi);
-    assert!(n > 0);
+    if !matches!(lo.partial_cmp(&hi), Some(std::cmp::Ordering::Less)) {
+        myassertfail("Lo < Hi", "sweeper.cpp", 30);
+    }
+    if n == 0 {
+        myassertfail("n > 0", "sweeper.cpp", 31);
+    }
     let mut d_step = step as f32;
     if s.grid_noise_fract != 0.0 {
         assert!(s.grid_noise_fract > 0.0 && s.grid_noise_fract < 1.0);
@@ -135,9 +139,13 @@ where
     assert_eq!(sizes.len() as uint, s.param_count);
 
     s.grid_sizes = sizes.to_vec();
+    // Upstream's uint product wraps silently and then trips asserta(Ok).
     s.grid_count = sizes[0];
     for size in sizes.iter().take(s.param_count as usize).skip(1) {
-        s.grid_count *= *size;
+        s.grid_count = s
+            .grid_count
+            .checked_mul(*size)
+            .unwrap_or_else(|| die("Grid too large"));
     }
 
     s.grid_coords.clear();
@@ -158,9 +166,11 @@ where
         fev.push_str(&sweeper_run1(s, &values, q, tc));
         let ok = get_next_enum_grid(sizes, &mut s.grid_coords);
         if s.grid_counter + 1 == s.grid_count {
-            assert!(!ok);
-        } else {
-            assert!(ok);
+            if ok {
+                myassertfail("!Ok", "sweeper.cpp", 80);
+            }
+        } else if !ok {
+            myassertfail("Ok", "sweeper.cpp", 82);
         }
         s.grid_counter += 1;
     }
