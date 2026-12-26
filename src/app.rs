@@ -898,7 +898,11 @@ pub fn mark_main_cpp_entry_opts_used(cli: &MuscleCli) {
 /// CLI entry point: parses MUSCLE-style command-line arguments and dispatches to the chosen subcommand.
 #[track_caller]
 pub fn main() {
-    let raw_args: Vec<String> = std::env::args().collect();
+    crate::myutils::install_cli_panic_hook();
+    // `std::env::args()` panics on non-UTF-8 arguments; C++ accepts any bytes.
+    let raw_args: Vec<String> = std::env::args_os()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
     main_with_args(raw_args);
 }
 

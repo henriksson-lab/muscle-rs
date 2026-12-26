@@ -11,6 +11,10 @@ tracehash = { package = "tracehash-rs", version = "0.2.0", optional = true }
 default = []
 cli-bin = []
 tracehash = ["dep:tracehash"]
+# Opt-in extra input validation. Checks that are cheap are always on; checks
+# that would slow hot paths (per-residue / per-cell) are compiled in only
+# with this feature. Output on valid input is identical either way.
+validateinput = []
 
 [[bin]]
 name = "muscle_rs"

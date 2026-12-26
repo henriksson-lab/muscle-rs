@@ -906,6 +906,41 @@ pub fn die(msg: &str) -> ! {
     panic!("{text}");
 }
 
+/// Installs a process-wide panic hook for the CLI binary.
+///
+/// User-input errors are reported through `die()` with upstream's messages.
+/// Any panic that still escapes is an internal error: report it in the same
+/// `---Fatal error---` style (exit status 1, like C++ `Die`) instead of a raw
+/// Rust panic dump. Set `RUST_BACKTRACE=1` to get the default report as well.
+pub fn install_cli_panic_hook() {
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if std::env::var_os("RUST_BACKTRACE").is_some() {
+            default_hook(info);
+        }
+        let payload = info.payload();
+        let msg = if let Some(s) = payload.downcast_ref::<&str>() {
+            (*s).to_string()
+        } else if let Some(s) = payload.downcast_ref::<String>() {
+            s.clone()
+        } else {
+            "unknown panic".to_string()
+        };
+        let loc = info
+            .location()
+            .map(|l| format!(" ({}:{})", l.file(), l.line()))
+            .unwrap_or_default();
+        // A die() message already carries the fatal-error header.
+        if msg.contains("---Fatal error---") {
+            eprintln!("{msg}");
+        } else {
+            let text = log_fatal_context(&format!("Internal error: {msg}{loc}"));
+            eprintln!("{text}");
+        }
+        std::process::exit(1);
+    }));
+}
+
 /// C++-literal `Die_` process helper for entrypoint/subprocess parity.
 #[track_caller]
 pub fn die_cpp_literal(msg: &str) -> ! {
