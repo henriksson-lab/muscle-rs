@@ -82,6 +82,9 @@ where
     if top_count > MAX_REJECTS {
         top_count = MAX_REJECTS;
     }
+    // C++ uclust.cpp:41 GetRequestedThreadCount() (marks -threads used and
+    // shows the "CPU has" line the first time).
+    let _ = get_requested_thread_count();
 
     let mut centroid_seq_index = uint::MAX;
     let mut found_path = String::new();

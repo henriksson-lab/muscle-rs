@@ -123,6 +123,9 @@ where
     if top_count == 0 {
         return uint::MAX;
     }
+    // C++ reads the thread count here (marks -threads used, shows the
+    // "CPU has" line); the search itself runs serially.
+    let _ = get_requested_thread_count();
 
     *best_ea = 0.0;
     let mut best_centroid_index = uint::MAX;
@@ -190,6 +193,9 @@ where
     if top_count == 0 {
         return uint::MAX;
     }
+    // C++ reads the thread count here (marks -threads used, shows the
+    // "CPU has" line); the search itself runs serially.
+    let _ = get_requested_thread_count();
 
     let mut top_done = vec![false; top_count];
     let mut order = Vec::with_capacity(top_count);

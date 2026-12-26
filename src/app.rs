@@ -729,7 +729,6 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
         ],
         "profalign" => &[
             "input2", "output", "perturb", "s_is", "s_il", "m_is", "m_il", "is_is", "il_il",
-            "threads",
         ],
         "profseq" => &[
             "input2", "perturb", "s_is", "s_il", "m_is", "m_il", "is_is", "il_il",
@@ -761,7 +760,7 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
         ],
         "protdists" => &["output", "threads"],
         "searchpd" => &["output", "db", "maxpd", "tsvout", "threads"],
-        "eacluster" => &["minea", "output", "nt", "amino", "threads"],
+        "eacluster" => &["minea", "output", "nt", "amino"],
         "eesort" => &["db", "output", "tsvout"],
         "maxcc" => &["output"],
         "mustang_core" => &["output"],
@@ -907,7 +906,6 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
             "guidetreein",
             "distmxin",
             "input_order",
-            "threads",
         ],
         "sweep" => &[
             "gridspec",

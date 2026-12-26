@@ -47,6 +47,8 @@ where
     assert!(pair_count > 0);
     mpc_flat_alloc_pair_count(mpc, pair_count);
     mpc_flat_init_dist_mx(mpc);
+    // C++ profalign.cpp:34 GetRequestedThreadCount().
+    let _ = get_requested_thread_count();
 
     let pair_count2 = seq_count1 * seq_count2;
     let mut pair_counter = 0_u32;
