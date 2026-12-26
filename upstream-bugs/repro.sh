@@ -111,6 +111,17 @@ want U53 && { run U53 "$MUSCLE" -pprog list2.txt -output o.afa; run U53b "$MUSCL
 want U54 && { run U54 "$MUSCLE" -pprogt list4.txt -guidetreein pt4.nwk -output o.afa; }
 want U55 && { run U55 "$MUSCLE" -profseq "$DATA/ref_alns/BB11001" -input2 "$DATA/fa/BB11002"; }
 want U56 && { run U56 "$MUSCLE" -m3ensemble "$DATA/fa/BB11001" -output o.efa; }
+# U51 extended: negative cmd-line value, and two zero transitions.
+awk 'NR==3{print "T.START_IS\t0";next} NR==4{print "T.START_IL\t0";next} 1' "$HERE/inputs/hmm_neg.hmm" > hmm_zs.hmm
+want U51 && { run U51b "$MUSCLE" -align "$DATA/fa/BB11001" -output o.afa -m_is -0.01 -threads 1
+              run U51c "$MUSCLE" -align "$DATA/fa/BB11001" -output o.afa -s_is 0 -s_il 0 -threads 1
+              run U51d "$MUSCLE" -align "$DATA/fa/BB11001" -output o.afa -hmmin hmm_zs.hmm -threads 1; }
+# U60 needs a build with U24 fixed (set MUSCLE_U24FIX); plain upstream hits U24 first.
+want U60 && { run U60 "${MUSCLE_U24FIX:-$MUSCLE}" -muscle3 "$DATA/fa/BB11001" -output o.afa -gapopen -1 -center 0 -substmx "$HERE/inputs/substmx_nan.smx"
+              run U60b "${MUSCLE_U24FIX:-$MUSCLE}" -muscle3 "$DATA/fa/BB11001" -output o.afa -gapopen nan -center 0
+              run U60c "${MUSCLE_U24FIX:-$MUSCLE}" -muscle3 "$DATA/fa/BB11001" -output o.afa -gapopen -1 -center inf; }
+printf '>a\nMKV\n>b\nMK\n' > unal.afa; echo "$T/unal.afa" > unal_list.txt
+want U61 && { run U61 "$MUSCLE" -make_substmx unal_list.txt -output o.mx; }
 want U57 && { run U57 "$MUSCLE" -upgma5 "$HERE/inputs/upgma5_missing.tsv" -output o.nwk; run U57b "$MUSCLE" -upgma5 upgma5_big.tsv -eadist -output o.nwk; }
 printf '>a\n-----\n>b\nAC-GT\n' > a2m_allgap.afa
 awk '/^>/{p=($1==">1ajs_A")} p' "$DATA/fa/BB11005" > one_1ajs.fa

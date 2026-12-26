@@ -249,3 +249,29 @@ replicate upstream bugs; expensive checks go behind the opt-in
   to stderr before `Muscle::build` returns it as `MuscleError`. A quiet
   hook would be process-wide and would also silence the host's own panics.
   `main_with_args` still exits on fatal errors, as documented.
+
+- **D60 (round 3). HMM transitions from the command line must not be
+  negative; zero transitions work.** A negative `-s_is`, `-s_il`, `-m_is`,
+  `-m_il`, `-is_is` or `-il_il` dies with "Invalid -m_is -0.01" (like D36
+  for `-hmmin`). NaN and infinity still die in upstream's
+  `hmmparams.cpp` sum asserts. Zero is allowed, as upstream allows it. When
+  two zero transitions meet (`-s_is 0 -s_il 0`, or such a `-hmmin` file),
+  `LOG_ADD(-inf, -inf)` is `-inf` here, so muscle-rs writes an alignment
+  where upstream aborts in `LOGEXP1` (U51). Finite inputs give exactly the
+  same result as before.
+- **D61 (round 3). `-muscle3` rejects NaN and infinite scores and gap
+  parameters that upstream aborts on** (U60). A `-substmx` file with a
+  `nan`/`inf` score, `-gapopen nan`, or a non-finite `-center` dies with a
+  message. `-gapopen inf` (works upstream) and `-gapopen -inf` or a huge
+  finite value (upstream dies cleanly with "BitTraceBack DA=0"/"MA=0") stay
+  as upstream. The `NWSmall3` assert and the `BitTraceBack` checks now die
+  with upstream's text instead of panicking.
+- **D62 (round 3). `-make_substmx` loads MSAs like upstream
+  `MultiSequence::LoadMFA` and its asserts die with upstream's text**
+  (extends D35). Duplicate labels are renamed and warned about, and `*` and
+  `~` are not warned about. `-minpctid` above `-maxpctid`, an unaligned MSA
+  (U61), rows of different length after lower-case letters are removed, and
+  inputs with no amino letters die with the upstream assert text. The log is
+  written up to the failing assert. Non-finite scores are written as `nan`,
+  `inf` and `-inf`, as C does. `-permute_tree` with an unrooted tree also
+  dies with the upstream assert text.

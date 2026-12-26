@@ -360,6 +360,18 @@ clear.
 - Cause: `HMMParams::FromStrings` accepts any number. NaN, inf and all-zero
   groups fail `AssertProbsValid` cleanly, but negative values get through.
   muscle-rs dies with "Invalid HMM file, T.START_IS = '-0.1'".
+- The same abort happens with a negative `-s_is`, `-s_il`, `-m_is`, `-m_il`,
+  `-is_is` or `-il_il` on the command line
+  (`muscle -align fa/BB11001 -output o.afa -m_is -0.01 -threads 1`), which
+  `CmdLineUpdate` copies in unchecked. muscle-rs dies with
+  "Invalid -m_is -0.01".
+- Zero is accepted, and one zero transition works. Two zeros that meet in
+  one `LOG_ADD` abort the same way (`-s_is 0 -s_il 0`, `-m_is 0 -m_il 0`,
+  `-is_is 0 -il_il 0`, or a `-hmmin` file with `T.START_IS` and
+  `T.START_IL` both 0). Both log scores are `-inf`, `-inf - -inf` is NaN, and
+  NaN fails `assert(x >= 0)` in `LOGEXP1`. muscle-rs treats
+  `LOG_ADD(-inf, -inf)` as `-inf` and writes an alignment. Finite inputs give
+  the same result as before.
 
 ### U57 — `-upgma5` asserts on incomplete or out-of-range distance matrices
 - `muscle -upgma5 inputs/upgma5_missing.tsv -output o.nwk` (some pairs
@@ -424,3 +436,30 @@ On arm64, clang contracts multiply-adds into FMA by default
 `-super5 BB11005 -perturb 3` and `-align` on a synthetic family. Alignments
 therefore depend on the compiler and target. Building with `-ffp-contract=off`
 gives reproducible results.
+
+### U60 — `-muscle3` aborts on NaN or infinite scores and gap parameters
+Needs a build with U24 fixed (set `MUSCLE_U24FIX`); plain upstream hits U24
+first.
+- `muscle -muscle3 fa/BB11001 -output o.afa -gapopen -1 -center 0 -substmx inputs/substmx_nan.smx`
+  (one score is `nan`; `inf` or `-inf` behave the same).
+- `muscle -muscle3 fa/BB11001 -output o.afa -gapopen nan -center 0`, or
+  `-center nan`, `-center inf`, `-center -inf`.
+- Result: `Assertion failed: (IM >= MM && IM >= DM), function NWSmall3,
+  nwsmall3.cpp, line 307` (exit 134).
+- Cause: `ReadSubstMx_Letter_FromFile` and `SetFromCmdLine` accept any
+  number. With NaN every comparison in `RECURSE_M` is false. `-make_substmx`
+  writes such matrices itself (`nan`, `-inf`) when a letter does not occur in
+  its training MSAs.
+- muscle-rs dies with "Invalid score 'nan' in substitution matrix …",
+  "Invalid -gapopen nan" or "Invalid -center inf". `-gapopen inf` (works
+  upstream) and `-gapopen -inf` (dies cleanly with "BitTraceBack DA=0") are
+  kept as they are.
+
+### U61 — `-make_substmx` aborts on an unaligned MSA
+- `muscle -make_substmx list.txt -output o.mx`, where `list.txt` names a FASTA
+  file whose sequences differ in length (`>a MKV`, `>b MK`).
+- Result: `Assertion failed: (IsAligned()), function GetColCount,
+  multisequence.cpp, line 144` (exit 134).
+- Cause: `MultiSequence::GetColCount` checks alignment with a plain
+  `assert`. muscle-rs dies with `multisequence.cpp(144) assert failed:
+  IsAligned()`.
