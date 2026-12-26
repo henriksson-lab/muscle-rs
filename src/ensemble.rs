@@ -749,6 +749,10 @@ pub fn ensemble_get_dispersion(e: &Ensemble, max_gap_fract: f64) -> (f64, f64) {
     let mut q_vals = Vec::<f64>::new();
     let mut tc_vals = Vec::<f64>::new();
     let msa_count = e.msas.len() as uint;
+    // Upstream indexes the empty median vector (segfault) for < 2 MSAs.
+    if msa_count < 2 {
+        die("Ensemble needs at least 2 MSAs");
+    }
     let pair_count = (msa_count * (msa_count - 1)) / 2;
     let mut pair_index = 0_u32;
     for i in 0..msa_count {
@@ -756,6 +760,7 @@ pub fn ensemble_get_dispersion(e: &Ensemble, max_gap_fract: f64) -> (f64, f64) {
         let name_i = &e.msa_names[i as usize];
         for j in (i + 1)..msa_count {
             assert!(pair_index < pair_count);
+            let _ = progress_step(pair_index, pair_count, "Pairwise dists");
             pair_index += 1;
 
             let msa_j = &e.msas[j as usize];

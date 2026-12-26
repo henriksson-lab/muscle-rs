@@ -20,8 +20,19 @@ pub fn cmd_maxcc(input_file_name: &str, output_file_name: &str) -> (MultiSequenc
     let mut best_conf = 0.0;
     let mut sum_conf = 0.0;
     let mut min_conf = 0.0;
+    let g3 = |d: f64| c_fmt_g(d, 3);
     for msa_index in 0..msa_count {
+        let name = ensemble_get_msa_name(&e, msa_index).to_string();
         let total_conf = ensemble_get_total_conf(&e, msa_index);
+        let _ = progress_step(
+            msa_index,
+            msa_count,
+            &format!("{name} ({})", g3(total_conf)),
+        );
+        log(&format!(
+            "{msa_index}/{msa_count} {name} ({})\n",
+            g3(total_conf)
+        ));
         if msa_index == 0 || total_conf < min_conf {
             min_conf = total_conf;
         }
@@ -34,7 +45,13 @@ pub fn cmd_maxcc(input_file_name: &str, output_file_name: &str) -> (MultiSequenc
 
     let best_msa = e.msas[best_msa_index as usize].clone();
     let avg_conf = sum_conf / f64::from(msa_count);
-    let _ = min_conf;
+    let best_name = ensemble_get_msa_name(&e, best_msa_index);
+    let _ = progress_log(&format!(
+        "CC min {}, avg {}, max {}, best {best_name}\n",
+        g3(min_conf),
+        g3(avg_conf),
+        g3(best_conf)
+    ));
     msa_to_fasta_file_l103(&best_msa, output_file_name);
     (best_msa, best_msa_index, avg_conf)
 }

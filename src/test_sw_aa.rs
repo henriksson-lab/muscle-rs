@@ -292,7 +292,12 @@ where
 {
     let mut stats = TestSwStats::default();
     let mut out = String::new();
-    for _iter in 0..iters {
+    for iter in 0..iters {
+        let _ = progress_step(
+            iter,
+            iters,
+            &format!("Running {} / {} ok", stats.n_all_ok, stats.n),
+        );
         out.push_str(&test_random_l144(
             &mut stats,
             |a, b, pos_a, pos_b, path| get_local_score(a, b, pos_a, pos_b, path),

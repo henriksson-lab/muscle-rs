@@ -110,6 +110,7 @@ where
     });
 
     let seq_count = input.seqs.len() as uint;
+    let _ = progress_log(&format!("{seq_count} sequences\n"));
     let mut all_seq_indexes = Vec::new();
     for i in 0..seq_count {
         all_seq_indexes.push(i);

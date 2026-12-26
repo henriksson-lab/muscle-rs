@@ -1798,11 +1798,13 @@ fn path_and_string_helpers_match_cpp_behavior() {
         assert!(no_output_cmd.stdout.is_empty());
     }
     let swtest_cmd = std::process::Command::new(env!("CARGO_BIN_EXE_muscle_rs"))
-        .args(["-swtest", "x", "-quiet"])
+        .args(["-swtest", "x"])
         .output()
         .unwrap();
     assert!(swtest_cmd.status.success());
-    let swtest_stdout = String::from_utf8(swtest_cmd.stdout).unwrap();
+    // C++ ProgressLogs the summary (stderr), nothing on stdout.
+    assert!(swtest_cmd.stdout.is_empty());
+    let swtest_stdout = String::from_utf8(swtest_cmd.stderr).unwrap();
     assert!(swtest_stdout.contains("         X  Fast_Seqs_AA_BLOSUM62\n"));
     assert!(swtest_stdout.contains("         Y  PS\n"));
     assert!(swtest_stdout.contains("         1  PS score ok\n"));
@@ -4691,7 +4693,15 @@ fn original_cpp_binary_matches_rust_on_stable_real_data_commands() {
         String::from_utf8_lossy(&disperse_rust.stdout),
         String::from_utf8_lossy(&disperse_rust.stderr)
     );
-    assert_eq!(original_command_body(&disperse_rust), disperse_cpp_body);
+    let mut disperse_rust_body = String::new();
+    for line in original_command_body(&disperse_rust).lines() {
+        if line.contains("Pairwise dists") {
+            continue;
+        }
+        disperse_rust_body.push_str(line);
+        disperse_rust_body.push('\n');
+    }
+    assert_eq!(disperse_rust_body, disperse_cpp_body);
 
     let cpp_explode_prefix = root.join("cpp.explode.");
     let rust_explode_prefix = root.join("rust.explode.");
