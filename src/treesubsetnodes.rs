@@ -5,6 +5,9 @@ use crate::*;
 /// Read a tab-separated `<int>\t<label>` file into parallel ID and label vectors.
 #[track_caller]
 pub fn ints_from_file(file_name: &str) -> (Vec<uint>, Vec<String>) {
+    if file_name.is_empty() {
+        die("Missing input file name");
+    }
     let bytes = std::fs::read(file_name)
         .unwrap_or_else(|e| die(&format!("Cannot open {}, {}", file_name, errno_msg(&e))));
     // C++ ReadLineStdioFile(string): split on '\n', drop every '\r'.
