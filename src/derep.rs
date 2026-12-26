@@ -63,7 +63,11 @@ pub fn derep_run(d: &mut Derep, input_seqs: &MultiSequence, show_progress: bool)
             dupe_count += 1;
         }
         if show_progress {
-            let _ = (seq_index, input_seq_count, unique_count, dupe_count);
+            let _ = progress_step(
+                seq_index,
+                input_seq_count,
+                &format!("Derep {unique_count} uniques, {dupe_count} dupes"),
+            );
         }
     }
 }

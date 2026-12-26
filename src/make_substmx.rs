@@ -167,7 +167,9 @@ pub fn cmd_make_substmx(
             min_pct_id,
             max_pct_id,
         };
-        assert!(state.min_pct_id <= state.max_pct_id);
+        if state.min_pct_id > state.max_pct_id {
+            myassertfail("g_MinPctId <= g_MaxPctId", "make_substmx.cpp", 91);
+        }
     }
 
     let mx_name = label.unwrap_or("MX");
@@ -185,8 +187,13 @@ pub fn cmd_make_substmx(
             msa_count as uint,
             &format!("Reading MSA {file_name}"),
         );
-        let msa = msa_from_fasta_file_preserve_case(&file_name);
+        // C++ MultiSequence::LoadMFA: case kept, duplicate labels renamed.
+        let mut msa = MultiSequence::default();
+        multi_sequence_load_mfa_l8(&mut msa, file_name, false);
         let seq_count = msa.seqs.len();
+        if !multi_sequence_is_aligned(&msa) {
+            myassertfail("IsAligned()", "multisequence.cpp", 144);
+        }
         let col_count = multi_sequence_get_col_count(&msa) as usize;
         for i in 0..seq_count {
             let label_i = msa.seqs[i].label.clone();
@@ -194,7 +201,9 @@ pub fn cmd_make_substmx(
             for j in 0..i {
                 let label_j = msa.seqs[j].label.clone();
                 let row_j = delete_not_upper(&msa_get_row_str(&msa, j as uint));
-                assert_eq!(row_i.len(), row_j.len());
+                if row_i.len() != row_j.len() {
+                    myassertfail("SIZE(Rowi) == SIZE(Rowj)", "make_substmx.cpp", 122);
+                }
                 let key = (label_i.clone(), label_j);
                 let mut label_pair_to_rows = MAKE_SUBST_MX_LABEL_PAIR_TO_ROWS
                     .lock()
@@ -223,8 +232,6 @@ pub fn cmd_make_substmx(
     let state = MAKE_SUBST_MX_STATE
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    assert!(state.total_letters > 0);
-    assert!(state.total_pairs > 0);
     let mut log = String::new();
     let mut freqs = vec![0.0_f64; 20];
     let mut sum = 0.0_f64;
@@ -234,9 +241,14 @@ pub fn cmd_make_substmx(
         let freq = f64::from(n) / f64::from(state.total_letters);
         freqs[i] = freq;
         sum += freq;
-        log.push_str(&format!("{c}  {freq:8.6}  {n}\n"));
+        log.push_str(&format!("{c}  {:>8}  {n}\n", c_fmt_f(freq, 6)));
     }
-    log.push_str(&format!("Sum = {sum:8.6}\n\n\n"));
+    log.push_str(&format!("Sum = {:>8}\n", c_fmt_f(sum, 6)));
+    if !myfeq(sum, 1.0) {
+        crate::log(&log);
+        myassertfail("feq(Sum, 1.0)", "make_substmx.cpp", 170);
+    }
+    log.push_str("\n\n");
 
     for i in 0..20 {
         let ci = AMINO_ALPHA.as_bytes()[i] as char;
@@ -266,7 +278,10 @@ pub fn cmd_make_substmx(
         let ci = AMINO_ALPHA.as_bytes()[i] as char;
         log.push(ci);
         for j in 0..=i {
-            let freq_ij = f64::from(state.letter_pair_counts[i][j]) / f64::from(state.total_pairs);
+            // C++ logs the value stored in a float matrix (PairFreqMx).
+            let freq_ij = f64::from(
+                (f64::from(state.letter_pair_counts[i][j]) / f64::from(state.total_pairs)) as f32,
+            );
             log.push_str(&format!("{freq_ij:10.5}"));
         }
         log.push('\n');
@@ -284,7 +299,7 @@ pub fn cmd_make_substmx(
         for j in 0..=i {
             let freq_ij = f64::from(state.letter_pair_counts[i][j]) / f64::from(state.total_pairs);
             let score = (freq_ij / (freqs[i] * freqs[j])).log2();
-            log.push_str(&format!("{score:10.6}"));
+            log.push_str(&format!("{:>10}", c_fmt_f(score, 6)));
         }
         log.push('\n');
     }
@@ -305,7 +320,7 @@ pub fn cmd_make_substmx(
                 let freq_ij =
                     f64::from(state.letter_pair_counts[i][j]) / f64::from(state.total_pairs);
                 let score = (freq_ij / (freqs[i] * freqs[j])).log2();
-                out.push_str(&format!("\t{score:.3}"));
+                out.push_str(&format!("\t{}", c_fmt_f(score, 3)));
             }
             out.push('\n');
         }

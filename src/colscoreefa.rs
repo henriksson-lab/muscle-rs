@@ -61,8 +61,8 @@ pub fn cmd_colscore_efa(
     let mean_tc = sum_tc / f64::from(msa_count);
 
     let mut out = String::new();
-    out.push_str(&format!("meantc\t{mean_tc:.4}\n"));
-    progress_log(&format!("Mean TC {mean_tc:.4}\n"));
+    out.push_str(&format!("meantc\t{}\n", c_fmt_f(mean_tc, 4)));
+    progress_log(&format!("Mean TC {}\n", c_fmt_f(mean_tc, 4)));
     progress_log("Bins ");
     for bin in 0..=MAXBIN {
         let count = bin_to_count[bin];

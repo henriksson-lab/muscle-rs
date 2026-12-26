@@ -147,7 +147,9 @@ pub fn nw_small3(cm: &mut CacheMem3, prof_a: &Profile3, prof_b: &Profile3) -> (f
                 m_next[jj + 1] += dm;
                 tb[i as usize + 1][jj + 1] |= BIT_DM;
             } else {
-                assert!(im >= mm && im >= dm);
+                if !(im >= mm && im >= dm) {
+                    myassertfail("IM >= MM && IM >= DM", "nwsmall3.cpp", 307);
+                }
                 m_next[jj + 1] += im;
                 tb[i as usize + 1][jj + 1] |= BIT_IM;
             }

@@ -853,7 +853,7 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
             "kmerdist",
             "treeiters",
         ],
-        "swdistmx" => &["guidetreeout"],
+        "swdistmx" => &["guidetreeout", "threads"],
         "uclustpd" => &["maxpd", "output", "tsvout", "threads"],
         "uclustpd2" => &[
             "maxpd",
@@ -864,7 +864,7 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
             "centroids",
             "threads",
         ],
-        "uclust" => &["output", "minea"],
+        "uclust" => &["output", "minea", "threads"],
         "super4" => &[
             "output",
             "nt",
@@ -3337,20 +3337,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
                         |pa, pb| path_scorer_masm_mega_get_score_ii(&ps, pa, pb),
                     );
                     total += score;
-                    let mut score_s = format!("{score:.3}");
-                    while score_s.contains('.') && score_s.ends_with('0') {
-                        score_s.pop();
-                    }
-                    if score_s.ends_with('.') {
-                        score_s.pop();
-                    }
-                    let mut total_s = format!("{total:.3}");
-                    while total_s.contains('.') && total_s.ends_with('0') {
-                        total_s.pop();
-                    }
-                    if total_s.ends_with('.') {
-                        total_s.pop();
-                    }
+                    // C++ %10.3g
+                    let score_s = c_fmt_g(f64::from(score), 3);
+                    let total_s = c_fmt_g(f64::from(total), 3);
                     out.push_str(&format!(
                         "Col {col:3}  PosA {pos_a:3}  PosB {pos_b:3}  {last_state}{state}  {score_s:>10}  {total_s:>10}\n"
                     ));

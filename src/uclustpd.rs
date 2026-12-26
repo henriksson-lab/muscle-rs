@@ -462,6 +462,7 @@ where
 {
     let mut input = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut input, input_file_name, true);
+    die_on_empty_seq(&input);
     let _ = progress_log(&format!("{} seqs, maxpd {max_pd:.2}\n", input.seqs.len()));
     // C++ divides by zero in GuessIsNucleo on an empty file.
     if input.seqs.is_empty() {

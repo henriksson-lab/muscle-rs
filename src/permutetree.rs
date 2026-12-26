@@ -31,9 +31,13 @@ pub fn divide_tree_fraction(input_tree: &Tree, fract: f64, tree1: &mut Tree, tre
     assert!(fract > 0.0 && fract < 1.0);
 
     let input_leaf_count = tree_leaf_count(input_tree);
-    assert!(input_leaf_count >= 3);
+    if input_leaf_count < 3 {
+        myassertfail("InputLeafCount >= 3", "permutetree.cpp", 30);
+    }
 
-    assert!(input_tree.rooted);
+    if !input_tree.rooted {
+        myassertfail("InputTree.IsRooted()", "permutetree.cpp", 32);
+    }
     let node_count = input_tree.node_count;
     let mut best_node = uint::MAX;
     let mut best_leaf_count = uint::MAX;

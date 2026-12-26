@@ -44,7 +44,15 @@ pub fn read_subst_mx_letter_from_file(file_name: &str) -> [[f32; 20]; 20] {
             myassertfail("s.size() == 1 && s[0] == c", "substmxfromfile.cpp", 31);
         }
         for j in 0..20 {
-            mx[i][j] = str_to_float_l1209(&fields[j + 1], false) as f32;
+            let score = str_to_float_l1209(&fields[j + 1], false) as f32;
+            // Upstream accepts nan/inf and later aborts in NWSmall3.
+            if !score.is_finite() {
+                die(&format!(
+                    "Invalid score '{}' in substitution matrix {file_name}",
+                    fields[j + 1]
+                ));
+            }
+            mx[i][j] = score;
         }
     }
     mx

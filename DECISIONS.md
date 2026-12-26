@@ -274,3 +274,64 @@ replicate upstream bugs; expensive checks go behind the opt-in
 - **D50 (round 3). `-consseq` on empty input writes an empty output and
   exits 0.** This is unchanged; README now lists it as the exception to
   "empty input is rejected". Upstream never gets that far (U13).
+
+- **D60 (round 3). HMM transitions from the command line must not be
+  negative; zero transitions work.** A negative `-s_is`, `-s_il`, `-m_is`,
+  `-m_il`, `-is_is` or `-il_il` dies with "Invalid -m_is -0.01" (like D36
+  for `-hmmin`). NaN and infinity still die in upstream's
+  `hmmparams.cpp` sum asserts. Zero is allowed, as upstream allows it. When
+  two zero transitions meet (`-s_is 0 -s_il 0`, or such a `-hmmin` file),
+  `LOG_ADD(-inf, -inf)` is `-inf` here, so muscle-rs writes an alignment
+  where upstream aborts in `LOGEXP1` (U51). Finite inputs give exactly the
+  same result as before.
+- **D61 (round 3). `-muscle3` rejects NaN and infinite scores and gap
+  parameters that upstream aborts on** (U60). A `-substmx` file with a
+  `nan`/`inf` score, `-gapopen nan`, or a non-finite `-center` dies with a
+  message. `-gapopen inf` (works upstream) and `-gapopen -inf` or a huge
+  finite value (upstream dies cleanly with "BitTraceBack DA=0"/"MA=0") stay
+  as upstream. The `NWSmall3` assert and the `BitTraceBack` checks now die
+  with upstream's text instead of panicking.
+- **D62 (round 3). `-make_substmx` loads MSAs like upstream
+  `MultiSequence::LoadMFA` and its asserts die with upstream's text**
+  (extends D35). Duplicate labels are renamed and warned about, and `*` and
+  `~` are not warned about. `-minpctid` above `-maxpctid`, an unaligned MSA
+  (U61), rows of different length after lower-case letters are removed, and
+  inputs with no amino letters die with the upstream assert text. The log is
+  written up to the failing assert. Non-finite scores are written as `nan`,
+  `inf` and `-inf`, as C does. `-permute_tree` with an unrooted tree also
+  dies with the upstream assert text.
+
+## Round 3 (sweep / MASM / SW / clustering inputs)
+
+- **D70 (round 3). Bad `-gridspec` / `-spatterspec` values die while the
+  spec is parsed.** An empty grid spec dies with "Empty grid spec" (upstream
+  segfaults, U70). A NaN or infinite number, or one that overflows `float`,
+  dies with "Invalid value '...' in spec1='...'". Upstream fails later, with
+  `sweeper.cpp(30) assert failed: Lo < Hi` or the `nwsmall3.cpp` assert. A
+  grid whose point count overflows 32 bits dies with "Grid too large".
+  Upstream wraps the count. It then trips `asserta(!Ok)`, or, if the count
+  wraps to 0, evaluates nothing and exits 0. The sweeper's own
+  asserts (`sweeper.cpp(30/31/80/82)`, `spatter.cpp(163)`) go through
+  `myassertfail`, as in D28.
+- **D71 (round 3). `-swmasm` checks that the MASM fits the `-query` Mega
+  file.** The feature counts must be equal, and each MASM alphabet must be
+  at least as large as the Mega alphabet for that feature. Otherwise it dies
+  with "MASM X does not match the features of Y". Upstream reads freed or
+  out-of-bounds memory (U71). A larger MASM alphabet is still accepted,
+  because upstream handles it without error.
+- **D72 (round 3). Malformed `.masm` files die with upstream's messages.**
+  These are `Expected N tabbed fields, got M`, `Unxpected end-of-file in
+  tabbed text` and the `masm.cpp` / `masmcol.cpp` assert texts. Like
+  upstream, a last line without a newline is accepted, and a column index
+  that doesn't match its position is not checked. A NaN or positive gap
+  penalty in the header dies with `sw.cpp(151/152) assert failed`, as
+  upstream does.
+- **D73 (round 3). More commands die on an empty sequence.** `-protdists`,
+  `-searchpd` (query and `-db`), `-uclustpd` and `-uclustpd2` die with
+  "Empty sequence >label" after loading, as `-uclust` does (U02). Upstream
+  asserts in `Sequence::GetChar`. All-gap records count as empty only where
+  the loader strips gaps, so all-gap records still work in `-protdists`, as
+  upstream. `-sw` now loads through `LoadInput` as upstream does. It prints
+  the "Input: N seqs" line, and it dies on duplicate labels and empty
+  sequences. Like `-pprog_tree` and `-eacluster`, it reads a `.mega` input
+  by its file extension, but it ignores the `-mega` flag.

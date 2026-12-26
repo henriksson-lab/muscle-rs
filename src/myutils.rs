@@ -3635,3 +3635,15 @@ pub fn dirize(dir: &mut String) {
         dir.push('/');
     }
 }
+
+/// C `printf("%.*f", precision, d)`: like `format!("{d:.precision$}")` for
+/// finite values, but NaN/infinity print as `nan`/`inf`/`-inf` (as C does,
+/// and as [`c_fmt_g`] does) instead of Rust's `NaN`/`inf`/`-inf`. Pad with
+/// `{:>width$}` for a C field width.
+pub fn c_fmt_f(d: f64, precision: usize) -> String {
+    if d.is_finite() {
+        format!("{d:.precision$}")
+    } else {
+        c_fmt_g(d, precision)
+    }
+}
