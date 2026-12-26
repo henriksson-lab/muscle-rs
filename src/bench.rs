@@ -198,6 +198,6 @@ pub fn bench_t_cs_to_file(bench: &Bench, file_name: &str) -> Option<String> {
         let ref_name = &bench.ref_names[i];
         out.push_str(&format!("{ref_name}\t{:.4}\n", bench.tcs[i]));
     }
-    std::fs::write(file_name, &out).expect("failed to write Bench TCs file");
+    write_output_file(file_name, &out);
     Some(out)
 }

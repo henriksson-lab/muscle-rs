@@ -117,6 +117,8 @@ pub fn cmd_addletterconfseq(
 
     let mut out = seq_to_fasta_l2561(&conf_row, "_letterconf_");
     out.push_str(&msa_to_fasta_file_l112(&ref_pc));
-    write_output_file(output_file_name, &out);
+    if !output_file_name.is_empty() {
+        write_output_file(output_file_name, &out);
+    }
     out
 }

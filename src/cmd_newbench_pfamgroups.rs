@@ -258,10 +258,8 @@ pub fn cmd_newbench_pfamgroups(
                 &seqs,
                 &mut done_pfs,
             ) {
-                std::fs::write(format!("{out_dir_fa_s}{name}"), &fa)
-                    .expect("failed to write PFAM group FASTA");
-                std::fs::write(format!("{out_dir_tsv_s}{name}"), &tsv)
-                    .expect("failed to write PFAM group TSV");
+                write_output_file(format!("{out_dir_fa_s}{name}"), &fa);
+                write_output_file(format!("{out_dir_tsv_s}{name}"), &tsv);
                 outputs.insert(name, (fa, tsv));
             }
         }
@@ -289,10 +287,8 @@ pub fn cmd_newbench_pfamgroups(
             &up_to_seq_index,
             &seqs,
         ) {
-            std::fs::write(format!("{out_dir_fa_s}{dom_str}"), &fa)
-                .expect("failed to write PFAM domstr FASTA");
-            std::fs::write(format!("{out_dir_tsv_s}{dom_str}"), &tsv)
-                .expect("failed to write PFAM domstr TSV");
+            write_output_file(format!("{out_dir_fa_s}{dom_str}"), &fa);
+            write_output_file(format!("{out_dir_tsv_s}{dom_str}"), &tsv);
             outputs.insert(dom_str.clone(), (fa, tsv));
         }
 

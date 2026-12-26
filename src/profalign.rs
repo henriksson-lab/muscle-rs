@@ -40,6 +40,7 @@ where
     }
 
     set_global_input_ms(&combined_seqs);
+    show_seq_stats(&combined_seqs);
     mpc_flat_init_seqs(mpc, &combined_seqs);
     mpc_flat_init_pairs(mpc);
     let pair_count = mpc.pairs.len() as uint;

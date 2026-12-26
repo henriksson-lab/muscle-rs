@@ -25,7 +25,7 @@ pub fn tree_to_file_l13(t: &Tree, file_name: &str) {
     }
     let mut file = TextFile::default();
     tree_to_file_l22(t, &mut file);
-    std::fs::write(file_name, &file.data).expect("failed to write tree file");
+    write_output_file(file_name, &file.data);
 }
 
 /// Serialize tree `t` to `file` in Newick format (rooted or unrooted).
@@ -54,6 +54,9 @@ pub fn tree_to_file_node_unrooted(t: &Tree, file: &mut TextFile, node_index: uin
     let format_g = |d: f64| -> String {
         if d == 0.0 {
             return "0".to_string();
+        }
+        if d.is_nan() {
+            return if d.is_sign_negative() { "-nan" } else { "nan" }.to_string();
         }
         if !d.is_finite() {
             return d.to_string();
@@ -132,6 +135,9 @@ pub fn tree_to_file_node_rooted(t: &Tree, file: &mut TextFile, node_index: uint)
     let format_g = |d: f64| -> String {
         if d == 0.0 {
             return "0".to_string();
+        }
+        if d.is_nan() {
+            return if d.is_sign_negative() { "-nan" } else { "nan" }.to_string();
         }
         if !d.is_finite() {
             return d.to_string();

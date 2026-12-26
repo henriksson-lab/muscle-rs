@@ -2164,8 +2164,17 @@ fn path_and_string_helpers_match_cpp_behavior() {
 fn float_helpers_match_cpp_intent() {
     assert!(is_valid_float_str_l1191("1.25"));
     assert!(is_valid_float_str_l1199("-1e-3"));
-    assert!(!is_valid_float_str_l1191(""));
+    // C++ IsValidFloatStr is `strtod` consuming the whole string: "" is
+    // valid (nothing converted, *p == 0), leading space and hex are too.
+    assert!(is_valid_float_str_l1191(""));
+    assert!(is_valid_float_str_l1191(" 1.5"));
+    assert!(is_valid_float_str_l1191("0x10"));
+    assert!(!is_valid_float_str_l1191("1.5 "));
     assert!(!is_valid_float_str_l1191("1.2x"));
+    assert_eq!(str_to_float_l1209("0x10", false), 16.0);
+    assert_eq!(c_atof("0.5abc"), 0.5);
+    assert_eq!(c_atof("abc"), 0.0);
+    assert_eq!(c_atof("1e400"), f64::INFINITY);
     assert_eq!(str_to_float_l1204("1.5", false), 1.5);
     assert_eq!(str_to_float_l1209("*", true), f64::MAX);
     assert_eq!(str_to_mem_bytes("123"), 123.0);
@@ -12490,7 +12499,7 @@ fn tree_leaf_and_neighbor_accessors_match_cpp_slots() {
         .unwrap();
     assert_eq!(
         asym_panic,
-        "Tree::AssertAreNeighbors, Edge length disagrees 0-1=0.000123, 1-0=1.23"
+        "\n---Fatal error---\nTree::AssertAreNeighbors, Edge length disagrees 0-1=0.000123, 1-0=1.23"
     );
 
     let mut label_to_index = std::collections::HashMap::new();

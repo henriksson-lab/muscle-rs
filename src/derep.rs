@@ -246,5 +246,7 @@ pub fn cmd_derep(input_file_name: &str, output_file_name: &str) {
             &seq.label,
         ));
     }
-    write_output_file(output_file_name, &out);
+    if !output_file_name.is_empty() {
+        write_output_file(output_file_name, out);
+    }
 }

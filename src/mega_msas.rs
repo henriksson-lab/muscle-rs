@@ -68,7 +68,7 @@ pub fn cmd_mega_msas(fasta_file_name: &str, output_prefix: &str) -> Vec<(String,
             }
         }
 
-        std::fs::write(&output_file_name, &out).expect("failed to write mega feature MSA");
+        write_output_file(&output_file_name, &out);
         outputs.push((output_file_name, out));
     }
     outputs

@@ -20,6 +20,9 @@ pub(crate) fn reset_process_globals() {
     set_hmm_cmd_line_update(None, None, None, None, None, None);
     set_randomchaintree_enabled(false);
     set_qscorer_bysequence(false);
+    set_sequence_accs(false);
+    set_hmm_params_anchor_letter(None);
+    set_super4_calnout(None);
     set_log_file_name("");
     set_quiet(false);
     progress_prefix(true);
@@ -231,9 +234,8 @@ fn run_alignment(
     }
 
     set_global_input_ms(input_seqs);
-    if input_seqs.seqs.is_empty() {
-        return Ok(String::new());
-    }
+    // Dies (-> MuscleError) on no sequences / empty sequences / too long.
+    show_seq_stats(input_seqs);
 
     let is_nucleo = multi_sequence_guess_is_nucleo(input_seqs);
     set_alpha_l209(if is_nucleo {
@@ -290,6 +292,12 @@ fn multi_sequence_from_fasta_text(fasta: &str) -> Result<MultiSequence, MuscleEr
             for mut ch in line.bytes() {
                 if ch.is_ascii_whitespace() || ch == b'-' || ch == b'.' {
                     continue;
+                }
+                if !ch.is_ascii() {
+                    return Err(MuscleError::new(format!(
+                        "Invalid non-ASCII byte 0x{ch:02x} in sequence >{}",
+                        label.as_deref().unwrap_or("")
+                    )));
                 }
                 ch = ch.to_ascii_uppercase();
                 seq.push(ch as char);

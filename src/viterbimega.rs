@@ -248,7 +248,7 @@ pub fn align_mega2(
         }
     }
     out.push('\n');
-    std::fs::write(output_file_name, &out).expect("failed to write AlignMega2 output");
+    write_output_file(output_file_name, &out);
     (score, pi, Some(out))
 }
 

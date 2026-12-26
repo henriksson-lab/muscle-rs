@@ -211,6 +211,8 @@ pub fn cmd_cmp_msa(test_file_name: &str, ref_file_name: &str, output_file_name: 
     out.push_str("</body>");
     out.push_str("</html>\n");
 
-    write_output_file(output_file_name, &out);
+    if !output_file_name.is_empty() {
+        write_output_file(output_file_name, out);
+    }
     qs
 }

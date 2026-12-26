@@ -9,8 +9,6 @@ use crate::*;
     disable_help_flag = false,
     disable_version_flag = false,
     trailing_var_arg = false,
-    // C++ takes the next argv as an option's value, so `-gapopen -3` and
-    // `-max_gap_fract -1` are valid.
     allow_negative_numbers = true
 )]
 pub struct MuscleCli {
@@ -231,17 +229,17 @@ pub struct MuscleCli {
     pub query: Option<String>,
     #[arg(long = "ref")]
     pub ref_: Option<String>,
-    #[arg(long = "max_gap_fract", alias = "max-gap-fract")]
+    #[arg(long = "max_gap_fract", alias = "max-gap-fract", value_parser = crate::myutils::parse_c_f64)]
     pub max_gap_fract: Option<f64>,
-    #[arg(long = "max_gap_fract_row", alias = "max-gap-fract-row")]
+    #[arg(long = "max_gap_fract_row", alias = "max-gap-fract-row", value_parser = crate::myutils::parse_c_f64)]
     pub max_gap_fract_row: Option<f64>,
-    #[arg(long)]
+    #[arg(long, value_parser = crate::myutils::parse_c_f64)]
     pub minconf: Option<f64>,
     #[arg(long)]
     pub maxcols: Option<uint>,
-    #[arg(long)]
+    #[arg(long, value_parser = crate::myutils::parse_c_f32)]
     pub minea: Option<f32>,
-    #[arg(long)]
+    #[arg(long, value_parser = crate::myutils::parse_c_f64)]
     pub maxpd: Option<f64>,
     #[arg(long)]
     pub paircount: Option<uint>,
@@ -319,7 +317,7 @@ pub struct MuscleCli {
     pub maxfailiters: Option<uint>,
     #[arg(long)]
     pub triesperiter: Option<uint>,
-    #[arg(long)]
+    #[arg(long, value_parser = crate::myutils::parse_c_f32)]
     pub shrink: Option<f32>,
     #[arg(long)]
     pub spatterspec: Option<String>,
@@ -333,27 +331,27 @@ pub struct MuscleCli {
     pub output4: Option<String>,
     #[arg(long)]
     pub testdir: Option<String>,
-    #[arg(long)]
+    #[arg(long, value_parser = crate::myutils::parse_c_f32)]
     pub gapopen: Option<f32>,
-    #[arg(long)]
+    #[arg(long, value_parser = crate::myutils::parse_c_f32)]
     pub center: Option<f32>,
-    #[arg(long)]
+    #[arg(long, value_parser = crate::myutils::parse_c_f32)]
     pub gapext: Option<f32>,
-    #[arg(long)]
+    #[arg(long, value_parser = crate::myutils::parse_c_f32)]
     pub termgapopen: Option<f32>,
-    #[arg(long)]
+    #[arg(long, value_parser = crate::myutils::parse_c_f32)]
     pub termgapext: Option<f32>,
-    #[arg(long = "s_is", alias = "s-is")]
+    #[arg(long = "s_is", alias = "s-is", value_parser = crate::myutils::parse_c_f32)]
     pub s_is: Option<f32>,
-    #[arg(long = "s_il", alias = "s-il")]
+    #[arg(long = "s_il", alias = "s-il", value_parser = crate::myutils::parse_c_f32)]
     pub s_il: Option<f32>,
-    #[arg(long = "m_is", alias = "m-is")]
+    #[arg(long = "m_is", alias = "m-is", value_parser = crate::myutils::parse_c_f32)]
     pub m_is: Option<f32>,
-    #[arg(long = "m_il", alias = "m-il")]
+    #[arg(long = "m_il", alias = "m-il", value_parser = crate::myutils::parse_c_f32)]
     pub m_il: Option<f32>,
-    #[arg(long = "is_is", alias = "is-is")]
+    #[arg(long = "is_is", alias = "is-is", value_parser = crate::myutils::parse_c_f32)]
     pub is_is: Option<f32>,
-    #[arg(long = "il_il", alias = "il-il")]
+    #[arg(long = "il_il", alias = "il-il", value_parser = crate::myutils::parse_c_f32)]
     pub il_il: Option<f32>,
     #[arg(long)]
     pub perturb: Option<uint>,
@@ -395,13 +393,13 @@ pub struct MuscleCli {
     pub distmxin: Option<String>,
     #[arg(long = "shrub_size", alias = "shrub-size")]
     pub shrub_size: Option<uint>,
-    #[arg(long = "super5_minea1", alias = "super5-minea1")]
+    #[arg(long = "super5_minea1", alias = "super5-minea1", value_parser = crate::myutils::parse_c_f32)]
     pub super5_minea1: Option<f32>,
-    #[arg(long = "super4_minea1", alias = "super4-minea1")]
+    #[arg(long = "super4_minea1", alias = "super4-minea1", value_parser = crate::myutils::parse_c_f32)]
     pub super4_minea1: Option<f32>,
-    #[arg(long = "super4_minea2", alias = "super4-minea2")]
+    #[arg(long = "super4_minea2", alias = "super4-minea2", value_parser = crate::myutils::parse_c_f32)]
     pub super4_minea2: Option<f32>,
-    #[arg(long = "super6_maxpd1", alias = "super6-maxpd1")]
+    #[arg(long = "super6_maxpd1", alias = "super6-maxpd1", value_parser = crate::myutils::parse_c_f64)]
     pub super6_maxpd1: Option<f64>,
     #[arg(long)]
     pub nt: bool,
@@ -439,6 +437,54 @@ pub struct MuscleCli {
     /// `-fa2efa` option: append `.N` to each MSA name based on input order.
     #[arg(long)]
     pub intsuffix: bool,
+    // Options C++ declares in myopts.h. `accs`, `calnout` and `anchor_letter`
+    // are implemented; the rest are accepted (C++ reports them as not used).
+    #[arg(long = "force_super4")]
+    pub force_super4: bool,
+    #[arg(long = "force_probcons")]
+    pub force_probcons: bool,
+    #[arg(long = "allpairs")]
+    pub allpairs: bool,
+    #[arg(long = "accs")]
+    pub accs: bool,
+    #[arg(long = "q2")]
+    pub q2: bool,
+    #[arg(long = "missingtestseqok")]
+    pub missingtestseqok: bool,
+    #[arg(long = "missingtestfileok")]
+    pub missingtestfileok: bool,
+    #[arg(long = "compilerinfo")]
+    pub compilerinfo: bool,
+    #[arg(long = "splitcount")]
+    pub splitcount: Option<uint>,
+    #[arg(long = "maxcoarse")]
+    pub maxcoarse: Option<uint>,
+    #[arg(long = "min_cons_pct", value_parser = crate::myutils::parse_c_f64)]
+    pub min_cons_pct: Option<f64>,
+    #[arg(long = "pctid", value_parser = crate::myutils::parse_c_f64)]
+    pub pctid: Option<f64>,
+    #[arg(long = "perturb_var", value_parser = crate::myutils::parse_c_f64)]
+    pub perturb_var: Option<f64>,
+    #[arg(long = "efa2afa")]
+    pub efa2afa: Option<String>,
+    #[arg(long = "joinprefix")]
+    pub joinprefix: Option<String>,
+    #[arg(long = "joinpaths")]
+    pub joinpaths: Option<String>,
+    #[arg(long = "refmsa")]
+    pub refmsa: Option<String>,
+    #[arg(long = "testdir1")]
+    pub testdir1: Option<String>,
+    #[arg(long = "testdir2")]
+    pub testdir2: Option<String>,
+    #[arg(long = "report")]
+    pub report: Option<String>,
+    #[arg(long = "accalnout")]
+    pub accalnout: Option<String>,
+    #[arg(long = "calnout")]
+    pub calnout: Option<String>,
+    #[arg(long = "anchor_letter")]
+    pub anchor_letter: Option<String>,
 }
 
 /// C `printf("%.3g")`, for `ProgressLog("%s Q=%.3g, TC=%.3g\n", ...)`.
@@ -920,7 +966,22 @@ pub fn main() {
     let raw_args: Vec<String> = std::env::args_os()
         .map(|a| a.to_string_lossy().into_owned())
         .collect();
-    main_with_args(raw_args);
+    // Tree walks (e.g. Newick output) recurse once per nesting level, like
+    // C++; run on a large stack so deep caterpillar trees do not overflow
+    // the default 8 MB main-thread stack. Only touched pages are committed.
+    const CLI_STACK_SIZE: usize = 1 << 30;
+    let args = raw_args.clone();
+    match std::thread::Builder::new()
+        .stack_size(CLI_STACK_SIZE)
+        .spawn(move || main_with_args(args))
+    {
+        Ok(handle) => {
+            if handle.join().is_err() {
+                std::process::exit(1);
+            }
+        }
+        Err(_) => main_with_args(raw_args),
+    }
 }
 
 /// Raw CLI entry point for library users that want MUSCLE command-line
@@ -941,6 +1002,12 @@ pub fn main_with_args(raw_args: Vec<String>) {
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     crate::api::reset_process_globals();
     set_die_process_exit_enabled(true);
+    // C++ expands `file: NAME` before parsing anything else.
+    let raw_args = if raw_args.iter().any(|a| a == "file:") {
+        expand_file_args(&raw_args)
+    } else {
+        raw_args
+    };
     if raw_args
         .iter()
         .skip(1)
@@ -977,7 +1044,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
         if i > 0
             && arg.starts_with('-')
             && !arg.starts_with("--")
-            && arg.len() > 2
+            && arg.len() >= 2
             && arg.as_bytes()[1].is_ascii_alphabetic()
         {
             normalized_args.push(format!("-{arg}"));
@@ -1003,6 +1070,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
     set_hmm_cmd_line_update(cli.s_is, cli.s_il, cli.m_is, cli.m_il, cli.is_is, cli.il_il);
     set_randomchaintree_enabled(cli.randomchaintree);
     set_qscorer_bysequence(cli.bysequence);
+    set_sequence_accs(cli.accs);
+    set_hmm_params_anchor_letter(cli.anchor_letter.as_deref());
+    set_super4_calnout(cli.calnout.clone());
     if let Some(path) = cli.log.as_deref() {
         // Mirror C++ main.cpp:34 `SetLogFileName(opt(log))`.
         set_log_file_name(path);

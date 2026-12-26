@@ -69,6 +69,8 @@ pub fn cmd_mustang_core(input_file_name: &str, output_file_name: &str) -> String
             n = end;
         }
     }
-    write_output_file(output_file_name, &out);
+    if !output_file_name.is_empty() {
+        write_output_file(output_file_name, &out);
+    }
     out
 }

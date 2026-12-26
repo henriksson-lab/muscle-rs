@@ -17,5 +17,6 @@ pub fn load_input(input_file_name: &str, mega: bool) -> MultiSequence {
         multi_sequence_load_mfa_l8(&mut input_seqs, input_file_name, true);
     }
     set_global_input_ms(&input_seqs);
+    show_seq_stats(&input_seqs);
     input_seqs
 }

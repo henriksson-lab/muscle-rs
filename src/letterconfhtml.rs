@@ -211,7 +211,7 @@ pub fn write_letter_conf_html(file_name: &str, ref_msa: &MultiSequence, conf_aln
         out.push_str("<br />\n");
     }
     out.push_str(&html_foot());
-    write_output_file(file_name, &out);
+    write_output_file(file_name, out);
 }
 
 /// Implements `cmd_letterconf_html`: loads conf and ref MSAs and writes the HTML view.

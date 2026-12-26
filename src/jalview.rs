@@ -105,5 +105,5 @@ pub fn write_letter_conf_jal_view(
         }
     }
     out.push_str("ENDGROUP\tMuscle5_LetterConfs\n");
-    std::fs::write(file_name, out).expect("failed to write letter confidence JalView");
+    write_output_file(file_name, out);
 }

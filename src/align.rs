@@ -95,13 +95,10 @@ where
     let mut input_seqs = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut input_seqs, input_file_name, true);
     set_global_input_ms(&input_seqs);
+    // C++ LoadInput -> SetGlobalInputMS -> ShowSeqStats. Also dies on empty
+    // input / empty sequences (C++ crashes on those).
+    show_seq_stats(&input_seqs);
     let input_seq_count = input_seqs.seqs.len() as uint;
-
-    // Match C++ align.cpp: an empty input is logged and the command exits
-    // without producing an output file. Rust used to panic in mpc_flat_run.
-    if input_seq_count == 0 {
-        return (MPCFlat::default(), Vec::new(), String::new());
-    }
 
     if let Some(minsuper) = minsuper {
         if input_seq_count >= minsuper {
@@ -181,7 +178,7 @@ where
             |hp| cmd_line_update(hp),
             |mpc, input_seqs| run_mpc(mpc, input_seqs),
         );
-        std::fs::write(&output_file_name, out).expect("failed to write align output");
+        write_output_file(&output_file_name, out);
         output_file_names.push(output_file_name);
         return (m, output_file_names, log);
     }
@@ -230,7 +227,7 @@ where
         );
         if output_wildcard {
             let output_file_name = make_replicate_file_name(output_pattern, tp, perturb_seed);
-            std::fs::write(&output_file_name, out).expect("failed to write align output");
+            write_output_file(&output_file_name, out);
             output_file_names.push(output_file_name);
         } else {
             combined_out.push_str(&out);
@@ -238,7 +235,7 @@ where
     }
 
     if !output_wildcard {
-        std::fs::write(output_pattern, combined_out).expect("failed to write align output");
+        write_output_file(output_pattern, combined_out);
         output_file_names.push(output_pattern.to_string());
     }
     (m, output_file_names, log)

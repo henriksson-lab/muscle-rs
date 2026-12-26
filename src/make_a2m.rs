@@ -78,6 +78,8 @@ pub fn cmd_make_a2m(
         out.push('\n');
     }
 
-    write_output_file(output_file_name, &out);
+    if !output_file_name.is_empty() {
+        write_output_file(output_file_name, &out);
+    }
     out
 }

@@ -160,7 +160,7 @@ pub fn ensemble_to_efa(e: &Ensemble, file_name: &str) {
         out.push('\n');
         out.push_str(&msa_to_fasta_file_l112(&e.msas[msa_index]));
     }
-    write_output_file(file_name, &out);
+    write_output_file(file_name, out);
 }
 
 /// Loads an Ensemble, auto-detecting EFA (`<`-prefixed) vs. a list of MSA file paths.

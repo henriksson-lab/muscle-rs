@@ -88,6 +88,8 @@ pub fn cmd_qscoredir(
     out.push_str(&format!(
         "testdir={test_dir}\tn={name_count}\tN={n}\tM={m}\tavgq={avg_q:.4}\tavgtc={avg_tc:.4}\n"
     ));
-    write_output_file(output_file_name, &out);
+    if !output_file_name.is_empty() {
+        write_output_file(output_file_name, &out);
+    }
     out
 }

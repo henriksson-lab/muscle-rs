@@ -261,7 +261,7 @@ pub fn profile3_to_tsv_l249(prof: &Profile3, file_name: &str) {
     if file_name.is_empty() {
         return;
     }
-    std::fs::write(file_name, profile3_to_tsv_l256(prof)).unwrap();
+    write_output_file(file_name, profile3_to_tsv_l256(prof));
 }
 
 /// Render the profile as TSV text (column count followed by per-column rows).
@@ -471,7 +471,7 @@ pub fn cmd_build_prof3(
     profile3_validate(&prof);
     let tsv = profile3_to_tsv_l256(&prof);
     if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, &tsv).expect("failed to write Profile3 TSV");
+        write_output_file(output_file_name, &tsv);
     }
     (prof, log, tsv)
 }

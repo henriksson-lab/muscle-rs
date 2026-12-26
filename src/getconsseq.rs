@@ -80,5 +80,7 @@ pub fn cmd_consseq(msa_file_name: &str, output_file_name: &str, label: Option<&s
         get_consensus_sequence(&msa)
     };
     let out = seq_to_fasta_l2561(&cons_seq, label);
-    write_output_file(output_file_name, &out);
+    if !output_file_name.is_empty() {
+        write_output_file(output_file_name, out);
+    }
 }

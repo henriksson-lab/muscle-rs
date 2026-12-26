@@ -46,6 +46,8 @@ pub fn cmd_core_blocks(
         }
     }
 
-    write_output_file(output_file_name, &out);
+    if !output_file_name.is_empty() {
+        write_output_file(output_file_name, &out);
+    }
     out
 }

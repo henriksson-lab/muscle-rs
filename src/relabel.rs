@@ -59,6 +59,8 @@ pub fn cmd_relabel(
         }
     }
 
-    write_output_file(output_file_name, &out);
+    if !output_file_name.is_empty() {
+        write_output_file(output_file_name, &out);
+    }
     out
 }

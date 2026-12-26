@@ -1,0 +1,286 @@
+# Upstream MUSCLE bugs found during the muscle-rs audit
+
+These are bugs in the **original C++ MUSCLE** (commit `a9a2b744ab7c`,
+`v5.3-11-ga9a2b74`), found while auditing this Rust translation. Each one was
+reproduced against an upstream binary. `repro.sh` rebuilds every input and
+re-runs every case:
+
+```sh
+MUSCLE=/path/to/muscle MUSCLE_ASAN=/path/to/muscle_asan \
+MUSCLE_DATA=/path/to/muscle/test_data ./upstream-bugs/repro.sh        # all cases
+MUSCLE=... MUSCLE_DATA=... ./upstream-bugs/repro.sh U04 U16           # selected cases
+```
+
+**Test environment.** macOS arm64, Apple clang 21. Built from the
+`muscle.vcxproj` source list with `-std=c++17 -O2 -ffp-contract=off`. OpenMP was
+stubbed, so all runs are single-threaded.
+
+**Sanitizer build.** The `MUSCLE_ASAN` binary is the same build with
+`-O1 -g -fsanitize=address,undefined`.
+
+**Asserts.** Neither build defines `NDEBUG`, so `assert()` is active. Official
+release builds probably define `NDEBUG`, which turns every plain `assert()` into
+a no-op while keeping `asserta()`. Bugs below whose only symptom here is an
+`assert()` abort (U02, U15, U30) will instead read out of bounds without any
+message in such builds.
+
+The Rust translation does **not** replicate these bugs. Where upstream
+crashes or corrupts memory, muscle-rs exits with a fatal-error message instead.
+Where upstream always fails, muscle-rs makes the command work if the intent is
+clear.
+
+---
+
+## A. Memory safety / undefined behaviour
+
+### U01 — Empty input file: division by zero and segfault in `MultiSequence::GuessIsNucleo`
+- `muscle -align empty.fa -output o.afa` with a 0-byte `empty.fa`. Also affects
+  `-super5/6/7` and `-uclustpd empty.fa -maxpd 0.5 -tsvout o.tsv`.
+- Plain build: segfault (exit 139).
+- UBSan: `multisequence.cpp:191:28: runtime error: division by zero`, then a
+  null-pointer vector offset.
+- Cause: `randu32() % SeqCount` with `SeqCount == 0`, then `GetSequence()` on
+  an empty vector.
+- Fix: `Die("No sequences in input")` when the input is empty.
+
+### U02 — Empty or all-gap sequence: division by zero and out-of-range `GetChar`
+- `muscle -align emptyseq.fa -output o.afa`, with
+  `>a\nMKVLAAGIVALLA\n>b\n\n>c\nMKVIAAGIVLLA\n`. The same happens when record
+  `b` is all gaps (`-------------`).
+- Result: `Assertion failed: (i >= 0 && i < m_CharVec.size()), function GetChar, sequence.h, line 65` (exit 134).
+- UBSan: `multisequence.cpp:195:21: division by zero` (`r % L` with `L == 0`).
+- With `NDEBUG` this becomes a silent out-of-bounds read.
+- Fix: die with an "empty sequence" message at load time.
+
+### U03 — Unaligned FASTA silently accepted; uninitialised bytes written to output
+- `muscle -strip_gappy unaligned.afa -output u.afa`, with
+  `>a\nMKVLAAGIVALLAMKVLAAGIVALLA\n>b\nMK\n>c\nMKVIAAGIVLLAMKVLAAGIVALLA\n`.
+- Result: exit 0. Row `b` is written as `MK` followed by 24 NUL bytes, and
+  row `c` gains a trailing NUL.
+- With a long first row (16,500 columns) and a short second row,
+  `-msastats` triggers an ASan heap-buffer-overflow in
+  `MSA::GetChar ← GetUngappedSeqLength`.
+- Cause: `MSA::FromFASTAFile` / `MSA::AppendSeq` (`msa.cpp:789`) never checks
+  that rows have the same length. The column count is taken from the first row
+  and only re-checked when the cache grows (`msa.cpp:805`).
+- Affects every command that reads an MSA with `MSA::FromFASTAFile`: qscore,
+  strip_gappy*, letterconf, make_a2m, trimtoref, msastats, and others.
+- Fix: `Die("MSA not aligned")` when row lengths differ.
+
+### U04 — Residue byte ≥ 0x80 indexes score tables with a negative index
+- `muscle -align highbyte.fa -output o.afa`, where one sequence contains byte
+  `0xE9`.
+- Plain build: exit 0, but the alignment is computed from garbage scores.
+- UBSan: `fwdflat3.cpp:72:18: index -23 out of bounds for type 'const float[256]'`.
+- ASan: global-buffer-overflow in `CalcFwdFlat`.
+- Cause: `char x = X[i]; InsScore[x]` with signed `char`. The same pattern is
+  at `fwdflat3.cpp:20-24, 86, 103, 108-109` and `bwdflat3.cpp:49, 70-71`.
+- Fix: index with `unsigned char`, and reject non-ASCII residues on input.
+
+### U05 — `-anchor_letter` with a non-ASCII byte: out-of-bounds global write
+- `muscle -align three.fa -output o.afa -anchor_letter $'\xe9'`
+- UBSan: `hmmparams.cpp:404:3: index -23 out of bounds for type 'float[256][256]'`.
+- Cause: `m_MatchScore[c][c]` with signed `char c`.
+
+### U06 — Deeply nested Newick overflows the stack
+- `muscle -divide_tree deep.nwk -label1 L0 -label2 L1 -subtreeout s.nwk -supertreeout p.nwk`,
+  where `deep.nwk` is a caterpillar tree 20,000 levels deep (`repro.sh`
+  generates it).
+- Result: segfault (exit 139). ASan reports stack-overflow in
+  `Tree::GetGroupFromFile`.
+- Cause: `Tree::GetGroupFromFile` (`treefromfile.cpp:180`) recurses once per
+  level, and each frame holds `char szToken[1024]`.
+
+### U07 — `-core_blocks` without `-output` dereferences a NULL `FILE*`
+- `muscle -core_blocks ref_alns/BB11005`
+- Result: segfault (exit 139) inside `fprintf`.
+- Cause: `CreateStdioFile("")` returns NULL (`myutils.cpp:339-341`), and
+  `core_blocks.cpp:17` uses the result without checking.
+
+### U08 — `Shuffle` on an empty vector (`-labels2randomchaintree` with an empty file)
+- `muscle -labels2randomchaintree empty.txt -output t.nwk`
+- Plain build: bus error (exit 138).
+- UBSan: `myutils.cpp:2611:25: division by zero`, then an out-of-bounds vector
+  access.
+- Cause: `Shuffle` starts at `i = N-1`, which wraps to `UINT_MAX` when
+  `N == 0` (`myutils.cpp:2607`). `MakeRandomChainTree` also calls
+  `resize(2*0-1)` (`randomchaintree.cpp:16`).
+
+### U14 — Mega symbol not checked against the feature's alphabet size
+- `muscle -align inputs/m_badsym.mega -output o.afa`. In this file, feature 1
+  has alphabet size 4 but a sequence uses symbol `H`.
+- Plain build: exit 0, with output computed from out-of-bounds data.
+- ASan: heap-buffer-overflow READ in `Mega::GetInsScore` (`mega.cpp:282`),
+  reached from `CalcFwdFlat_mega`.
+- Cause: `mega.cpp:247` only asserts `Letter < 16`.
+
+### U15 — Zero-length chain in a mega file
+- `muscle -align inputs/m_zero.mega -output o.afa`
+- Result: `sequence.h:65` GetChar assertion (exit 134).
+- UBSan: `multisequence.cpp:195` division by zero.
+- Same root cause as U02, reached through mega input.
+
+### U17 — `-super7` with one sequence reads past the distance matrix
+- `muscle -super7 one.fa -output o.afa`, with `>a\nMKVLAAGIVALLLAAGCS\n`.
+- Plain build: exit 0.
+- ASan: heap-buffer-overflow in `UPGMA5::ScaleDistMx` (`upgma5.cpp:524`,
+  `m_DistMx[0][1]`).
+
+### U21 — `-shrub` on a tree with ≤ n leaves crashes in `Tree::PruneTree`
+- `muscle -shrub two_leaves.nwk -output s.nwk`, with `(A:1,B:2);`
+- Result: bus error (exit 138). ASan reports BUS in `Tree::PruneTree`.
+
+### U22 — `-sw` with no local hit: stack-buffer-overflow in `WriteARow`
+- `muscle -sw sw_nohit.fa -log x.log`, with `>a\nWWW\n>b\nGGG\n`.
+- Plain build without `-log`: segfault (exit 139).
+- ASan with `-log`: stack-buffer-overflow in `WriteARow`.
+- Cause: when the path is empty, `logaln.cpp:294` computes
+  `ColHi = strlen("") - 1`, which underflows.
+
+---
+
+## B. Commands that always (or usually) fail on valid input
+
+### U16 — Smith-Waterman traceback assert is off by one (`-super7`, `-sw`, `-swdistmx`, `-swmasm`, `-swtest`, `-swsimple2`)
+- Commands:
+  - `muscle -super7 sw_two.fa -output o.afa`, with
+    `>a\nMKVLAAGIVALLLAAGCS\n>b\nMKVLAGIVALLAAGCSW\n`
+  - `muscle -sw sw_ident.fa`, with `>a\nMKVLAW\n>b\nMKVLAW\n`
+- Result: `sw.cpp(73) assert failed: Besti < LA` (or `Bestj < LB`).
+- This fires whenever the best local hit ends at the last residue of either
+  sequence, which is common. It also fails on BB11005.
+- Cause: `SWFast_SMx` passes 1-based `Besti+1, Bestj+1` to `TraceBackBitSW`
+  (`sw.cpp:265/274`), but `sw.cpp:73-74` asserts `< LA` / `< LB`.
+- Fix: the asserts should be `<=`.
+
+### U09 — `QScorer::CmpRefMSAs` reports Q > 1
+- `muscle -cmp_ref_msas bb5.afa -ref ref_alns/BB11005`, where `bb5.afa` is
+  muscle's own `-align` output for `fa/BB11005`.
+- Result: prints `Q=1.0761`, then `cmp_ref_msas.cpp(10) assert failed: Q >= 0 && Q <= 1`.
+- Cause: `RefColToCount` (`qscorer.cpp:495`) is never cleared for each test
+  column, so counts accumulate across columns.
+
+### U10 — `-letterconf ... -html` always dies
+- `muscle -letterconf e.efa -ref ref_alns/BB11001 -html o.html`
+- Result: `Bad conf=.` (or `^`, depending on input).
+- Cause: `ConfToChar_1` emits characters from `"___.,/:=@*^"`
+  (`addconfseq.cpp:25-33`), but `WriteLetterConfHTML` accepts only `0-9` and
+  `-` (`letterconfhtml.cpp:162-167`).
+
+### U11 — `-transaln` always dies
+- `muscle -transaln fa/BB11001 -ref ref_alns/BB11001 -output o.afa`
+- Result: `GetGlobalInputSeqByLabel()`.
+- Cause: `cmd_transaln` (`transaln.cpp:787`) calls `AlignPairFlat`, which needs
+  the global input, but never sets it. The `Die` message also leaves out the
+  label.
+
+### U12 — `-qscore_oldcode` reads the wrong option
+- `muscle -qscore_oldcode test.afa -ref ref.afa`
+- Result: `Cannot open ''`.
+- Cause: `qscore_oldcode.cpp` reads `opt(qscore)`. Passing `-qscore` as well
+  fails with "More than one command", so the command can't be used at all.
+
+### U13 — `-consseq` always asserts
+- `muscle -consseq ref_alns/BB11005 -output o.fa`
+- Result: `getconsseq.cpp(5) assert failed: g_AlphaSize == 4 || g_AlphaSize == 20`.
+- Cause: the alphabet is never set on this path.
+
+### U19 — `-eadistmx` always asserts
+- `muscle -eadistmx fa/BB11001 -output d.tsv`
+- Result: `setprobconsparams.cpp(11) assert failed: g_Alpha == ALPHA_Amino || g_Alpha == ALPHA_Nucleo`.
+- Cause: `cmd_eadistmx` never calls `SetAlpha`.
+
+### U20 — `-shrub` dies whenever the pruned tree has an internal node
+- `muscle -shrub rdrp/rdrp.newick -output s.nwk`
+- Result: `Invalid integer 'Shrub_25'`.
+- Cause: nodes are labelled `"Shrub_N"`, and then `StrToUint` is called on the
+  full label (`shrub.cpp` ~line 100).
+
+### U24 — `-sweep` (and `-muscle3`) always die
+- `muscle -sweep inputs/accs2.txt -refdir ref_alns -gridspec "gapopen,-,-2,-1,2/center,-,0,0.5,2" -output f.tsv`
+- Result: `GetGSIByLabel(1aab_)`.
+- Cause: `Muscle3::Run` calls `GetGSIByLabel` (`muscle3.cpp:52`), but nothing
+  sets the global input. This very likely also breaks `-spatter`, `-bench` and
+  `-bench_blosums` (not run).
+
+### U25 — `-eesort` always dies
+- `muscle -eesort fa/BB11001 -db fa/BB11007 -output o.fa -tsvout o.tsv`
+- Result: `GetGlobalInputSeqByLabel()`. The global input is never set.
+
+### U29 — `-test_sw_aa` always dies
+- `muscle -test_sw_aa 1`
+- Result: `pathscorer.cpp(10) assert failed: m_LA != UINT_MAX && m_LB != UINT_MAX`.
+- Cause: `m_LA` and `m_LB` are never set.
+
+### U31 — `-perm abc|acb|bca` dies on ordinary input: `Tree::Ladderize` doesn't swap edge lengths
+- `muscle -align fa/BB11005 -perm abc -threads 1 -output o.afa`. The same
+  happens with `acb` and `bca`, and with `-stratified` / `-diversified`
+  ensembles that use permutations.
+- Result: `Tree::AssertAreNeighbors, Edge length disagrees 22-24=0.11, 24-22=0.0146`.
+- Cause: `Tree::Ladderize` (`tree.cpp:879`) rotates children by swapping
+  `m_uNeighbor2` and `m_uNeighbor3`. It does not swap `m_dEdgeLength2/3` or
+  `m_bHasEdgeLength2/3`, so the parent→child lengths no longer match the
+  child→parent lengths. The next `Tree::Copy()` then calls `Validate()` and
+  dies.
+- Fix: swap the edge-length arrays together with the neighbours.
+
+---
+
+## C. Wrong results / crashes on degenerate but plausible input
+
+### U18 — `UPGMA5::ScaleDistMx` divides by zero when all distances are equal
+- `muscle -super7 len1.fa -output o.afa`, with `>a\nM\n>b\nK\n>c\nW\n`
+- Result: `Scaled min dist nan, max nan`, then
+  `upgma5.cpp:197 Assertion (Lmin != UINT_MAX)` (exit 134).
+- Cause: `ScaleDistMx` divides by `MaxDist - MinDist`, which is 0 here.
+- U27 (`-swdistmx` with 2 sequences) hits the same code. Since U16 kills it
+  first, it can only be seen once U16 is fixed.
+
+### U26 — k-mer distance is NaN for sequences shorter than the k-mer length
+- `muscle -muscle3 with_short.fa -output o.afa`, where `with_short.fa` is
+  BB11001 plus `>short\nMKVL`.
+- Result: `upgma5.cpp:197 Assertion (Lmin != UINT_MAX)` (exit 134).
+- Cause: the self k-mer count is 0, so `d1 = 0/0` (`kmerdist33.cpp:63`,
+  `kmerdist66.cpp:80`), and `std::min` passes the NaN through.
+
+### U23 — `-usorter` logs a garbage hit count
+- `muscle -usorter fa/BB11005 -db fa/BB11007 -log u.log`
+- Result: the log shows lines like `Q>1lc5_A, 56362864 hits`.
+- Cause: the format string at `usorter.cpp:137` is missing an argument.
+
+### U30 — `-squeeze_inserts` on empty input aborts
+- `muscle -squeeze_inserts empty.fa -output o.afa`
+- Result: `Assertion failed: (uColCount > 0), function ToFASTAFile, fasta.cpp, line 127.`
+- This is a plain `assert`, so with `NDEBUG` the code runs on with 0 columns.
+
+---
+
+## D. Suspected, not demonstrated
+
+- `Replace()` (`myutils.cpp:1239-1254`) truncates at the match and never
+  appends the replacement or the rest of the string: the loop
+  `for (i = n+m; i < n; …)` never runs. It is currently unused.
+- `StrToUint` wraps silently on overflow: `-consiters 4294967298` is accepted
+  as 2.
+- `isspace` / `isalpha` / `isalnum` are called with a negative `char`
+  (`Split`, `StripWhiteSpace`, `GetAccFromLabel`, `sequence.cpp:82`). This is
+  UB for bytes ≥ 0x80, though harmless on common libcs.
+- `g_CharToLetter[(char)c]` uses a negative index for bytes ≥ 0x80
+  (`usorter.cpp:41,54`).
+- `WriteLocalAln_MASM` (`logaln_masm.cpp:36`) has the same empty-path
+  underflow as U22.
+- `GetProtDistPairFromMFA` (`protdistpair.cpp:46`) passes `Li` where `Lj` is
+  meant. It has no callers.
+- `searchpd` / `uclustpd` treat the "no overlap" distance of −1 as
+  `<= MaxPD`, so it counts as a hit.
+- `TraceBackFlat` (`tracebackflat.cpp`) loops forever on an unexpected
+  traceback byte. This can only be reached through an internal bug.
+
+## E. Portability note (not a bug, but surprising)
+
+On arm64, clang contracts multiply-adds into FMA by default
+(`-ffp-contract=on`). This changes the last bit of `LOG_ADD` / `LOGEXP1`
+(`scoretype.h:100-124`), and with it the final alignment on some inputs, e.g.
+`-super5 BB11005 -perturb 3` and `-align` on a synthetic family. Alignments
+therefore depend on the compiler and target. Building with `-ffp-contract=off`
+gives reproducible results.
