@@ -13,6 +13,9 @@ pub fn cmd_strip_gappy_cols(
     let aln = msa_from_fasta_file_l95(input_file_name);
     let seq_count = aln.seqs.len() as uint;
     let col_count = multi_sequence_get_col_count(&aln);
+    progress_log(&format!(
+        "{seq_count} seqs, {col_count} cols, max gaps {max_gap_fract:.4}\n"
+    ));
 
     let mut keep_cols = Vec::<uint>::new();
     let mut gappy_count = 0_u32;
@@ -27,10 +30,17 @@ pub fn cmd_strip_gappy_cols(
     }
 
     let new_col_count = keep_cols.len() as uint;
-    assert!(new_col_count > 0);
+    progress_log(&format!(
+        "Keeping {new_col_count} cols ({:.1}%)\n",
+        get_pct(new_col_count as f64, col_count as f64)
+    ));
+    if new_col_count == 0 {
+        myassertfail("NewColCount > 0", "stripgappycols.cpp", 39);
+    }
 
     let mut out = String::new();
     for seq_index in 0..seq_count {
+        let _ = progress_step(seq_index, seq_count, &format!("Writing {output_file_name}"));
         let label = msa_get_seq_name(&aln, seq_index);
         let mut new_seq = String::new();
         for &col in &keep_cols {
@@ -39,8 +49,6 @@ pub fn cmd_strip_gappy_cols(
         out.push_str(&seq_to_fasta_l2561(&new_seq, &label));
     }
 
-    if !output_file_name.is_empty() {
-        write_output_file(output_file_name, out);
-    }
+    write_output_file(output_file_name, &out);
     gappy_count
 }

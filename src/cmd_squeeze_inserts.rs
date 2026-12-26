@@ -45,11 +45,11 @@ pub fn get_msa_col_is_aligned(aln: &MultiSequence, col: uint) -> bool {
         } else if c.is_ascii_lowercase() {
             lower_count += 1;
         } else {
-            panic!("Unexpected sequence char '{c}'");
+            die(&format!("Unexpected sequence char '{c}'"));
         }
     }
     if upper_count > 0 && lower_count > 0 {
-        panic!("Mixed-case col");
+        die("Mixed-case col");
     }
     upper_count > 0
 }
@@ -74,7 +74,7 @@ pub fn get_msa_col_is_aligned_max_gap_fract(
             gap_count += 1;
         } else if c.is_ascii_alphabetic() {
         } else {
-            panic!("Unexpected sequence char '{c}'");
+            die(&format!("Unexpected sequence char '{c}'"));
         }
     }
     (gap_count as f64) / (seq_count as f64) <= max_gap_fract
@@ -116,12 +116,14 @@ where
     let seq_count = aln.seqs.len();
     let col_count = multi_sequence_get_col_count(aln);
 
+    // C++ MSA::GetUngappedSeqStr upper-cases, so case changes made by
+    // squeezing (e.g. with -max_gap_fract) do not count as differences.
     let mut ungapped_seqs = Vec::new();
     for seq_index in 0..seq_count {
         let mut ungapped_seq = String::new();
         for c in &aln.seqs[seq_index].char_vec {
             if *c != '-' && *c != '.' {
-                ungapped_seq.push(*c);
+                ungapped_seq.push(c.to_ascii_uppercase());
             }
         }
         ungapped_seqs.push(ungapped_seq);
@@ -225,11 +227,15 @@ where
         let mut ungapped_seq = String::new();
         for c in &s.seqs[seq_index].char_vec {
             if *c != '-' && *c != '.' {
-                ungapped_seq.push(*c);
+                ungapped_seq.push(c.to_ascii_uppercase());
             }
         }
         if ungapped_seq != ungapped_seqs[seq_index] {
-            panic!("UngappedSeq != UngappedSeqs[SeqIndex]");
+            log("\n");
+            log(&format!(">{}\n", aln.seqs[seq_index].label));
+            log(&format!("{ungapped_seq}\n"));
+            log(&format!("{}\n", ungapped_seqs[seq_index]));
+            die("UngappedSeq != UngappedSeqs[SeqIndex]");
         }
     }
     s
@@ -243,6 +249,12 @@ pub fn cmd_squeeze_inserts(
     max_gap_fract: Option<f64>,
 ) -> MultiSequence {
     let input_msa = msa_from_fasta_file_preserve_case(input_file_name);
+    if input_msa.seqs.is_empty() {
+        if !output_file_name.is_empty() {
+            myassertfail("uColCount > 0", "fasta.cpp", 127);
+        }
+        return input_msa;
+    }
     let out_msa = if let Some(max_gap_fract) = max_gap_fract {
         squeeze_inserts_by(&input_msa, |msa, col| {
             get_msa_col_is_aligned_max_gap_fract(msa, col, max_gap_fract)
@@ -250,6 +262,13 @@ pub fn cmd_squeeze_inserts(
     } else {
         squeeze_inserts(&input_msa)
     };
+    // Upstream asserts (fasta.cpp:127) in MSA::ToFASTAFile on an MSA with
+    // no columns, e.g. empty input; report that as a clean fatal error.
+    if !output_file_name.is_empty()
+        && (out_msa.seqs.is_empty() || multi_sequence_get_col_count(&out_msa) == 0)
+    {
+        myassertfail("uColCount > 0", "fasta.cpp", 127);
+    }
     msa_to_fasta_file_l103(&out_msa, output_file_name);
     out_msa
 }

@@ -24,13 +24,13 @@ pub struct Ensemble {
 /// Reads and returns the very first character of `file_name`, panicking on empty/error.
 #[track_caller]
 pub fn read_first_char(file_name: &str) -> char {
-    let bytes =
-        std::fs::read(file_name).unwrap_or_else(|e| panic!("OpenStdioFile({file_name}): {e}"));
-    assert!(
-        !bytes.is_empty(),
-        "ReadStdioFile({file_name}) attempted 1 got 0"
-    );
-    bytes[0] as char
+    let mut f = open_stdio_file(file_name);
+    let mut c = [0u8; 1];
+    if std::io::Read::read_exact(&mut f, &mut c).is_err() {
+        die("ReadStdioFile64 failed, attempted 1 bytes, errno=0");
+    }
+    close_stdio_file(Some(f));
+    c[0] as char
 }
 
 /// Recomputes all derived ensemble state (uppercase, labels, sorted MSAs, columns, ...).
@@ -69,7 +69,7 @@ pub fn ensemble_sort_msa(e: &Ensemble, m: &mut MultiSequence) {
         let seq_index0 = *e
             .label_to_seq_index0
             .get(label)
-            .unwrap_or_else(|| panic!("SortMSA, different labels ({label})"));
+            .unwrap_or_else(|| die(&format!("SortMSA, different labels ({label})")));
         assert!(seqs_sorted[seq_index0 as usize].is_none());
         let mut seq = m.seqs[seq_index as usize].clone();
         seq.label = e.labels0[seq_index0 as usize].clone();
@@ -92,7 +92,7 @@ pub fn ensemble_sort_ms_as(e: &mut Ensemble) {
     for msa_index in 1..msa_count {
         let seq_count2 = e.msas[msa_index as usize].seqs.len() as uint;
         if seq_count2 != seq_count {
-            panic!("Bad ensemble, different nr seqs");
+            die("Bad ensemble, different nr seqs");
         }
 
         let view = Ensemble {
@@ -113,10 +113,10 @@ pub fn ensemble_from_efa(e: &mut Ensemble, file_name: &str) {
 
     let strings = read_strings_from_file(file_name);
     if strings.is_empty() {
-        panic!("Empty EFA ({file_name})");
+        die(&format!("Empty EFA ({file_name})"));
     }
     if !strings[0].starts_with('<') {
-        panic!("Invalid EFA, must start with '<' ({file_name})");
+        die(&format!("Invalid EFA, must start with '<' ({file_name})"));
     }
 
     let mut msa_strings = Vec::<String>::new();
@@ -136,11 +136,11 @@ pub fn ensemble_from_efa(e: &mut Ensemble, file_name: &str) {
     let m = msa_from_strings(&msa_strings);
     e.msas.push(m);
     if e.msas.len() != e.msa_names.len() {
-        panic!(
+        die(&format!(
             "Invalid EFA, {} MSAs {} names ({file_name})",
             e.msas.len(),
             e.msa_names.len()
-        );
+        ));
     }
     ensemble_set_derived(e);
 }
@@ -339,7 +339,7 @@ pub fn ensemble_set_ungapped_seqs(e: &mut Ensemble) {
             );
             let ungapped_seq = msa_get_ungapped_seq_str(m, seq_index);
             if ungapped_seq != e.ungapped_seqs[seq_index as usize] {
-                panic!("MSA {msa_index} UngappedSeq != m_UngappedSeqs[{seq_index}]");
+                die(&format!("MSA {msa_index} UngappedSeq != m_UngappedSeqs[{seq_index}]"));
             }
         }
     }
@@ -796,13 +796,13 @@ pub fn ensemble_check_ref_msa(e: &Ensemble, ref_msa: &MultiSequence) {
     let ref_seq_count = ref_msa.seqs.len() as uint;
 
     if ref_seq_count != seq_count {
-        panic!("Different nr seqs");
+        die("Different nr seqs");
     }
 
     for seq_index in 0..seq_count {
         let label = msa_get_seq_name(ref_msa, seq_index);
         if label != e.labels0[seq_index as usize] {
-            panic!("GetRefUniqueIxs, not sorted");
+            die("GetRefUniqueIxs, not sorted");
         }
     }
 }

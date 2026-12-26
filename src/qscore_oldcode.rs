@@ -25,8 +25,11 @@ pub fn cmd_qscore_oldcode_with_options(
             *c = c.to_ascii_uppercase();
         }
     }
-    assert!(multi_sequence_is_aligned(&msa_test));
-    assert!(multi_sequence_is_aligned(&msa_ref));
+    for (msa, name) in [(&msa_test, test_file_name), (&msa_ref, ref_file_name)] {
+        if !multi_sequence_is_aligned(msa) {
+            die(&format!("{name} is empty or not aligned"));
+        }
+    }
 
     let ref_seq_count = msa_ref.seqs.len() as uint;
     let test_seq_count = msa_test.seqs.len() as uint;
@@ -57,7 +60,7 @@ pub fn cmd_qscore_oldcode_with_options(
     if found_count > ref_seq_count {
         let warning_text = warning(&format!(
             "{} reference sequences not found in test MSA",
-            ref_seq_count - found_count
+            ref_seq_count.wrapping_sub(found_count)
         ));
         diagnostics.push_str(&warning_text);
     }
@@ -100,6 +103,12 @@ pub fn cmd_qscore_oldcode_with_options(
             let mut col = test_col_index[test_seq_index as usize];
             let mut c_test;
             loop {
+                // C++ MSA::GetChar dies on an out-of-range column.
+                if col >= test_col_count {
+                    die(&format!(
+                        "MSA::GetChar({test_seq_index}/{test_seq_count},{col}/{test_col_count})"
+                    ));
+                }
                 c_test = msa_test.seqs[test_seq_index as usize].char_vec[col as usize];
                 col += 1;
                 if c_test != '-' && c_test != '.' {
@@ -129,7 +138,9 @@ pub fn cmd_qscore_oldcode_with_options(
                     test_all_aligned = false;
                 }
             } else if ref_col_is_aligned {
-                panic!("Ref col {ref_col_index} has both upper- and lower-case letters");
+                die(&format!(
+                    "Ref col {ref_col_index} has both upper- and lower-case letters"
+                ));
             }
             test_col_index[test_seq_index as usize] = col;
         }

@@ -40,7 +40,7 @@ pub(crate) static INIT_PROBCONS_DONE: std::sync::Mutex<bool> = std::sync::Mutex:
 pub fn construct_trans_mat(gap_open: &[f32], gap_extend: &[f32]) {
     assert!(gap_open.len() >= 4);
     assert!(gap_extend.len() >= 4);
-    let mut trans_mat = PAIR_HMM_TRANS_MAT.lock().unwrap();
+    let mut trans_mat = PAIR_HMM_TRANS_MAT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     trans_mat.clear();
     trans_mat.resize(HMMSTATE_COUNT as usize, Vec::new());
     for row in trans_mat.iter_mut().take(HMMSTATE_COUNT as usize) {
@@ -76,13 +76,13 @@ pub fn pair_hmm_create2(
     assert!(emit_single.len() >= 256);
     assert!(emit_pairs.len() >= 256);
 
-    let mut start_score = PAIR_HMM_START_SCORE.lock().unwrap();
+    let mut start_score = PAIR_HMM_START_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     for i in 0..HMMSTATE_COUNT as usize {
         start_score[i] = init_distrib_mat[i].ln();
     }
     drop(start_score);
 
-    let mut trans_score = PAIR_HMM_TRANS_SCORE.lock().unwrap();
+    let mut trans_score = PAIR_HMM_TRANS_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     for i in 0..HMMSTATE_COUNT as usize {
         assert!(trans_mat[i].len() >= HMMSTATE_COUNT as usize);
         for j in 0..HMMSTATE_COUNT as usize {
@@ -91,13 +91,13 @@ pub fn pair_hmm_create2(
     }
     drop(trans_score);
 
-    let mut ins_score = PAIR_HMM_INS_SCORE.lock().unwrap();
+    let mut ins_score = PAIR_HMM_INS_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     for i in 0..256usize {
         ins_score[i] = emit_single[i].ln();
     }
     drop(ins_score);
 
-    let mut match_score = PAIR_HMM_MATCH_SCORE.write().unwrap();
+    let mut match_score = PAIR_HMM_MATCH_SCORE.write().unwrap_or_else(std::sync::PoisonError::into_inner);
     for i in 0..256usize {
         assert!(emit_pairs[i].len() >= 256);
         for j in 0..256usize {
@@ -116,6 +116,6 @@ pub fn pair_hmm_create(
     emit_single: &[f32],
 ) {
     construct_trans_mat(gap_open, gap_extend);
-    let trans_mat = PAIR_HMM_TRANS_MAT.lock().unwrap().clone();
+    let trans_mat = PAIR_HMM_TRANS_MAT.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
     pair_hmm_create2(init_distrib_mat, &trans_mat, emit_single, emit_pairs);
 }

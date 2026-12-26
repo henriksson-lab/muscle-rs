@@ -11,22 +11,22 @@ pub(crate) static SEQUENCE_DELETE_COUNT: std::sync::Mutex<uint> = std::sync::Mut
 pub fn sequence_log_new_delete_counts() -> String {
     format!(
         "Sequence::LogNewDeleteCounts new={}, delete={}\n",
-        *SEQUENCE_NEW_COUNT.lock().unwrap(),
-        *SEQUENCE_DELETE_COUNT.lock().unwrap()
+        *SEQUENCE_NEW_COUNT.lock().unwrap_or_else(std::sync::PoisonError::into_inner),
+        *SEQUENCE_DELETE_COUNT.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     )
 }
 
 /// Allocate a new Sequence and bump the global new-count.
 #[track_caller]
 pub fn sequence_new_sequence() -> Sequence {
-    *SEQUENCE_NEW_COUNT.lock().unwrap() += 1;
+    *SEQUENCE_NEW_COUNT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
     Sequence::default()
 }
 
 /// Drop a Sequence and bump the global delete-count.
 #[track_caller]
 pub fn sequence_delete_sequence(_seq: Sequence) {
-    *SEQUENCE_DELETE_COUNT.lock().unwrap() += 1;
+    *SEQUENCE_DELETE_COUNT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
 }
 
 /// Process-global `-accs` flag (C++ `opt(accs)`): truncate each FASTA label

@@ -487,11 +487,38 @@ pub struct MuscleCli {
     pub anchor_letter: Option<String>,
 }
 
-/// Format a value with the same convention C++ uses for `%.3g` — 3 significant
-/// digits, drop trailing zeros and a trailing decimal point. Used to match the
-/// C++ `ProgressLog("%s Q=%.3g, TC=%.3g\n", ...)` output verbatim.
+/// C `printf("%.3g")`, for `ProgressLog("%s Q=%.3g, TC=%.3g\n", ...)`.
 fn format_percent_g3(v: f64) -> String {
     c_fmt_g(v, 3)
+}
+
+/// C++ `ProgressLog(text)`: stderr (unless `-quiet`) and the `-log` file.
+fn progress_log_out(text: String) -> String {
+    if !text.is_empty() {
+        progress_log(&text);
+    }
+    String::new()
+}
+
+/// C++ `Log(text)`: the `-log` file only.
+fn log_out(text: String) -> String {
+    if !text.is_empty() {
+        log(&text);
+    }
+    String::new()
+}
+
+/// C++ `UClustPD::LogStats`: `Log("\n")` then `ProgressLog` lines.
+fn uclustpd_stats_out(stats: &str) {
+    match stats.strip_prefix('\n') {
+        Some(rest) => {
+            log("\n");
+            progress_log(rest);
+        }
+        None => {
+            progress_log(stats);
+        }
+    }
 }
 
 fn is_cpp_option_name(name: &str) -> bool {
@@ -642,11 +669,11 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
         "derep" => &["output"],
         "consseq" => &["output", "label"],
         "fa2efa" => &["output", "basename", "intsuffix"],
-        "qscore" => &["ref", "bysequence"],
+        "qscore" => &["ref", "bysequence", "verbose"],
         "qscore_oldcode" => &["ref", "verbose"],
         "qscore2" => &["ref", "max_gap_fract"],
         "qscoredir" => &["testdir", "refdir", "output", "max_gap_fract"],
-        "qscore_efa" => &["ref", "max_gap_fract"],
+        "qscore_efa" => &["ref", "output", "max_gap_fract"],
         "efastats" => &["max_gap_fract", "ref"],
         "disperse" => &["max_gap_fract"],
         "efa_bestconf" => &["output"],
@@ -967,8 +994,19 @@ pub fn main() {
 /// semantics without spawning the optional binary.
 ///
 /// `raw_args` must include argv[0], matching `std::env::args()`.
+///
+/// Like the C++ binary, a fatal error or a clap parse error terminates the
+/// process (`std::process::exit`). Calls are serialized with the library
+/// builder, and C++ process-start state (rand seeds, option globals) is
+/// restored before each call.
 #[track_caller]
 pub fn main_with_args(raw_args: Vec<String>) {
+    // Serialize with the library builder: both drive the same C++-style
+    // process globals, and this entry point enables die()-exits.
+    let _api_guard = crate::api::API_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    crate::api::reset_process_globals();
     set_die_process_exit_enabled(true);
     // C++ expands `file: NAME` before parsing anything else.
     let raw_args = if raw_args.iter().any(|a| a == "file:") {
@@ -1037,6 +1075,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
     set_hmmout_path(cli.hmmout.clone());
     set_hmm_cmd_line_update(cli.s_is, cli.s_il, cli.m_is, cli.m_il, cli.is_is, cli.il_il);
     set_randomchaintree_enabled(cli.randomchaintree);
+    set_qscorer_bysequence(cli.bysequence);
     set_sequence_accs(cli.accs);
     set_hmm_params_anchor_letter(cli.anchor_letter.as_deref());
     set_super4_calnout(cli.calnout.clone());
@@ -1168,7 +1207,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
         }
     }
     let out = if let Some(input_file_name) = &cli.msastats {
-        cmd_msastats(input_file_name, cli.max_gap_fract)
+        progress_log_out(cmd_msastats(input_file_name, cli.max_gap_fract))
     } else if let Some(input_file_name) = &cli.derep {
         cmd_derep(input_file_name, cli.output.as_deref().unwrap_or(""));
         String::new()
@@ -1188,16 +1227,17 @@ pub fn main_with_args(raw_args: Vec<String>) {
         );
         String::new()
     } else if let Some(input_file_name) = &cli.qscore {
-        let (q, tc) = cmd_qscore(
+        let (q, tc) = cmd_qscore_with_options(
             input_file_name,
             cli.ref_.as_deref().unwrap_or(""),
             cli.bysequence,
+            cli.verbose,
         );
-        format!(
+        progress_log_out(format!(
             "{input_file_name} Q={}, TC={}\n",
             format_percent_g3(q),
             format_percent_g3(tc)
-        )
+        ))
     } else if let Some(input_file_name) = &cli.qscore_oldcode {
         let _ = cmd_qscore_oldcode_with_options(
             input_file_name,
@@ -1206,11 +1246,11 @@ pub fn main_with_args(raw_args: Vec<String>) {
         );
         String::new()
     } else if let Some(input_file_name) = &cli.qscore2 {
-        cmd_qscore2(
+        progress_log_out(cmd_qscore2(
             input_file_name,
             cli.ref_.as_deref().unwrap_or(""),
             cli.max_gap_fract.unwrap_or(1.0),
-        )
+        ))
     } else if let Some(input_file_name) = &cli.qscoredir {
         let _ = cmd_qscoredir(
             input_file_name,
@@ -1221,23 +1261,25 @@ pub fn main_with_args(raw_args: Vec<String>) {
         );
         String::new()
     } else if let Some(input_file_name) = &cli.qscore_efa {
-        cmd_qscore_efa(
+        progress_log_out(cmd_qscore_efa(
             input_file_name,
             cli.ref_.as_deref().unwrap_or(""),
             cli.max_gap_fract.unwrap_or(1.0),
-        )
+        ))
     } else if let Some(input_file_name) = &cli.efastats {
-        cmd_efastats(
+        // Writes its own ProgressLog/Progress/Log output.
+        let _ = cmd_efastats(
             input_file_name,
             cli.max_gap_fract.unwrap_or(0.5),
             cli.ref_.as_deref(),
-        )
+        );
+        String::new()
     } else if let Some(input_file_name) = &cli.disperse {
-        cmd_disperse(input_file_name, cli.max_gap_fract.unwrap_or(0.5))
+        progress_log_out(cmd_disperse(input_file_name, cli.max_gap_fract.unwrap_or(0.5)))
     } else if let Some(input_file_name) = &cli.efa_bestconf {
         let (out, _best_total, _best_median) =
             cmd_efa_bestconf(input_file_name, cli.output.as_deref().unwrap_or(""));
-        out
+        progress_log_out(out)
     } else if let Some(input_file_name) = &cli.efa_bestcols {
         let _msa = cmd_efa_bestcols(
             input_file_name,
@@ -1255,20 +1297,24 @@ pub fn main_with_args(raw_args: Vec<String>) {
         );
         String::new()
     } else if let Some(input_file_name) = &cli.addconfseq {
-        cmd_addconfseq(
+        // The returned text is the -output file contents.
+        let _ = cmd_addconfseq(
             input_file_name,
             cli.output.as_deref().unwrap_or(""),
             cli.ref_.as_deref(),
             cli.label.as_deref(),
             cli.confseq1,
-        )
+        );
+        String::new()
     } else if let Some(input_file_name) = &cli.addletterconfseq {
-        cmd_addletterconfseq(
+        // The returned text is the -output file contents.
+        let _ = cmd_addletterconfseq(
             input_file_name,
             cli.ref_.as_deref().unwrap_or(""),
             cli.output.as_deref().unwrap_or(""),
             cli.max_gap_fract.unwrap_or(1.0),
-        )
+        );
+        String::new()
     } else if let Some(input_file_name) = &cli.letterconf {
         let _msa = cmd_letterconf(
             input_file_name,
@@ -1299,12 +1345,14 @@ pub fn main_with_args(raw_args: Vec<String>) {
         let _ = cmd_masm_stats(input_file_name);
         String::new()
     } else if let Some(input_file_name) = &cli.make_a2m {
-        cmd_make_a2m(
+        // The returned text is the -output file contents.
+        let _ = cmd_make_a2m(
             input_file_name,
             cli.output.as_deref().unwrap_or(""),
             cli.max_gap_fract.unwrap_or(0.5),
             true,
-        )
+        );
+        String::new()
     } else if let Some(input_file_name) = &cli.make_a2m_refseq {
         cmd_make_a2m_refseq(
             input_file_name,
@@ -1314,12 +1362,15 @@ pub fn main_with_args(raw_args: Vec<String>) {
         );
         String::new()
     } else if let Some(input_file_name) = &cli.core_blocks {
-        cmd_core_blocks(
+        // C++ core_blocks.cpp defaults: 8 cols, 8 seqs. The returned text is
+        // the -output file contents.
+        let _ = cmd_core_blocks(
             input_file_name,
             cli.output.as_deref().unwrap_or(""),
-            cli.min_core_block_cols.unwrap_or(2),
-            cli.min_core_block_seqs.unwrap_or(2),
-        )
+            cli.min_core_block_cols.unwrap_or(8),
+            cli.min_core_block_seqs.unwrap_or(8),
+        );
+        String::new()
     } else if let Some(input_file_name) = &cli.make_substmx {
         let _ = cmd_make_substmx(
             input_file_name,
@@ -1337,30 +1388,25 @@ pub fn main_with_args(raw_args: Vec<String>) {
         );
         String::new()
     } else if let Some(input_file_name) = &cli.colscore_efa {
-        // C++ colscore_efa writes only to `-output`; suppress stdout when it
-        // is set so we don't double-emit the same content.
-        let result = cmd_colscore_efa(
+        // Writes its own ProgressLog summary; the returned text is the
+        // -output file contents.
+        let _ = cmd_colscore_efa(
             input_file_name,
             cli.ref_.as_deref().unwrap_or(""),
             cli.output.as_deref().unwrap_or(""),
             cli.max_gap_fract.unwrap_or(0.5),
         );
-        if cli.output.is_some() {
-            String::new()
-        } else {
-            result
-        }
+        String::new()
     } else if let Some(input_file_name) = &cli.cmp_ref_msas {
         let (_qs, log) = cmd_cmp_ref_msas(
             input_file_name,
             cli.ref_.as_deref().unwrap_or(""),
             cli.max_gap_fract.unwrap_or(1.0),
         );
-        let mut out = log.lines().next().unwrap_or("").to_string();
-        if !out.is_empty() {
-            out.push('\n');
-        }
-        out
+        // C++: ProgressLog for the @CMP_REF_MSAs line, Log for the rest.
+        let (first, rest) = log.split_at(log.find('\n').map_or(log.len(), |i| i + 1));
+        progress_log_out(first.to_string());
+        log_out(rest.to_string())
     } else if let Some(input_file_name) = &cli.cmp_msa {
         cmd_cmp_msa(
             input_file_name,
@@ -1673,16 +1719,18 @@ pub fn main_with_args(raw_args: Vec<String>) {
         );
         log
     } else if let Some(input_file_name) = &cli.protdists {
-        cmd_protdists_threaded(
+        // The returned text is the -output file contents.
+        let _ = cmd_protdists_threaded(
             input_file_name,
             cli.output.as_deref().unwrap_or(""),
             cli.threads,
-        )
+        );
+        String::new()
     } else if let Some(input_file_name) = &cli.searchpd {
         if cli.output.is_some() {
             die("Use -tsvout not -output");
         }
-        cmd_searchpd_threaded(
+        let _ = cmd_searchpd_threaded(
             input_file_name,
             cli.db.as_deref().unwrap_or_else(|| {
                 die("Must set -db");
@@ -1692,7 +1740,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
             }),
             cli.tsvout.as_deref().unwrap_or(""),
             cli.threads,
-        )
+        );
+        // The returned text is the -tsvout file contents.
+        String::new()
     } else if let Some(input_file_name) = &cli.eacluster {
         let force_nucleo = if cli.nt {
             Some(true)
@@ -1737,11 +1787,13 @@ pub fn main_with_args(raw_args: Vec<String>) {
             cmd_labels2randomchaintree(input_file_name, cli.output.as_deref().unwrap_or(""));
         String::new()
     } else if let Some(input_file_name) = &cli.relabel {
-        cmd_relabel(
+        // The returned text is the -output file contents.
+        let _ = cmd_relabel(
             input_file_name,
             cli.labels2.as_deref().unwrap_or(""),
             cli.output.as_deref().unwrap_or(""),
-        )
+        );
+        String::new()
     } else if let Some(input_file_name) = &cli.resample {
         if cli.output.as_deref().unwrap_or("").is_empty() {
             die("Must set -output");
@@ -1759,22 +1811,27 @@ pub fn main_with_args(raw_args: Vec<String>) {
         let iters = str_to_uint_l1278(input_file_name, false);
         cmd_perturbhmm(iters, cli.nt)
     } else if let Some(input_file_name) = &cli.sw {
-        cmd_sw(input_file_name)
+        // C++ sw.cpp writes this text with Log() only.
+        log_out(cmd_sw(input_file_name))
     } else if let Some(input_file_name) = &cli.swmasm {
-        cmd_swmasm(
+        // Logs internally; the TSV goes to -output.
+        let _ = cmd_swmasm(
             input_file_name,
             cli.query.as_deref().unwrap_or(""),
             cli.output.as_deref().unwrap_or(""),
             |mega_file_name| mega_from_file(mega_file_name),
-        )
+        );
+        String::new()
     } else if let Some(input_file_name) = &cli.swmasm_seq {
-        cmd_swmasm_seq(
+        // Logs internally (C++ Log only).
+        let _ = cmd_swmasm_seq(
             input_file_name,
             cli.input.as_deref().unwrap_or(""),
             cli.input2.as_deref().unwrap_or(""),
             cli.output.as_deref().unwrap_or(""),
             |mega_file_name| mega_from_file(mega_file_name),
-        )
+        );
+        String::new()
     } else if let Some(input_file_name) = &cli.newbench_pfamgroups {
         let out_base = cli.output.as_deref().unwrap_or(".");
         let out_fa = format!("{out_base}/fa");
@@ -1916,7 +1973,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
             &ap,
             |m3, ap, input_seqs| {
                 static BATCH_GLOBAL_INPUT_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-                let _global_input_guard = BATCH_GLOBAL_INPUT_LOCK.lock().unwrap();
+                let _global_input_guard = BATCH_GLOBAL_INPUT_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                 set_global_input_ms(input_seqs);
                 muscle3_run(
                     m3,
@@ -2012,7 +2069,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
                     },
                 );
                 let mut qs = QScorer::default();
-                let _ = q_scorer_run_l346(&mut qs, ref_name, &final_msa, ref_msa, false);
+                let _ = q_scorer_run_l346(&mut qs, ref_name, &final_msa, ref_msa, qscorer_bysequence());
                 (qs.q as f64, qs.tc as f64)
             },
         );
@@ -2059,7 +2116,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
                     },
                 );
                 let mut qs = QScorer::default();
-                let _ = q_scorer_run_l346(&mut qs, ref_name, &final_msa, ref_msa, false);
+                let _ = q_scorer_run_l346(&mut qs, ref_name, &final_msa, ref_msa, qscorer_bysequence());
                 (qs.q as f64, qs.tc as f64)
             },
         );
@@ -2135,7 +2192,10 @@ pub fn main_with_args(raw_args: Vec<String>) {
                 )
             },
         );
-        format!("{run_log}{stats}")
+        // C++: Progress for the iteration lines, LogStats for the summary.
+        progress(&run_log);
+        uclustpd_stats_out(&stats);
+        String::new()
     } else if let Some(input_file_name) = &cli.uclustpd2 {
         let max_pd = cli.maxpd.unwrap_or_else(|| {
             die("Must set -maxpd");
@@ -2189,7 +2249,11 @@ pub fn main_with_args(raw_args: Vec<String>) {
                 })
             },
         );
-        format!("{run_log1}{stats1}{run_log2}{stats2}")
+        progress(&run_log1);
+        uclustpd_stats_out(&stats1);
+        progress(&run_log2);
+        uclustpd_stats_out(&stats2);
+        String::new()
     } else if let Some(input_file_name) = &cli.uclust {
         let (_u, _centroids) = cmd_uclust(
             input_file_name,
@@ -2616,8 +2680,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
         );
         String::new()
     } else if let Some(input_file_name) = &cli.shrub {
-        let (_shrub_lcas, _pt, log) = cmd_shrub(input_file_name, cli.n);
-        log
+        // Logs internally (C++ Log only).
+        let (_shrub_lcas, _pt, _log) = cmd_shrub(input_file_name, cli.n);
+        String::new()
     } else if let Some(input_file_name) = &cli.super7 {
         if cli.mega {
             let (_s7, _guide_tree, log) = cmd_super7_mega(
@@ -2629,7 +2694,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
             );
             log
         } else {
-            let mega_loaded = MEGA_STATE.lock().unwrap().loaded;
+            let mega_loaded = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).loaded;
             let (_s7, _guide_tree, log) = cmd_super7(
                 input_file_name,
                 cli.output.as_deref().unwrap_or(""),
@@ -2744,7 +2809,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
                     },
                 );
                 let mut qs = QScorer::default();
-                let _ = q_scorer_run_l346(&mut qs, ref_name, &final_msa, ref_msa, false);
+                let _ = q_scorer_run_l346(&mut qs, ref_name, &final_msa, ref_msa, qscorer_bysequence());
                 (qs.q as f64, qs.tc as f64)
             },
         );
@@ -2822,7 +2887,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
                     },
                 );
                 let mut qs = QScorer::default();
-                let _ = q_scorer_run_l346(&mut qs, ref_name, &final_msa, ref_msa, false);
+                let _ = q_scorer_run_l346(&mut qs, ref_name, &final_msa, ref_msa, qscorer_bysequence());
                 (qs.q as f64, qs.tc as f64)
             },
         );
@@ -2936,8 +3001,8 @@ pub fn main_with_args(raw_args: Vec<String>) {
         );
         String::new()
     } else if let Some(query_file_name) = &cli.usorter {
-        // C++ usorter.cpp: DB file is opt(db).
-        cmd_usorter(query_file_name, cli.db.as_deref().unwrap_or(""))
+        // C++ usorter.cpp: DB file is opt(db); the text goes to Log() only.
+        log_out(cmd_usorter(query_file_name, cli.db.as_deref().unwrap_or("")))
     } else if let Some(input_file_name) = &cli.transaln {
         let (_ta, _extended) = cmd_transaln(
             input_file_name,
@@ -3041,7 +3106,8 @@ pub fn main_with_args(raw_args: Vec<String>) {
             },
         )
     } else if cli.test_sw_mm.is_some() {
-        cmd_test_sw_mm(
+        // C++ test_sw_mm.cpp writes this text with Log() only.
+        log_out(cmd_test_sw_mm(
             |pos_a, pos_b, path| {
                 let rows_a = split("WAQHEAW", '|');
                 let ma = make_masm_a_as(&rows_a);
@@ -3136,11 +3202,13 @@ pub fn main_with_args(raw_args: Vec<String>) {
                 assert!(pos_a <= ps.base.la && pos_b <= ps.base.lb);
                 out
             },
-        )
+        ))
     } else if cli.swtest.is_some() {
         cmd_swtest()
     } else if cli.swtestmm.is_some() {
-        cmd_swtestmm()
+        // Logs / ProgressLogs internally.
+        let _ = cmd_swtestmm();
+        String::new()
     } else if cmd_count == 1 {
         die("CLI dispatch for this command is not implemented");
     } else {

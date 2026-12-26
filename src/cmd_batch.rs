@@ -44,7 +44,7 @@ where
                         let name = &names[i as usize];
                         let fasta_file_name = format!("{input_dir}{name}");
                         {
-                            let mut counter = counter.lock().unwrap();
+                            let mut counter = counter.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                             let _ = progress_step_unquiet(
                                 *counter,
                                 n,
@@ -59,7 +59,7 @@ where
                         let output_file_name = format!("{output_dir}{name}");
                         let final_msa = run_muscle3(&mut m3, ap, &ms);
                         multi_sequence_write_mfa(&final_msa, &output_file_name);
-                        output_file_names.lock().unwrap()[i as usize] = output_file_name;
+                        output_file_names.lock().unwrap_or_else(std::sync::PoisonError::into_inner)[i as usize] = output_file_name;
                     }
                 }));
             }
@@ -68,6 +68,6 @@ where
             }
         });
 
-        output_file_names.lock().unwrap().clone()
+        output_file_names.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     })
 }

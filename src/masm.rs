@@ -28,7 +28,7 @@ pub struct MASM {
 /// Score a MASM column against a profile column by summing per-feature scores.
 #[track_caller]
 pub fn score_pp(ppa: &MASMCol, prof_col_b: &[byte]) -> f32 {
-    let feature_count = MEGA_STATE.lock().unwrap().feature_count as usize;
+    let feature_count = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).feature_count as usize;
     let mut total_score = 0.0_f32;
     for feature_idx in 0..feature_count {
         let scores_a = &ppa.scores_vec[feature_idx];
@@ -153,7 +153,7 @@ pub fn masm_from_msa(
     masm.col_count = multi_sequence_get_col_count(aln);
     masm.seq_count = aln.seqs.len() as uint;
     {
-        let mega = MEGA_STATE.lock().unwrap();
+        let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         masm.feature_count = mega.feature_count;
         masm.feature_names = mega.feature_names.clone();
         masm.alpha_sizes = mega.alpha_sizes.clone();

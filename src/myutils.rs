@@ -262,6 +262,15 @@ pub fn stdio_file_exists(file_name: &str) -> bool {
     std::fs::metadata(file_name).is_ok()
 }
 
+/// C++ `GetPct(x, y)`: 100*x/y, 0 when y == 0.
+pub fn get_pct(x: f64, y: f64) -> f64 {
+    if y == 0.0 {
+        0.0
+    } else {
+        100.0 * x / y
+    }
+}
+
 /// Aborts with a formatted assertion-failure message.
 #[track_caller]
 pub fn myassertfail(exp: &str, file: &str, line: uint) -> ! {
@@ -332,7 +341,7 @@ pub fn log_stdio_file_state(f: &mut std::fs::File) -> String {
     out.push_str("ferror     0\n");
     out.push_str(&format!("ftell      {tell_pos}\n"));
     out.push_str(&format!("fseek      {fseek_pos}\n"));
-    let file_to_file_name = FILE_TO_FILE_NAME.lock().unwrap();
+    let file_to_file_name = FILE_TO_FILE_NAME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if let Some(name) = file_to_file_name.get(&stdio_file_key(f)) {
         out.push_str(&format!("Name       {name}\n"));
     } else {
@@ -552,6 +561,10 @@ pub fn parse_c_f32(s: &str) -> Result<f32, String> {
 #[track_caller]
 pub fn write_output_file<P: AsRef<std::path::Path>, C: AsRef<[u8]>>(file_name: P, contents: C) {
     let path = file_name.as_ref();
+    // Like C++ CreateStdioFile(""): no output file, not an error.
+    if path.as_os_str().is_empty() {
+        return;
+    }
     if let Err(e) = std::fs::write(path, contents) {
         die(&format!(
             "Cannot create {}, {}",
@@ -561,7 +574,7 @@ pub fn write_output_file<P: AsRef<std::path::Path>, C: AsRef<[u8]>>(file_name: P
     }
 }
 
-/// Opens `file_name` for reading or panics if it cannot be opened.
+/// Opens `file_name` for reading or dies if it cannot be opened.
 #[track_caller]
 pub fn open_stdio_file(file_name: &str) -> std::fs::File {
     if file_name.is_empty() {
@@ -571,7 +584,7 @@ pub fn open_stdio_file(file_name: &str) -> std::fs::File {
         .unwrap_or_else(|e| die(&format!("Cannot open {file_name}, {}", errno_msg(&e))));
     FILE_TO_FILE_NAME
         .lock()
-        .unwrap()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .insert(stdio_file_key(&f), file_name.to_string());
     f
 }
@@ -591,7 +604,7 @@ pub fn create_stdio_file(file_name: &str) -> Option<std::fs::File> {
         .unwrap_or_else(|e| die(&format!("Cannot create {file_name}, {}", errno_msg(&e))));
     FILE_TO_FILE_NAME
         .lock()
-        .unwrap()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .insert(stdio_file_key(&f), file_name.to_string());
     Some(f)
 }
@@ -895,7 +908,7 @@ pub fn close_stdio_file(f: Option<std::fs::File>) {
     if let Some(file) = f.as_ref() {
         FILE_TO_FILE_NAME
             .lock()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(&stdio_file_key(file));
     }
     drop(f);
@@ -1042,21 +1055,21 @@ pub fn psasc(str_: &mut String, s: &str) {
 /// Opens the given path as the global log file, creating/truncating it.
 #[track_caller]
 pub fn set_log_file_name(file_name: &str) {
-    *G_LOG_FILE.lock().unwrap() = None;
+    *G_LOG_FILE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
     if file_name.is_empty() {
         return;
     }
     // die() logs, so the log mutex must not be held here.
     let file = std::fs::File::create(file_name)
         .unwrap_or_else(|e| die(&format!("Cannot create {file_name}, {}", errno_msg(&e))));
-    *G_LOG_FILE.lock().unwrap() = Some(file);
+    *G_LOG_FILE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(file);
 }
 
 /// Writes `s` to the global log file and to stderr.
 #[track_caller]
 pub fn log(s: &str) {
     use std::io::Write;
-    let mut log_file = G_LOG_FILE.lock().unwrap();
+    let mut log_file = G_LOG_FILE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if let Some(file) = log_file.as_mut() {
         file.write_all(s.as_bytes()).unwrap();
         file.flush().unwrap();
@@ -1234,7 +1247,7 @@ pub fn get_mem_use_bytes_l964() -> f64 {
 }
 
 fn update_peak_mem_use_bytes(bytes: f64) -> f64 {
-    let mut peak = PEAK_MEM_USE_BYTES.lock().unwrap();
+    let mut peak = PEAK_MEM_USE_BYTES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if bytes > *peak {
         *peak = bytes;
     }
@@ -1537,7 +1550,7 @@ pub fn mylistdir_l1122(dir_name: &str) -> Vec<String> {
 /// Returns the peak resident-set size in bytes.
 #[track_caller]
 pub fn get_peak_mem_use_bytes() -> f64 {
-    *PEAK_MEM_USE_BYTES.lock().unwrap()
+    *PEAK_MEM_USE_BYTES.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// Formats whole seconds as `HH:MM:SS`.
@@ -1920,7 +1933,7 @@ pub fn get_max_ram_str() -> String {
 /// Enables or disables the progress prefix; returns the previous setting.
 #[track_caller]
 pub fn progress_prefix(on: bool) -> bool {
-    let mut state = PROGRESS_STATE.lock().unwrap();
+    let mut state = PROGRESS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let old_value = state.prefix_on;
     state.prefix_on = on;
     old_value
@@ -1961,13 +1974,13 @@ pub fn progress_log(s: &str) -> String {
     // `Progress()`, so `-log` captures the same lines that go to stderr.
     log(s);
     let saved_prefix = {
-        let mut state = PROGRESS_STATE.lock().unwrap();
+        let mut state = PROGRESS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let saved_prefix = state.prefix_on;
         state.prefix_on = false;
         saved_prefix
     };
     let out = progress(s);
-    let mut state = PROGRESS_STATE.lock().unwrap();
+    let mut state = PROGRESS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     state.prefix_on = saved_prefix;
     out
 }
@@ -2004,7 +2017,7 @@ pub fn progress(s: &str) -> String {
 }
 
 fn progress_unchecked(s: &str) -> String {
-    let mut state = PROGRESS_STATE.lock().unwrap();
+    let mut state = PROGRESS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut out = String::new();
     for c in s.chars() {
         if state.prefix_on && state.curr_line_length == 0 {
@@ -2066,7 +2079,7 @@ pub fn log_elapsed_time_and_ram() -> String {
 /// translated `g_Arg1` from argv[2].
 #[track_caller]
 pub fn main_cpp_short_cmd_progress() -> String {
-    let argv = G_ARGV.lock().unwrap().clone();
+    let argv = G_ARGV.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
     let n = argv.len();
     assert!(n > 0);
     let mut short_cmd_line = String::new();
@@ -2074,7 +2087,7 @@ pub fn main_cpp_short_cmd_progress() -> String {
         short_cmd_line.push_str(&argv[1]);
     }
     if n > 2 {
-        *G_ARG1.lock().unwrap() = argv[2].clone();
+        *G_ARG1.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = argv[2].clone();
         short_cmd_line.push(' ');
         short_cmd_line.push_str(&argv[2]);
     }
@@ -2092,13 +2105,13 @@ pub fn main_cpp_short_cmd_progress() -> String {
 /// Returns the translated C++ `g_Arg1` value.
 #[track_caller]
 pub fn get_arg1() -> String {
-    G_ARG1.lock().unwrap().clone()
+    G_ARG1.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
 }
 
 /// Sets the translated C++ `g_Arg1` value.
 #[track_caller]
 pub fn set_arg1(value: &str) {
-    *G_ARG1.lock().unwrap() = value.to_string();
+    *G_ARG1.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = value.to_string();
 }
 
 /// Formats `x/y` as a percentage string.
@@ -2136,7 +2149,7 @@ pub fn pct_str(x: f64, y: f64) -> String {
 /// Returns a short string describing the current progress verbosity.
 #[track_caller]
 pub fn get_progress_level_str() -> String {
-    let state = PROGRESS_STATE.lock().unwrap();
+    let state = PROGRESS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let level = if state.count == uint::MAX {
         if state.index == uint::MAX {
             "100%".to_string()
@@ -2198,7 +2211,7 @@ pub fn default_pcb() -> &'static str {
 /// Installs the progress callback.
 #[track_caller]
 pub fn set_pcb(pcb: fn() -> &'static str) {
-    *PROGRESS_CALLBACK_STATE.lock().unwrap() = pcb;
+    *PROGRESS_CALLBACK_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = pcb;
 }
 
 /// Restores the default progress callback.
@@ -2211,7 +2224,7 @@ pub fn reset_pcb() {
 #[track_caller]
 pub fn progress_file_init(f: &mut std::fs::File, msg: Option<&str>) -> String {
     let file_msg = {
-        let mut state = PROGRESS_STATE.lock().unwrap();
+        let mut state = PROGRESS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         state.prog_file_size = get_stdio_file_size64(f) as f64;
         state.prog_file_tick = 0;
         state.prog_file_msg = msg.unwrap_or("Processing").to_string();
@@ -2225,7 +2238,7 @@ pub fn progress_file_init(f: &mut std::fs::File, msg: Option<&str>) -> String {
 pub fn progress_file_step(f: &mut std::fs::File, msg: Option<&str>) -> Option<String> {
     let pos = get_stdio_file_pos64(f) as f64;
     let (tick, file_msg) = {
-        let mut state = PROGRESS_STATE.lock().unwrap();
+        let mut state = PROGRESS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if state.prog_file_size == 0.0 {
             return None;
         }
@@ -2246,7 +2259,7 @@ pub fn progress_file_step(f: &mut std::fs::File, msg: Option<&str>) -> Option<St
 #[track_caller]
 pub fn progress_file_done(msg: Option<&str>) -> String {
     let file_msg = {
-        let mut state = PROGRESS_STATE.lock().unwrap();
+        let mut state = PROGRESS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(msg) = msg {
             state.prog_file_msg = msg.to_string();
         }
@@ -2263,11 +2276,11 @@ pub fn progress_callback(i: uint, n: uint) -> String {
     }
     let mut needs_initial_newline = false;
     {
-        let mut state = PROGRESS_STATE.lock().unwrap();
+        let mut state = PROGRESS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if i == 0 {
             state.index = 0;
             state.count = n;
-            state.desc = (*PROGRESS_CALLBACK_STATE.lock().unwrap())().to_string();
+            state.desc = (*PROGRESS_CALLBACK_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner))().to_string();
             state.counts_interval = 1;
             state.step_calls = 0;
             state.time_last_output_step = 0;
@@ -2291,7 +2304,7 @@ pub fn progress_callback(i: uint, n: uint) -> String {
     } else {
         pct_str((i + 1) as f64, n as f64)
     };
-    let pcb_text = (*PROGRESS_CALLBACK_STATE.lock().unwrap())();
+    let pcb_text = (*PROGRESS_CALLBACK_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner))();
     let out = format!(" {} {}", pct, pcb_text);
     let _ = progress(&format!(" {pct}"));
     let _ = progress(&format!(" {pcb_text}\r"));
@@ -2331,7 +2344,7 @@ pub fn progress_step_unquiet(i: uint, n: uint, msg: &str) -> Option<String> {
 
 fn progress_step_unchecked(i: uint, n: uint, msg: &str) -> Option<String> {
     let (level, is_last) = {
-        let mut state = PROGRESS_STATE.lock().unwrap();
+        let mut state = PROGRESS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if i == 0 {
             state.desc = msg.to_string();
             state.index = 0;
@@ -2579,7 +2592,7 @@ pub fn print_banner() -> String {
 /// Formats the stored argv as a one-line command for logging.
 #[track_caller]
 pub fn print_cmd_line() -> String {
-    let argv = G_ARGV.lock().unwrap();
+    let argv = G_ARGV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut s = String::new();
     for arg in argv.iter() {
         s.push_str(arg);
@@ -2592,7 +2605,7 @@ pub fn print_cmd_line() -> String {
 /// Returns the stored argv joined as a single command string.
 #[track_caller]
 pub fn get_cmd_line() -> String {
-    let argv = G_ARGV.lock().unwrap();
+    let argv = G_ARGV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut s = String::new();
     for (i, arg) in argv.iter().enumerate() {
         if i > 0 {
@@ -2685,7 +2698,7 @@ pub fn logf(x: f32, w: uint, prefixspaces: uint) -> String {
 /// Steps the simple linear-congruential PRNG and returns the next 32-bit value.
 #[track_caller]
 pub fn slcg_rand() -> uint32 {
-    let mut state = RAND_STATE.lock().unwrap();
+    let mut state = RAND_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     state.slcg_state = state.slcg_state.wrapping_mul(214013).wrapping_add(2531011);
     state.slcg_state
 }
@@ -2693,7 +2706,7 @@ pub fn slcg_rand() -> uint32 {
 /// Seeds the SLCG PRNG.
 #[track_caller]
 pub fn slcg_srand(seed: uint32) {
-    let mut state = RAND_STATE.lock().unwrap();
+    let mut state = RAND_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     state.slcg_state = seed;
     for _ in 0..10 {
         state.slcg_state = state.slcg_state.wrapping_mul(214013).wrapping_add(2531011);
@@ -2727,7 +2740,7 @@ fn init_rand_seed() -> uint32 {
 /// Initialises the global PRNG state (using `-randseed` if provided).
 #[track_caller]
 pub fn init_rand() {
-    let mut state = RAND_STATE.lock().unwrap();
+    let mut state = RAND_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if state.init_done {
         return;
     }
@@ -2757,7 +2770,7 @@ pub fn init_rand() {
 /// Advances the global PRNG state by one step.
 #[track_caller]
 pub fn increment_rand() {
-    let mut state = RAND_STATE.lock().unwrap();
+    let mut state = RAND_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let sum = 2_111_111_111_u64 * u64::from(state.x[3])
         + 1492_u64 * u64::from(state.x[2])
         + 1776_u64 * u64::from(state.x[1])
@@ -2773,7 +2786,7 @@ pub fn increment_rand() {
 /// Returns the next 32-bit random integer from the global PRNG.
 #[track_caller]
 pub fn rand_int32() -> uint32 {
-    let mut state = RAND_STATE.lock().unwrap();
+    let mut state = RAND_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if !state.init_done {
         state.init_done = true;
         state.slcg_state = init_rand_seed();
@@ -2827,13 +2840,22 @@ pub fn randu64() -> uint64 {
 /// Stores the command-line RNG seed until the C++ `InitRand()` path is reached.
 #[track_caller]
 pub fn set_pending_rand_seed(seed: Option<uint>) {
-    *PENDING_RAND_SEED.lock().unwrap() = seed;
+    *PENDING_RAND_SEED.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = seed;
+}
+
+/// Returns the RandInt32 PRNG to its never-initialised state, as at process
+/// start, so the next draw re-seeds from `-randseed` (default 1).
+pub fn reset_rand_state_to_uninit() {
+    let mut state = RAND_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    state.init_done = false;
+    state.slcg_state = 1;
+    state.x = [0; 5];
 }
 
 /// Resets the PRNG state to `seed`.
 #[track_caller]
 pub fn reset_rand(seed: uint) {
-    let mut state = RAND_STATE.lock().unwrap();
+    let mut state = RAND_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     state.init_done = true;
     state.slcg_state = seed;
     for _ in 0..10 {
@@ -2886,7 +2908,7 @@ pub fn check_used_opt(set: bool, used: bool, name: &str) -> Option<String> {
 #[track_caller]
 pub fn check_used_opts(log_all: bool) -> Vec<String> {
     let _ = log_all;
-    let state = CMD_OPT_STATE.lock().unwrap();
+    let state = CMD_OPT_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut warnings = Vec::new();
     for name in FLAG_OPT_NAMES
         .iter()
@@ -2983,7 +3005,7 @@ pub fn expand_file_args(args: &[String]) -> Vec<String> {
 #[track_caller]
 pub fn try_flag_opt(opt_name: &str) -> bool {
     if FLAG_OPT_NAMES.contains(&opt_name) {
-        let mut state = CMD_OPT_STATE.lock().unwrap();
+        let mut state = CMD_OPT_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         state.insert(
             opt_name.to_string(),
             CmdOptEntry {
@@ -3002,7 +3024,7 @@ pub fn try_flag_opt(opt_name: &str) -> bool {
 pub fn try_uns_opt(opt_name: &str, value: &str) -> Option<uint> {
     if UNS_OPT_NAMES.contains(&opt_name) {
         let value = str_to_uint_l1278(value, false);
-        let mut state = CMD_OPT_STATE.lock().unwrap();
+        let mut state = CMD_OPT_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         state.insert(
             opt_name.to_string(),
             CmdOptEntry {
@@ -3021,7 +3043,7 @@ pub fn try_uns_opt(opt_name: &str, value: &str) -> Option<uint> {
 pub fn try_float_opt(opt_name: &str, value: &str) -> Option<f64> {
     if FLT_OPT_NAMES.contains(&opt_name) {
         let value = str_to_float_l1209(value, false);
-        let mut state = CMD_OPT_STATE.lock().unwrap();
+        let mut state = CMD_OPT_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         state.insert(
             opt_name.to_string(),
             CmdOptEntry {
@@ -3040,7 +3062,7 @@ pub fn try_float_opt(opt_name: &str, value: &str) -> Option<f64> {
 pub fn try_str_opt(opt_name: &str, value: &str) -> Option<String> {
     if STR_OPT_NAMES.contains(&opt_name) {
         let value = mystrsave(value);
-        let mut state = CMD_OPT_STATE.lock().unwrap();
+        let mut state = CMD_OPT_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         state.insert(
             opt_name.to_string(),
             CmdOptEntry {
@@ -3057,13 +3079,13 @@ pub fn try_str_opt(opt_name: &str, value: &str) -> Option<String> {
 /// Clears translated command-line option state.
 #[track_caller]
 pub fn reset_cmd_opt_state() {
-    CMD_OPT_STATE.lock().unwrap().clear();
+    CMD_OPT_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
 }
 
 /// Marks a translated command-line option as consumed.
 #[track_caller]
 pub fn set_cmd_opt_used(opt_name: &str) {
-    if let Some(entry) = CMD_OPT_STATE.lock().unwrap().get_mut(opt_name) {
+    if let Some(entry) = CMD_OPT_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get_mut(opt_name) {
         entry.used = true;
     }
 }
@@ -3079,7 +3101,7 @@ pub fn set_cmd_opts_used(opt_names: &[&str]) {
 /// Returns the stored translated command-line option value for tests/helpers.
 #[track_caller]
 pub fn get_cmd_opt_value(opt_name: &str) -> Option<String> {
-    let state = CMD_OPT_STATE.lock().unwrap();
+    let state = CMD_OPT_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let entry = state.get(opt_name)?;
     match entry.value.as_ref()? {
         CmdOptValue::Flag(value) => Some(value.to_string()),
@@ -3098,7 +3120,7 @@ pub fn my_cmd_line(args: &[String]) {
     }
     let expanded_argv = expand_file_args(args);
     {
-        let mut argv = G_ARGV.lock().unwrap();
+        let mut argv = G_ARGV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         argv.clear();
         argv.extend(expanded_argv.iter().cloned());
     }
@@ -3159,7 +3181,7 @@ pub fn my_cmd_line_cpp_literal_action(args: &[String]) -> CppLifecycleAction {
 
     let expanded_argv = expand_file_args(args);
     {
-        let mut argv = G_ARGV.lock().unwrap();
+        let mut argv = G_ARGV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         argv.clear();
         argv.extend(expanded_argv.iter().cloned());
     }

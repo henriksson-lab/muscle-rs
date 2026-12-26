@@ -20,7 +20,7 @@ pub struct ProfPos3 {
 /// Return a sort order of letter indexes by descending count.
 #[track_caller]
 pub fn sort_counts(counts: &[f32]) -> [byte; 21] {
-    let alpha_size = ALPHA_STATE.lock().unwrap().alpha_size as usize;
+    let alpha_size = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).alpha_size as usize;
     assert!(counts.len() >= alpha_size);
     let mut order = [0_u8; 21];
     for (i, item) in order.iter_mut().enumerate().take(20) {
@@ -60,7 +60,7 @@ pub fn prof_pos3_set_occ(pp: &mut ProfPos3) {
 /// Set alignment scores from the column frequencies and a substitution matrix.
 #[track_caller]
 pub fn prof_pos3_set_aa_scores(pp: &mut ProfPos3, subst_mx_letter: &[[f32; 20]; 20]) {
-    let alpha_size = ALPHA_STATE.lock().unwrap().alpha_size as usize;
+    let alpha_size = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).alpha_size as usize;
     pp.sort_order = sort_counts(&pp.freqs);
     for (i, row) in subst_mx_letter.iter().enumerate().take(alpha_size) {
         let mut sum = 0.0_f32;
@@ -85,7 +85,7 @@ pub fn prof_pos3_set_freqs(
     assert_eq!(seq_weights.len(), seq_count);
     let col_count = multi_sequence_get_col_count(msa);
     assert!(col_index < col_count);
-    let alpha_state = ALPHA_STATE.lock().unwrap().clone();
+    let alpha_state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
 
     pp.all_gaps = true;
     pp.freqs = [0.0; 20];
@@ -135,7 +135,7 @@ pub fn prof_pos3_set_freqs2(
     gg_count: uint,
     letter_counts: &[uint],
 ) {
-    let alpha_size = ALPHA_STATE.lock().unwrap().alpha_size as usize;
+    let alpha_size = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).alpha_size as usize;
     assert_eq!(letter_counts.len(), alpha_size);
     assert_eq!(ll_count + lg_count + gl_count + gg_count, seq_count);
     let letter_count = ll_count + gl_count;
@@ -166,7 +166,7 @@ pub fn prof_pos3_set_freqs2(
 /// Human-readable log dump of a profile position (dimers, freqs, AA scores).
 #[track_caller]
 pub fn prof_pos3_log_me(pp: &ProfPos3) -> String {
-    let state = ALPHA_STATE.lock().unwrap();
+    let state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut s = String::new();
     for (name, value) in [
         ("LL", pp.ll),

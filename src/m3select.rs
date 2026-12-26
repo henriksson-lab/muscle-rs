@@ -107,7 +107,7 @@ fn cmd_m3select_quiet(
                         delta,
                         ii,
                     );
-                    let mut best = best.lock().unwrap();
+                    let mut best = best.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                     if self_score > best.0 {
                         *best = (self_score, Some(final_msa));
                     }

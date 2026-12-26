@@ -10,12 +10,18 @@ pub fn cmd_make_a2m(
     max_gap_fract: f64,
     fasta_allow_digits: bool,
 ) -> String {
+    progress(&format!("Reading {input_file_name} ..."));
     let aln = msa_from_fasta_file_l95(input_file_name);
+    progress("done.\n");
 
     let seq_count = aln.seqs.len() as uint;
     let col_count = multi_sequence_get_col_count(&aln);
-    assert!(seq_count > 0);
-    assert!(col_count > 0);
+    if seq_count == 0 {
+        myassertfail("SeqCount > 0", "make_a2m.cpp", 17);
+    }
+    if col_count == 0 {
+        myassertfail("ColCount > 0", "make_a2m.cpp", 18);
+    }
 
     let mut match_vec = Vec::<bool>::new();
     let mut match_count = 0_u32;
@@ -29,11 +35,18 @@ pub fn cmd_make_a2m(
         }
     }
 
-    assert!(match_count > 0);
+    progress_log(&format!(
+        "{match_count} match cols ({:.1}%), maxgapfract {max_gap_fract:.3}\n",
+        get_pct(match_count as f64, col_count as f64)
+    ));
+    if match_count == 0 {
+        myassertfail("MatchCount > 0", "make_a2m.cpp", 38);
+    }
     assert_eq!(match_vec.len(), col_count as usize);
 
     let mut out = String::new();
     for seq_index in 0..seq_count {
+        let _ = progress_step(seq_index, seq_count, "Converting");
         out.push_str(&format!(">{}\n", msa_get_seq_name(&aln, seq_index)));
 
         let seq_char_ptr = msa_get_seq_char_ptr(&aln, seq_index);
@@ -49,7 +62,7 @@ pub fn cmd_make_a2m(
                     c = c.to_ascii_uppercase();
                 } else if fasta_allow_digits && c.is_ascii_digit() {
                 } else {
-                    panic!("Bad char 0x{:02x}", c as u32);
+                    die(&format!("Bad char 0x{:02x}", c as u32));
                 }
             } else {
                 assert!(!is_match);

@@ -148,7 +148,7 @@ pub fn seq_to_upper(seq: &mut Seq) {
 #[track_caller]
 pub fn seq_get_letter(seq: &Seq, index: uint) -> uint {
     assert!((index as usize) < seq.chars.len());
-    let state = ALPHA_STATE.lock().unwrap();
+    let state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     state.char_to_letter[seq.chars[index as usize] as usize]
 }
 

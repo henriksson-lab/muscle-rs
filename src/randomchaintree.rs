@@ -6,6 +6,14 @@ use crate::*;
 #[track_caller]
 pub fn make_random_chain_tree(labels: &[String], t: &mut Tree) {
     let seq_count = labels.len();
+    // Upstream: N=0 underflows in Shuffle/2*N-1 (UB); N=1 fails
+    // `asserta(IntCount = LeafCount - 1)` in Tree::FromVectors.
+    if seq_count == 0 {
+        die("Random chain tree needs at least one label, none found");
+    }
+    if seq_count == 1 {
+        myassertfail("IntCount = LeafCount - 1", "tree.cpp", 1345);
+    }
     let mut seq_indexes: Vec<uint> = (0..seq_count as uint).collect();
     shuffle(&mut seq_indexes);
 

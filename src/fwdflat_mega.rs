@@ -15,8 +15,8 @@ pub fn mega_calc_fwd_flat_mega(profile_x: &[Vec<byte>], profile_y: &[Vec<byte>],
     assert!(lx > 0 && ly > 0);
     assert!(flat.len() >= get_fb_size(lx, ly) as usize);
 
-    let start_score = *PAIR_HMM_START_SCORE.lock().unwrap();
-    let trans_score = *PAIR_HMM_TRANS_SCORE.lock().unwrap();
+    let start_score = *PAIR_HMM_START_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let trans_score = *PAIR_HMM_TRANS_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let t_sm = start_score[HMMSTATE_M as usize];
     let t_si = start_score[HMMSTATE_IX as usize];
     let t_sj = start_score[HMMSTATE_JX as usize];

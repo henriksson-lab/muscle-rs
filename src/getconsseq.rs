@@ -5,7 +5,7 @@ use crate::*;
 /// Returns the most-frequent letter in column `col_index`, or `'-'` if gaps dominate.
 #[track_caller]
 pub fn get_cons_char(msa: &MultiSequence, col_index: uint) -> char {
-    let state = ALPHA_STATE.lock().unwrap();
+    let state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     assert!(state.alpha_size == 4 || state.alpha_size == 20);
     let alpha_size = state.alpha_size as usize;
     let mut counts = vec![0_u32; alpha_size + 1];
@@ -45,7 +45,7 @@ pub fn get_consensus_sequence(msa: &MultiSequence) -> String {
     let mut seq = String::new();
     let seq_count = msa.seqs.len();
     let col_count = multi_sequence_get_col_count(msa);
-    let _freqs = vec![0_u32; ALPHA_STATE.lock().unwrap().alpha_size as usize];
+    let _freqs = vec![0_u32; ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).alpha_size as usize];
     for col_index in 0..col_count {
         let c = get_cons_char(msa, col_index);
         if c != '-' {
@@ -62,7 +62,23 @@ pub fn cmd_consseq(msa_file_name: &str, output_file_name: &str, label: Option<&s
     let label = label.unwrap_or("CONSENSUS");
     let mut msa = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut msa, msa_file_name, false);
-    let cons_seq = get_consensus_sequence(&msa);
+    // Upstream never sets the alphabet here, so GetConsChar's
+    // `asserta(g_AlphaSize == 4 || g_AlphaSize == 20)` always fails; set it
+    // from the input like -align does. Empty input (upstream aborts in
+    // GetColCount) gives an empty consensus, i.e. an empty output file.
+    let cons_seq = if msa.seqs.is_empty() {
+        String::new()
+    } else {
+        if !multi_sequence_is_aligned(&msa) {
+            die(&format!("{msa_file_name} is not aligned"));
+        }
+        set_alpha_l209(if multi_sequence_guess_is_nucleo(&msa) {
+            ALPHA::ALPHA_Nucleo
+        } else {
+            ALPHA::ALPHA_Amino
+        });
+        get_consensus_sequence(&msa)
+    };
     let out = seq_to_fasta_l2561(&cons_seq, label);
     if !output_file_name.is_empty() {
         write_output_file(output_file_name, out);

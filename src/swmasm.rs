@@ -34,7 +34,7 @@ where
     masm_from_file(&mut m, masm_file_name);
     let label_m = m.label.clone();
 
-    let query_profile_count = MEGA_STATE.lock().unwrap().profiles.len() as uint;
+    let query_profile_count = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).profiles.len() as uint;
     let mut mem = XDPMem::default();
     let mut out = String::new();
     let mut tab = String::new();

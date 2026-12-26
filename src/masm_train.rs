@@ -47,7 +47,7 @@ where
     };
 
     let (gap_open, gap_ext) = {
-        let mega = MEGA_STATE.lock().unwrap();
+        let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         (mega.gap_open, mega.gap_ext)
     };
     let mut m = MASM::default();

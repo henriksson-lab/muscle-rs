@@ -52,7 +52,7 @@ pub static NEWBENCH_SELECT_PFAMS_STATE: std::sync::LazyLock<
 /// Length of the cached ungapped sequence at `seq_index`.
 #[track_caller]
 pub fn get_ungapped_seq_length(seq_index: uint) -> uint {
-    let seqs = NEWBENCH_UNGAPPED_SEQS.lock().unwrap();
+    let seqs = NEWBENCH_UNGAPPED_SEQS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     assert!((seq_index as usize) < seqs.len());
     seqs[seq_index as usize].len() as uint
 }
@@ -60,12 +60,12 @@ pub fn get_ungapped_seq_length(seq_index: uint) -> uint {
 /// Look up or (if `new_ok`) assign a numeric index for PFAM family `pf`.
 #[track_caller]
 pub fn get_p_fix(pf: &str, new_ok: bool) -> uint {
-    let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+    let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if let Some(pfix) = state.pf_to_pfix.get(pf) {
         return *pfix;
     }
     if !new_ok {
-        panic!("GetPFix({pf}) not found");
+        die(&format!("GetPFix({pf}) not found"));
     }
 
     let pfix = state.unique_pfs.len() as uint;
@@ -79,12 +79,12 @@ pub fn get_p_fix(pf: &str, new_ok: bool) -> uint {
 /// Look up or (if `new_ok`) assign a numeric index for UniProt accession `up`.
 #[track_caller]
 pub fn get_upix(up: &str, new_ok: bool) -> uint {
-    let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+    let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if let Some(upix) = state.up_to_upix.get(up) {
         return *upix;
     }
     if !new_ok {
-        panic!("GetUpix({up}) not found");
+        die(&format!("GetUpix({up}) not found"));
     }
 
     let upix = state.unique_ups.len() as uint;
@@ -98,7 +98,13 @@ pub fn get_upix(up: &str, new_ok: bool) -> uint {
 /// Parse the PFAM regions TSV file and populate global region/UniProt/family tables.
 #[track_caller]
 pub fn read_pfam_regions(file_name: &str) {
-    let contents = std::fs::read_to_string(file_name).expect("failed to read PFAM regions TSV");
+    let mut f = open_stdio_file(file_name);
+    let mut bytes = Vec::new();
+    if let Err(e) = std::io::Read::read_to_end(&mut f, &mut bytes) {
+        die(&format!("Read error {file_name}: {e}"));
+    }
+    close_stdio_file(Some(f));
+    let contents = String::from_utf8_lossy(&bytes);
     for line in contents.lines() {
         let fields = split(line, '\t');
         assert_eq!(fields.len(), 6);
@@ -113,7 +119,7 @@ pub fn read_pfam_regions(file_name: &str) {
         assert!(hi <= l);
 
         {
-            let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+            let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             if let Some(sp2) = state.up_to_sp.get(up) {
                 assert_eq!(sp2, sp);
             } else {
@@ -123,7 +129,7 @@ pub fn read_pfam_regions(file_name: &str) {
 
         get_p_fix(pf, true);
         let upix = get_upix(up, true);
-        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let regionix = state.ups.len() as uint;
         state.ups.push(up.clone());
         state.sps.push(sp.clone());
@@ -139,7 +145,7 @@ pub fn read_pfam_regions(file_name: &str) {
 /// True if any sequence in `aln` contains more than one copy of the primary PFAM family.
 #[track_caller]
 pub fn has_primary_pf_repeat(aln: &MultiSequence) -> bool {
-    let state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+    let state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let seq_count = aln.seqs.len();
     assert_eq!(state.aln_regionix_vec.len(), seq_count);
     for seq_index in 0..seq_count {
@@ -163,7 +169,7 @@ pub fn has_primary_pf_repeat(aln: &MultiSequence) -> bool {
 /// Mean length of the primary PFAM domain across all sequences of `aln`.
 #[track_caller]
 pub fn get_mean_primary_domain_length(aln: &MultiSequence) -> f64 {
-    let state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+    let state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let seq_count = aln.seqs.len();
     assert_eq!(state.aln_regionix_vec.len(), seq_count);
     let mut sum_primary_length = 0;
@@ -189,7 +195,7 @@ pub fn set_aln_regions(aln: &MultiSequence) {
     const MIN_DOM_FRACT: f64 = 0.1;
     const MIN_COVERAGE_GLOBAL: f64 = 0.8;
     let seq_count = aln.seqs.len();
-    let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+    let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     state.aln_regionix_vec.clear();
     state.aln_pfixs.clear();
     state.aln_pfix_to_char.clear();
@@ -198,20 +204,20 @@ pub fn set_aln_regions(aln: &MultiSequence) {
     state.dom_coverages.clear();
     state.aln_pfix_to_char.insert(uint::MAX, '.');
 
-    let ungapped_seqs = NEWBENCH_UNGAPPED_SEQS.lock().unwrap();
+    let ungapped_seqs = NEWBENCH_UNGAPPED_SEQS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     for seq_index in 0..seq_count {
         let up = aln.seqs[seq_index].label.clone();
         let upix = *state
             .up_to_upix
             .get(&up)
-            .unwrap_or_else(|| panic!("GetUpix({up}) not found"));
+            .unwrap_or_else(|| die(&format!("GetUpix({up}) not found")));
         let up2 = &state.unique_ups[upix as usize];
         assert_eq!(up2, &up);
 
         let _sp = state
             .up_to_sp
             .get(&up)
-            .unwrap_or_else(|| panic!("Swissprot label not found for {up}"))
+            .unwrap_or_else(|| die(&format!("Swissprot label not found for {up}")))
             .clone();
 
         assert!((upix as usize) < state.upix_to_regionixs.len());
@@ -245,7 +251,7 @@ pub fn set_aln_regions(aln: &MultiSequence) {
             let pfix = *state
                 .pf_to_pfix
                 .get(&pf)
-                .unwrap_or_else(|| panic!("GetPFix({pf}) not found"));
+                .unwrap_or_else(|| die(&format!("GetPFix({pf}) not found")));
 
             if !state.aln_pfix_to_char.contains_key(&pfix) {
                 let i = state.aln_pfixs.len() as uint;
@@ -338,7 +344,7 @@ pub fn set_aln_regions(aln: &MultiSequence) {
 /// Return the PFAM families immediately preceding and following the primary domain in sequence `seq_index`.
 #[track_caller]
 pub fn get_before_after_p_fs(_aln: &MultiSequence, seq_index: uint) -> (String, String) {
-    let state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+    let state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut before = ".".to_string();
     let mut after = ".".to_string();
     assert!((seq_index as usize) < state.aln_regionix_vec.len());
@@ -368,19 +374,19 @@ pub fn get_before_after_p_fs(_aln: &MultiSequence, seq_index: uint) -> (String, 
 #[track_caller]
 pub fn set_before_after_p_fs(aln: &MultiSequence) -> f64 {
     {
-        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         state.before_primary_pfs.clear();
         state.after_primary_pfs.clear();
     }
     let seq_count = aln.seqs.len();
     for seq_index in 0..seq_count {
         let (before, after) = get_before_after_p_fs(aln, seq_index as uint);
-        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         state.before_primary_pfs.push(before);
         state.after_primary_pfs.push(after);
     }
 
-    let state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+    let state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut before_count_map = std::collections::BTreeMap::<String, uint>::new();
     let mut after_count_map = std::collections::BTreeMap::<String, uint>::new();
     for before in &state.before_primary_pfs {
@@ -400,7 +406,7 @@ pub fn set_before_after_p_fs(aln: &MultiSequence) -> f64 {
 /// Replace `.pdb` labels with UniProt accessions and record the resulting (up, sp) pairs.
 #[track_caller]
 pub fn set_aln_labels(aln: &mut MultiSequence) {
-    let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+    let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     state.aln_ups.clear();
     state.aln_sps.clear();
     for seq in &mut aln.seqs {
@@ -416,7 +422,7 @@ pub fn set_aln_labels(aln: &mut MultiSequence) {
         let sp = state
             .up_to_sp
             .get(&up)
-            .unwrap_or_else(|| panic!("Swissprot label not found for {up}"))
+            .unwrap_or_else(|| die(&format!("Swissprot label not found for {up}")))
             .clone();
         state.aln_ups.push(up);
         state.aln_sps.push(sp);
@@ -426,7 +432,7 @@ pub fn set_aln_labels(aln: &mut MultiSequence) {
 /// Upper-case core columns (those marked in `annot_row`) and lower-case the rest.
 #[track_caller]
 pub fn set_aln_case(aln: &mut MultiSequence) {
-    let state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+    let state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let col_count = multi_sequence_get_col_count(aln);
     assert_eq!(state.annot_row.len(), col_count as usize);
     for col_index in 0..col_count as usize {
@@ -457,7 +463,7 @@ pub fn set_aln_case(aln: &mut MultiSequence) {
 #[track_caller]
 pub fn set_pos_to_col_vec(aln: &MultiSequence) {
     let seq_count = aln.seqs.len();
-    let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+    let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     state.pos_to_col_vec.clear();
     state.pos_to_col_vec.resize(seq_count, Vec::new());
     for seq_index in 0..seq_count {
@@ -471,7 +477,7 @@ pub fn set_pos_to_col_vec(aln: &MultiSequence) {
 pub fn set_pos_to_p_fix_vec(aln: &MultiSequence) -> uint {
     let seq_count = aln.seqs.len();
     let mut overlap_count = 0;
-    let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+    let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     state.pos_to_pfix_vec.clear();
     state.pos_to_pfix_vec.resize(seq_count, Vec::new());
     for seq_index in 0..seq_count {
@@ -494,7 +500,7 @@ pub fn set_pos_to_p_fix_vec(aln: &MultiSequence) -> uint {
             let pfix = *state
                 .pf_to_pfix
                 .get(pf)
-                .unwrap_or_else(|| panic!("GetPFix({pf}) not found"));
+                .unwrap_or_else(|| die(&format!("GetPFix({pf}) not found")));
             assert!(lo > 0);
             assert!(lo < hi);
             assert!(hi <= l);
@@ -521,7 +527,7 @@ pub fn set_col_to_p_fix_vec(aln: &MultiSequence) -> Vec<String> {
     let seq_count = aln.seqs.len();
     let col_count = multi_sequence_get_col_count(aln);
     let mut rows = Vec::new();
-    let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+    let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     state.col_to_pfix_vec.clear();
     state.col_to_pfix_vec.resize(seq_count, Vec::new());
     for seq_index in 0..seq_count {
@@ -544,7 +550,7 @@ pub fn set_col_to_p_fix_vec(aln: &MultiSequence) -> Vec<String> {
             let c = state
                 .aln_pfix_to_char
                 .get(pfix)
-                .unwrap_or_else(|| panic!("PFix char not found: {pfix}"));
+                .unwrap_or_else(|| die(&format!("PFix char not found: {pfix}")));
             row.push(*c);
         }
         state.col_to_pfix_vec[seq_index] = col_to_pfix;
@@ -556,7 +562,7 @@ pub fn set_col_to_p_fix_vec(aln: &MultiSequence) -> Vec<String> {
 /// Cache the ungapped (dashes and dots stripped) version of each sequence in `aln`.
 #[track_caller]
 pub fn set_ungapped_seqs(aln: &MultiSequence) {
-    let mut seqs = NEWBENCH_UNGAPPED_SEQS.lock().unwrap();
+    let mut seqs = NEWBENCH_UNGAPPED_SEQS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     seqs.clear();
     for seq in &aln.seqs {
         let mut ungapped = String::new();
@@ -572,7 +578,7 @@ pub fn set_ungapped_seqs(aln: &MultiSequence) {
 /// Return the PFAM index shared by all sequences at column `col`, or `uint::MAX` if not unanimous.
 #[track_caller]
 pub fn get_consensus_pf(aln: &MultiSequence, col: uint) -> uint {
-    let state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+    let state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let seq_count = aln.seqs.len();
     let col_count = multi_sequence_get_col_count(aln);
     assert!(col < col_count);
@@ -598,7 +604,7 @@ pub fn get_consensus_pf(aln: &MultiSequence, col: uint) -> uint {
 #[track_caller]
 pub fn set_col_annots(aln: &MultiSequence) {
     {
-        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         state.core_count = 0;
         state.core_primary_count = 0;
         state.core_other_count = 0;
@@ -607,7 +613,7 @@ pub fn set_col_annots(aln: &MultiSequence) {
     let col_count = multi_sequence_get_col_count(aln);
     for col in 0..col_count {
         let pfix = get_consensus_pf(aln, col);
-        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if pfix == uint::MAX {
             state.annot_row.push('~');
             continue;
@@ -620,14 +626,14 @@ pub fn set_col_annots(aln: &MultiSequence) {
             state.annot_row.push(':');
         }
     }
-    let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+    let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     state.core_count = state.core_primary_count + state.core_other_count;
 }
 
 /// Return the first and last column indices where sequence `seq_index` is annotated with the primary PFAM.
 #[track_caller]
 pub fn get_primary_col_lo_hi(aln: &MultiSequence, seq_index: uint) -> (uint, uint) {
-    let state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+    let state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     assert!((seq_index as usize) < state.col_to_pfix_vec.len());
     let col_to_pfix = &state.col_to_pfix_vec[seq_index as usize];
     let col_count = multi_sequence_get_col_count(aln);
@@ -677,7 +683,7 @@ pub fn get_annot_coverage(up_region_ixs: &[uint]) -> f64 {
     assert!(n > 0);
     let mut l = uint::MAX;
     let mut upix = uint::MAX;
-    let state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+    let state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     for (i, regionix) in up_region_ixs.iter().enumerate() {
         assert!((*regionix as usize) < state.los.len());
         assert!((*regionix as usize) < state.his.len());
@@ -687,7 +693,7 @@ pub fn get_annot_coverage(up_region_ixs: &[uint]) -> f64 {
         let upix2 = *state
             .up_to_upix
             .get(up)
-            .unwrap_or_else(|| panic!("GetUpix({up}) not found"));
+            .unwrap_or_else(|| die(&format!("GetUpix({up}) not found")));
         let _sp = &state.sps[*regionix as usize];
         let _pf = &state.pfs[*regionix as usize];
         let _lo = state.los[*regionix as usize];
@@ -710,7 +716,7 @@ pub fn get_annot_coverage(up_region_ixs: &[uint]) -> f64 {
 pub fn select_up(upix: uint) -> Option<String> {
     const MINCVG: f64 = 0.9;
     const MINFRACT: f64 = 0.1;
-    let state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+    let state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let up = &state.unique_ups[upix as usize];
     assert!((upix as usize) < state.upix_to_regionixs.len());
     let regionixs = &state.upix_to_regionixs[upix as usize];
@@ -797,9 +803,9 @@ pub fn cmd_newbench_selectpfams(
     pfam_regions_tsv_file_name: &str,
     output_file_name: &str,
 ) -> String {
-    *NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap() = NewbenchSelectPfamsState::default();
+    *NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = NewbenchSelectPfamsState::default();
     read_pfam_regions(pfam_regions_tsv_file_name);
-    let up_count = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap().unique_ups.len() as uint;
+    let up_count = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).unique_ups.len() as uint;
     let mut out = String::new();
     let mut selected_count = 0;
     for upix in 0..up_count {

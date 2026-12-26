@@ -234,7 +234,7 @@ pub fn test_l182() -> String {
 pub fn get_random_seq(min_len: uint, max_len: uint) -> String {
     let mut seq = String::new();
     let l = min_len + randu32() % (max_len - min_len);
-    let state = ALPHA_STATE.lock().unwrap();
+    let state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     for _ in 0..l {
         let letter = (randu32() % 20) as usize;
         seq.push(state.letter_to_char[letter] as char);

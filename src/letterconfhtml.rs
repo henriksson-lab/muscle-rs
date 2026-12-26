@@ -106,10 +106,19 @@ pub fn write_letter_conf_html(file_name: &str, ref_msa: &MultiSequence, conf_aln
         return;
     }
 
+    let col_count_of = |msa: &MultiSequence| -> uint {
+        if msa.seqs.is_empty() {
+            return 0;
+        }
+        if !multi_sequence_is_aligned(msa) {
+            die("MSA not aligned");
+        }
+        multi_sequence_get_col_count(msa)
+    };
     let seq_count = conf_aln.seqs.len();
-    let col_count = multi_sequence_get_col_count(conf_aln);
-    if ref_msa.seqs.len() != seq_count || multi_sequence_get_col_count(ref_msa) != col_count {
-        panic!("-ref has different number of rows or columns");
+    let col_count = col_count_of(conf_aln);
+    if ref_msa.seqs.len() != seq_count || col_count_of(ref_msa) != col_count {
+        die("-ref has different number of rows or columns");
     }
 
     let mut labels = Vec::new();
@@ -118,12 +127,12 @@ pub fn write_letter_conf_html(file_name: &str, ref_msa: &MultiSequence, conf_aln
         let label = conf_aln.seqs[seq_index].label.clone();
         let ref_label = ref_msa.seqs[seq_index].label.clone();
         if label != ref_label {
-            panic!(
+            die(&format!(
                 "-ref labels do not match, seq {} input={} ref={}",
                 seq_index + 1,
                 label,
                 ref_label
-            );
+            ));
         }
         max_label_length = max_label_length.max(label.len());
         labels.push(label);
@@ -162,12 +171,29 @@ pub fn write_letter_conf_html(file_name: &str, ref_msa: &MultiSequence, conf_aln
                 if i > 0 {
                     assert!(lo == his[i - 1] + 1);
                 }
-                if conf.is_ascii_digit() {
-                    out.push_str(&format!("<span class=\"Style{}\">", conf as char));
+                // Upstream accepts only digits here, but `-letterconf` builds
+                // the conf alignment with ConfToChar_1 symbols "___.,/:=@*^"
+                // (tenths 0..10), so `-letterconf -html` always died with
+                // "Bad conf". Map each symbol to the style of its tenth (the
+                // three '_' tenths to Style0, '^' = 1.0 to Style9).
+                let style = match conf {
+                    b'0'..=b'9' => Some(conf),
+                    b'_' => Some(b'0'),
+                    b'.' => Some(b'3'),
+                    b',' => Some(b'4'),
+                    b'/' => Some(b'5'),
+                    b':' => Some(b'6'),
+                    b'=' => Some(b'7'),
+                    b'@' => Some(b'8'),
+                    b'*' | b'^' => Some(b'9'),
+                    _ => None,
+                };
+                if let Some(style) = style {
+                    out.push_str(&format!("<span class=\"Style{}\">", style as char));
                 } else if conf == b'-' {
                     out.push_str("<span class=\"StyleG\">");
                 } else {
-                    panic!("Bad conf={}", conf as char);
+                    die(&format!("Bad conf={}", conf as char));
                 }
 
                 for pos in lo..=hi {
@@ -193,8 +219,8 @@ pub fn write_letter_conf_html(file_name: &str, ref_msa: &MultiSequence, conf_aln
 pub fn cmd_letterconf_html(letterconf_html: &str, ref_file_name: &str, output_file_name: &str) {
     let mut conf_aln = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut conf_aln, letterconf_html, false);
-    let ref_file_name_check = output_file_name;
-    if ref_file_name_check.is_empty() {
+    // Upstream tests opt(output) here (copy-paste slip); test -ref.
+    if ref_file_name.is_empty() {
         die("Must set -ref");
     }
     let mut ref_msa = MultiSequence::default();

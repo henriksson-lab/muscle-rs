@@ -18,7 +18,7 @@ pub fn delete_all_gap_columns(msa: &mut MultiSequence) {
         }
     }
     if keep_count == 0 {
-        panic!("MSA is all gaps");
+        die("MSA is all gaps");
     }
 
     for seq_index in 0..seq_count {

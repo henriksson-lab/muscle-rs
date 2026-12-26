@@ -38,7 +38,7 @@ pub fn hsv_to_rgb(h: f64, s: f64, v: f64) -> (byte, byte, byte) {
 /// Returns a visually distinct random color, advancing the hue by the golden
 /// ratio fraction so successive calls are well-spread.
 pub fn get_random_color() -> uint {
-    let mut state = CMP_MSA_COLOR_STATE.lock().unwrap();
+    let mut state = CMP_MSA_COLOR_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if state.h == f64::MAX {
         state.h = f64::from(randu32() % 1000) / 1000.0;
     }
@@ -68,7 +68,7 @@ pub fn darken(color: uint, factor: f64) -> uint {
 /// Returns a stable `#rrggbb` color string for reference column `ref_col`,
 /// generating a new random base color every four columns and darkening within.
 pub fn get_color(ref_col: uint) -> String {
-    let mut state = CMP_MSA_COLOR_STATE.lock().unwrap();
+    let mut state = CMP_MSA_COLOR_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if ref_col as usize >= state.colors.len() {
         let n = state.colors.len();
         let new_len = ref_col as usize + 100;
