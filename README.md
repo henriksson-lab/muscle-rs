@@ -201,7 +201,9 @@ intent is clear. The verified upstream bugs, with reproducers, are listed in
   `-super7`/`-swdistmx` on one sequence or all-equal distances, `-consseq`,
   `-eadistmx`, `-transaln`, `-letterconf -html`, `-shrub`, `-sweep`,
   `-muscle3`, `-eesort`, `-usorter` hit counts, `-cmp_ref_msas` (Q no
-  longer exceeds 1).
+  longer exceeds 1), `-bench` / `-bench_blosums` (upstream dies in
+  `GetGSIByLabel`), `-trimtoref` / `-trimtoref_efa` when test and reference
+  have different sequence counts.
 - Deeply nested Newick trees are parsed without stack overflow.
 
 **Other differences:**
