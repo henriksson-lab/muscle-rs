@@ -136,5 +136,9 @@ want U36 && { run U36 "$MUSCLE" -transalnref "$DATA/ref_alns/BB11005" -input2 on
 want U37 && { run U37 "$MUSCLE" -letterconf_html "$DATA/ref_alns/BB11001" -ref "$DATA/ref_alns/BB11001"; grep -a -A1 Fatal U37.plain.err | tail -1 | sed 's/^/    /'; }
 want U38 && { run U38 "$MUSCLE" -trimtoref "$DATA/ref_alns/BB11005" -ref sub3.afa -output o.afa; }
 want U39 && { run U39 "$MUSCLE" -align "$DATA/fa/BB11001" -consiters 4294967297 -threads 1 -output o.afa; tr '\r' '\n' < U39.plain.err | grep -a -m1 "100.0% Consistency" | sed 's/^/    /'; }
+want U70 && { run U70 "$MUSCLE" -sweep "$HERE/inputs/accs2.txt" -refdir "$DATA/ref_alns" -gridspec ""; asan U70 "$MUSCLE_ASAN" -sweep "$HERE/inputs/accs2.txt" -refdir "$DATA/ref_alns" -gridspec ""; }
+want U71 && { run U71 "$MUSCLE" -swmasm "$HERE/inputs/swmasm_feat1.masm" -query "$DATA/mega/BB11001.mega" -output o.tsv
+              asan U71 "$MUSCLE_ASAN" -swmasm "$HERE/inputs/swmasm_alpha5.masm" -query "$DATA/mega/BB11001.mega" -output o.tsv; }
+want U72 && { run U72 "$MUSCLE" -muscle3 one.fa -output o.afa -treeiters 0; asan U72 "$MUSCLE_ASAN" -muscle3 one.fa -output o.afa -treeiters 0; }
 echo
 echo "outputs kept in $T"

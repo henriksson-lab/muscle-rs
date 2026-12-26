@@ -15,11 +15,7 @@ pub fn show_seq_stats(input_seqs: &MultiSequence) -> String {
     if input_seq_count == 0 {
         die("No sequences in input file");
     }
-    for seq in &input_seqs.seqs {
-        if seq.char_vec.is_empty() {
-            die(&format!("Empty sequence >{}", seq.label));
-        }
-    }
+    die_on_empty_seq(input_seqs);
     let mean_seq_length = multi_sequence_get_mean_seq_length(input_seqs);
     let max_seq_length = multi_sequence_get_max_seq_length(input_seqs);
     let min_seq_length = multi_sequence_get_min_seq_length(input_seqs);
@@ -34,4 +30,15 @@ pub fn show_seq_stats(input_seqs: &MultiSequence) -> String {
         warning("Long sequences, likey to crash / not globally alignable, max length is ~21k");
     }
     out
+}
+
+/// Die with "Empty sequence >label" if any sequence has no letters (upstream
+/// asserts in `Sequence::GetChar` or reads out of bounds, U02).
+#[track_caller]
+pub fn die_on_empty_seq(seqs: &MultiSequence) {
+    for seq in &seqs.seqs {
+        if seq.char_vec.is_empty() {
+            die(&format!("Empty sequence >{}", seq.label));
+        }
+    }
 }

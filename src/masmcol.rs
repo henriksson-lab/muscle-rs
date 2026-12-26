@@ -91,6 +91,13 @@ pub fn masm_col_get_aa_scores(col: &MASMCol) -> &[f32] {
     &col.scores_vec[aa_feature_idx]
 }
 
+/// C++ `g_LetterToCharAmino[Letter]`: the constant amino table, '?' past it.
+fn letter_to_char_amino(letter: usize) -> char {
+    b"ACDEFGHIKLMNPQRSTVWY*"
+        .get(letter)
+        .map_or('?', |&c| c as char)
+}
+
 /// Return a human-readable dump of one MASM column for logging.
 #[track_caller]
 pub fn masm_col_log_me(col: &MASMCol) -> String {
@@ -109,13 +116,10 @@ pub fn masm_col_log_me(col: &MASMCol) -> String {
         let name = &mega.feature_names[feature_idx];
         let scores = &col.scores_vec[feature_idx];
         out.push_str(&format!("  | {name} |"));
-        let alpha_state = ALPHA_STATE
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
         for letter in 0..alpha_size {
             out.push_str(&format!(
                 " {}={}",
-                alpha_state.letter_to_char[letter] as char,
+                letter_to_char_amino(letter),
                 format_g3(scores[letter])
             ));
         }
@@ -124,9 +128,6 @@ pub fn masm_col_log_me(col: &MASMCol) -> String {
     }
 
     out.push('\n');
-    let alpha_state = ALPHA_STATE
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
     for feature_idx in 0..feature_count {
         assert!(feature_idx < mega.alpha_sizes.len());
         assert!(feature_idx < mega.feature_names.len());
@@ -139,7 +140,7 @@ pub fn masm_col_log_me(col: &MASMCol) -> String {
         for letter in 0..alpha_size {
             out.push_str(&format!(
                 " {}={}",
-                alpha_state.letter_to_char[letter] as char,
+                letter_to_char_amino(letter),
                 format_g3(scores[letter])
             ));
         }
@@ -187,40 +188,44 @@ pub fn masm_col_from_file(col: &mut MASMCol, file: &mut TextFile) {
         .as_ref()
         .expect("MASMCol::FromFile, m_MASM is null");
     let feature_count = masm.feature_count as usize;
-    let line = text_file_get_line_x(file, uint::MAX);
-    let fields = split(line.trim_end_matches(['\r', '\n']), '\t');
-    assert_eq!(fields[0], "col");
-    assert_eq!(fields.len(), 2);
+    let fields = masm_read_tabbed_line(file, 2);
+    if fields[0] != "col" {
+        myassertfail("Fields[0] == \"col\"", "masmcol.cpp", 142);
+    }
     col.col_index = str_to_uint_l1278(&fields[1], false);
     col.freqs_vec.clear();
     col.scores_vec.clear();
     col.freqs_vec.resize(feature_count, Vec::new());
     col.scores_vec.resize(feature_count, Vec::new());
     for feature_idx in 0..feature_count {
-        let line = text_file_get_line_x(file, uint::MAX);
-        let fields = split(line.trim_end_matches(['\r', '\n']), '\t');
-        assert_eq!(fields[0], "colfeature");
-        assert_eq!(fields.len(), 2);
-        assert_eq!(str_to_uint_l1278(&fields[1], false), feature_idx as uint);
+        let fields = masm_read_tabbed_line(file, 2);
+        if fields[0] != "colfeature" {
+            myassertfail("Fields[0] == \"colfeature\"", "masmcol.cpp", 151);
+        }
+        if str_to_uint_l1278(&fields[1], false) != feature_idx as uint {
+            myassertfail("StrToUint(Fields[1]) == FeatureIdx", "masmcol.cpp", 152);
+        }
         assert!(feature_idx < masm.alpha_sizes.len());
         let alpha_size = masm.alpha_sizes[feature_idx] as usize;
 
-        let line = text_file_get_line_x(file, uint::MAX);
-        let fields = split(line.trim_end_matches(['\r', '\n']), '\t');
-        assert_eq!(fields[0], "freqs");
-        assert_eq!(fields.len(), alpha_size + 1);
+        let fields = masm_read_tabbed_line(file, (alpha_size as uint).saturating_add(1));
+        if fields[0] != "freqs" {
+            myassertfail("Fields[0] == \"freqs\"", "masmcol.cpp", 158);
+        }
         let mut sum_freqs = 0.0_f32;
         for letter in 0..alpha_size {
             let freq = str_to_float_l1204(&fields[letter + 1], false) as f32;
             col.freqs_vec[feature_idx].push(freq);
             sum_freqs += freq;
         }
-        assert!(sum_freqs < 1.001);
+        if sum_freqs.is_nan() || f64::from(sum_freqs) >= 1.001 {
+            myassertfail("SumFreqs < 1.001", "masmcol.cpp", 166);
+        }
 
-        let line = text_file_get_line_x(file, uint::MAX);
-        let fields = split(line.trim_end_matches(['\r', '\n']), '\t');
-        assert_eq!(fields[0], "scores");
-        assert_eq!(fields.len(), alpha_size + 1);
+        let fields = masm_read_tabbed_line(file, (alpha_size as uint).saturating_add(1));
+        if fields[0] != "scores" {
+            myassertfail("Fields[0] == \"scores\"", "masmcol.cpp", 169);
+        }
         for letter in 0..alpha_size {
             col.scores_vec[feature_idx].push(str_to_float_l1204(&fields[letter + 1], false) as f32);
         }
@@ -242,4 +247,39 @@ pub fn masm_col_get_match_score_mega_profile_pos(col: &MASMCol, prof_pos: &[byte
         total += col.scores_vec[feature_idx][*letter as usize];
     }
     total
+}
+
+/// Read one line like C++ `ReadLineStdioFile(FILE *, string &)`: `\r` is
+/// skipped, and a last line without `\n` still counts. `None` at end of file.
+pub(crate) fn masm_read_line(file: &mut TextFile) -> Option<String> {
+    let mut line = Vec::new();
+    loop {
+        match text_file_get_char(file) {
+            None => {
+                if line.is_empty() {
+                    return None;
+                }
+                break;
+            }
+            Some(b'\r') => {}
+            Some(b'\n') => break,
+            Some(c) => line.push(c),
+        }
+    }
+    Some(String::from_utf8_lossy(&line).into_owned())
+}
+
+/// C++ `ReadTabbedLine`: read one line and split it on tabs; die unless it
+/// has exactly `field_count` fields (`uint::MAX` = any number).
+#[track_caller]
+pub(crate) fn masm_read_tabbed_line(file: &mut TextFile, field_count: uint) -> Vec<String> {
+    let line = masm_read_line(file).unwrap_or_else(|| die("Unxpected end-of-file in tabbed text"));
+    let fields = split(&line, '\t');
+    let n = fields.len() as uint;
+    if field_count != uint::MAX && n != field_count {
+        log("\n");
+        log(&format!("Line='{line}'\n"));
+        die(&format!("Expected {field_count} tabbed fields, got {n}"));
+    }
+    fields
 }

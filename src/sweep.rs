@@ -72,6 +72,18 @@ where
     (ap, q, tc, out)
 }
 
+/// Parse one number of a `-gridspec` / `-spatterspec` entry. NaN and
+/// infinite values (also after rounding to `float`) die: upstream asserts
+/// later in the sweeper or the aligner.
+#[track_caller]
+pub fn spec_value(field: &str, spec1: &str) -> f32 {
+    let value = str_to_float_l1209(field, false) as f32;
+    if !value.is_finite() {
+        die(&format!("Invalid value '{field}' in spec1='{spec1}'"));
+    }
+    value
+}
+
 /// Parse `name,good,lo,hi,size/...` grid-spec strings into parallel
 /// vectors of names, anchors, bounds, and grid sizes.
 pub fn parse_grid_spec(spec: &str) -> (Vec<String>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<uint>) {
@@ -82,6 +94,10 @@ pub fn parse_grid_spec(spec: &str) -> (Vec<String>, Vec<f32>, Vec<f32>, Vec<f32>
     let mut sizes = Vec::new();
 
     let fields = split(spec, '/');
+    // Upstream indexes Sizes[0] of an empty grid (segfault, U70).
+    if fields.is_empty() {
+        die("Empty grid spec");
+    }
     let mut do_goods = true;
     for (i, spec1) in fields.iter().enumerate() {
         let fields2 = split(spec1, ',');
@@ -94,12 +110,12 @@ pub fn parse_grid_spec(spec: &str) -> (Vec<String>, Vec<f32>, Vec<f32>, Vec<f32>
             do_goods = false;
         }
         if do_goods {
-            let good = str_to_float_l1209(&fields2[1], false) as f32;
+            let good = spec_value(&fields2[1], spec1);
             goods.push(good);
         }
 
-        let lo = str_to_float_l1209(&fields2[2], false) as f32;
-        let hi = str_to_float_l1209(&fields2[3], false) as f32;
+        let lo = spec_value(&fields2[2], spec1);
+        let hi = spec_value(&fields2[3], spec1);
         let size = str_to_uint_l1278(&fields2[4], false);
         if size <= 1 {
             myassertfail("Size > 1", "sweep.cpp", 103);
