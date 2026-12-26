@@ -15,8 +15,6 @@ pub struct UClustPD {
     pub subset_index_to_dist: Vec<f64>,
 } // original: UClustPD (muscle/src/uclustpd.h)
 
-pub(crate) static UCLUST_PD_DP_MEMS: std::sync::Mutex<Vec<XDPMem>> =
-    std::sync::Mutex::new(Vec::new());
 thread_local! {
     static UCLUST_PD_THREAD_DP_MEM: std::cell::RefCell<XDPMem> =
         std::cell::RefCell::new(XDPMem::default());
@@ -24,24 +22,11 @@ thread_local! {
 
 // One Rust stub per C++ function found by code-complexity-comparator.
 
-fn uclust_pd_ensure_dp_mems(mems: &mut Vec<XDPMem>) {
-    if mems.is_empty() {
-        let n = get_requested_thread_count();
-        assert!(n > 0);
-        for _i in 0..n {
-            mems.push(XDPMem::default());
-        }
-    }
-}
-
 /// Return the per-thread DP scratch memory, initializing the pool on first use.
 #[track_caller]
 pub fn get_dp_mem_l17() -> XDPMem {
-    let mut mems = UCLUST_PD_DP_MEMS.lock().unwrap();
-    uclust_pd_ensure_dp_mems(&mut mems);
-    let thread_index = get_thread_index();
-    assert!(thread_index < mems.len() as uint);
-    mems[thread_index as usize].clone()
+    // Same per-thread storage as `with_dp_mem_l17` (C++ indexes by thread).
+    UCLUST_PD_THREAD_DP_MEM.with(|mem| mem.borrow().clone())
 }
 
 /// Run `f` with the per-thread DP scratch memory used by C++ `GetDPMem`.
