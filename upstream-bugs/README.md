@@ -209,6 +209,8 @@ clear.
 - Cause: `Muscle3::Run` calls `GetGSIByLabel` (`muscle3.cpp:52`), but nothing
   sets the global input. This very likely also breaks `-spatter`, `-bench` and
   `-bench_blosums` (not run).
+- `-m3select` fails the same way (`GetGSIByLabel(1aab_)`); it also calls
+  `Muscle3::Run` without setting the global input.
 
 ### U25 — `-eesort` always dies
 - `muscle -eesort fa/BB11001 -db fa/BB11007 -output o.fa -tsvout o.tsv`
@@ -230,6 +232,46 @@ clear.
   child→parent lengths. The next `Tree::Copy()` then calls `Validate()` and
   dies.
 - Fix: swap the edge-length arrays together with the neighbours.
+
+### U50 — `-hmmdump DIR -nt` always asserts
+- `muscle -hmmdump hd/ -nt`
+- Result: `hmmdump.cpp(145) assert failed: feq(Sum, 1.0)`, after writing
+  `hmm.tsv`, `params_report.txt` and part of `params_report2.txt`.
+- Cause: the second parameter report sums insert and match probabilities
+  over the 20 amino letters (`hmmdump.cpp:130-168`), but with `-nt` the pair
+  HMM holds nucleotide parameters. muscle-rs fails with the same message.
+
+### U52 — `-align -minsuper N` dies whenever it switches to Super5
+- `muscle -align fa/BB11001 -minsuper 2 -output o.afa`
+- Result: `globalinputms.cpp(70) assert failed: g_GlobalMS == 0`.
+- Cause: `cmd_align` has already called `LoadInput` (which sets the global
+  input) when it hands over to `cmd_super5`, and `cmd_super5` calls
+  `LoadInput` again. muscle-rs runs Super5; its output equals `-super5`.
+
+### U53 — `-pprog` and `-eadistmx_msas` always die
+- `muscle -pprog list.txt -output o.afa` and
+  `muscle -eadistmx_msas list.txt -output d.tsv`, where `list.txt` names
+  `ref_alns/BB11001` and `ref_alns/BB11002`.
+- Result: `GetGlobalInputSeqByLabel()`.
+- Cause: the posterior calculation looks sequences up in the global input,
+  which these commands never set.
+
+### U54 — `-pprogt` always asserts
+- `muscle -pprogt list4.txt -guidetreein pt4.nwk -output o.afa`, where
+  `list4.txt` names `ref_alns/BB11001`, `BB11002`, `BB11005`, `BB11007` and
+  `pt4.nwk` is `((BB11001,BB11002),(BB11005,BB11007));`.
+- Result: `globalinputms.cpp(97) assert failed: g_GlobalMS != 0`.
+- Cause: as U53, the global input is never set.
+
+### U55 — `-profseq` always dies
+- `muscle -profseq ref_alns/BB11001 -input2 fa/BB11002`
+- Result: `GetGSIByLabel(1aab_)`. The global input is never set.
+
+### U56 — `-m3ensemble` always dies
+- `muscle -m3ensemble fa/BB11001 -output o.efa`
+- Result: `SetSubstMx_Letter_Blosum(90)`.
+- Cause: the ensemble asks for BLOSUM90, but upstream only has BLOSUM62
+  (see D31 in `DECISIONS.md`; muscle-rs has all four matrices).
 
 ---
 
@@ -269,6 +311,26 @@ clear.
   directory itself, which reads as an empty MSA; `Muscle3::Run` then runs on
   zero sequences. muscle-rs dies with "Cannot open <refdir>/, errno=21 Is a
   directory".
+
+### U51 — Negative probability in a `-hmmin` file aborts in `LOGEXP1`
+- `muscle -align fa/BB11001 -output o.afa -hmmin inputs/hmm_neg.hmm -threads 1`.
+  `hmm_neg.hmm` is the default amino `hmm.tsv` with line 3 changed to
+  `T.START_IS\t-0.1`.
+- Result: `Assertion failed: (x >= 0.00f), function LOGEXP1, scoretype.h:102`
+  (exit 134). With `NDEBUG` the run would carry on with garbage scores.
+- Cause: `HMMParams::FromStrings` accepts any number. NaN, inf and all-zero
+  groups fail `AssertProbsValid` cleanly, but negative values get through.
+  muscle-rs dies with "Invalid HMM file, T.START_IS = '-0.1'".
+
+### U57 — `-upgma5` asserts on incomplete or out-of-range distance matrices
+- `muscle -upgma5 inputs/upgma5_missing.tsv -output o.nwk` (some pairs
+  missing). Result: `Assertion failed: (Lmin != UINT_MAX), upgma5.cpp:197`
+  (exit 134). Missing pairs stay at `FLT_MAX`, and the join loop finds no
+  minimum. With `NDEBUG` this indexes with `UINT_MAX`.
+- `muscle -upgma5 big.tsv -eadist -output o.nwk` with a distance > 1. Result:
+  `upgma5.cpp(512) assert failed: d >= 0 && d <= 1` (a clean `asserta`, listed
+  for completeness).
+- muscle-rs dies with the same assert text in both cases.
 
 ---
 

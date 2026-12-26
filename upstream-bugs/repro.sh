@@ -30,7 +30,7 @@ run() {
   timeout 120 "$bin" "$@" >"$id.$tag.out" 2>"$id.$tag.err"
   local rc=$?
   echo "[$id/$tag] rc=$rc  :: $*"
-  grep -a -E "Fatal|assert|Assert|ERROR: AddressSanitizer|runtime error|SUMMARY|Invalid|GetG|Bad conf|Q=|hits|nan|More than one|Cannot" \
+  grep -a -E "Fatal|assert|Assert|ERROR: AddressSanitizer|runtime error|SUMMARY|Invalid|GetG|SetSubst|Bad conf|Q=|hits|nan|More than one|Cannot" \
     "$id.$tag.err" | head -4 | sed 's/^/    /'
 }
 asan() { [ -n "$MUSCLE_ASAN" ] && run "$@" || echo "[$1/asan] skipped (MUSCLE_ASAN not set)"; }
@@ -100,5 +100,17 @@ want U30 && { run U30 "$MUSCLE" -squeeze_inserts empty.fa -output o.afa; }
 want U40 && { run U40 "$MUSCLE" -disperse "$HERE/inputs/disperse_one.efa"; asan U40 "$MUSCLE_ASAN" -disperse "$HERE/inputs/disperse_one.efa"; }
 # U41 needs a build with U24 fixed (set MUSCLE_U24FIX); plain upstream hits U24 first.
 want U41 && { run U41 "${MUSCLE_U24FIX:-$MUSCLE}" -sweep "$HERE/inputs/accs_blank.txt" -refdir "$DATA/ref_alns" -gridspec "gapopen,-,-2,-1,2/center,-,0,0.5,2"; }
+printf '%s\n' "$DATA/ref_alns/BB11001" "$DATA/ref_alns/BB11002" > list2.txt
+printf '%s\n' "$DATA/ref_alns/BB11001" "$DATA/ref_alns/BB11002" "$DATA/ref_alns/BB11005" "$DATA/ref_alns/BB11007" > list4.txt
+printf '((BB11001,BB11002),(BB11005,BB11007));\n' > pt4.nwk
+printf 'a\tb\t1.5\na\tc\t0.5\nb\tc\t0.5\n' > upgma5_big.tsv
+want U50 && { mkdir -p hd; run U50 "$MUSCLE" -hmmdump hd/ -nt; }
+want U51 && { run U51 "$MUSCLE" -align "$DATA/fa/BB11001" -output o.afa -hmmin "$HERE/inputs/hmm_neg.hmm" -threads 1; }
+want U52 && { run U52 "$MUSCLE" -align "$DATA/fa/BB11001" -minsuper 2 -output o.afa; }
+want U53 && { run U53 "$MUSCLE" -pprog list2.txt -output o.afa; run U53b "$MUSCLE" -eadistmx_msas list2.txt -output d.tsv; }
+want U54 && { run U54 "$MUSCLE" -pprogt list4.txt -guidetreein pt4.nwk -output o.afa; }
+want U55 && { run U55 "$MUSCLE" -profseq "$DATA/ref_alns/BB11001" -input2 "$DATA/fa/BB11002"; }
+want U56 && { run U56 "$MUSCLE" -m3ensemble "$DATA/fa/BB11001" -output o.efa; }
+want U57 && { run U57 "$MUSCLE" -upgma5 "$HERE/inputs/upgma5_missing.tsv" -output o.nwk; run U57b "$MUSCLE" -upgma5 upgma5_big.tsv -eadist -output o.nwk; }
 echo
 echo "outputs kept in $T"
