@@ -1842,7 +1842,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
             &ap,
             |m3, ap, input_seqs| {
                 static BATCH_GLOBAL_INPUT_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-                let _global_input_guard = BATCH_GLOBAL_INPUT_LOCK.lock().unwrap();
+                let _global_input_guard = BATCH_GLOBAL_INPUT_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                 set_global_input_ms(input_seqs);
                 muscle3_run(
                     m3,
@@ -2543,7 +2543,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
             );
             log
         } else {
-            let mega_loaded = MEGA_STATE.lock().unwrap().loaded;
+            let mega_loaded = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).loaded;
             let (_s7, _guide_tree, log) = cmd_super7(
                 input_file_name,
                 cli.output.as_deref().unwrap_or(""),

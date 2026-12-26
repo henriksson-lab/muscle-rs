@@ -67,7 +67,7 @@ fn original_command_body(output: &std::process::Output) -> String {
 
 #[test]
 fn high_level_builder_aligns_fasta_text() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let input = ">a\nACDEFG\n>b\nACDFG\n>c\nACDEYG\n";
 
     let alignment = Muscle::builder()
@@ -93,7 +93,7 @@ fn high_level_builder_aligns_fasta_text() {
 
 #[test]
 fn flat_buffer_sizes_match_cpp_formulas() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     assert_eq!(get_fb_size(2, 3), 60);
     assert_eq!(get_post_size(2, 3), 6);
     assert_eq!(get_dp_rows_size(2, 3), 8);
@@ -485,7 +485,7 @@ fn flat_buffer_sizes_match_cpp_formulas() {
     assert!((dense_post[0] - 0.5).abs() < 1e-3);
 
     {
-        let mut start = PAIR_HMM_START_SCORE.lock().unwrap();
+        let mut start = PAIR_HMM_START_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         *start = [
             0.6_f32.ln(),
             0.2_f32.ln(),
@@ -493,7 +493,7 @@ fn flat_buffer_sizes_match_cpp_formulas() {
             0.1_f32.ln(),
             0.1_f32.ln(),
         ];
-        let mut trans = PAIR_HMM_TRANS_SCORE.lock().unwrap();
+        let mut trans = PAIR_HMM_TRANS_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         *trans = [[LOG_ZERO; 5]; 5];
         trans[HMMSTATE_M as usize][HMMSTATE_M as usize] = 0.5_f32.ln();
         trans[HMMSTATE_M as usize][HMMSTATE_IX as usize] = 0.1_f32.ln();
@@ -508,16 +508,16 @@ fn flat_buffer_sizes_match_cpp_formulas() {
         trans[HMMSTATE_IY as usize][HMMSTATE_M as usize] = 0.7_f32.ln();
         trans[HMMSTATE_JX as usize][HMMSTATE_M as usize] = 0.6_f32.ln();
         trans[HMMSTATE_JY as usize][HMMSTATE_M as usize] = 0.6_f32.ln();
-        let mut ins = PAIR_HMM_INS_SCORE.lock().unwrap();
+        let mut ins = PAIR_HMM_INS_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         *ins = [0.05_f32.ln(); 256];
         ins[b'A' as usize] = 0.25_f32.ln();
         ins[b'C' as usize] = 0.20_f32.ln();
-        let mut mat = PAIR_HMM_MATCH_SCORE.write().unwrap();
+        let mut mat = PAIR_HMM_MATCH_SCORE.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         *mat = [[0.001_f32.ln(); 256]; 256];
         mat[b'A' as usize][b'C' as usize] = 0.30_f32.ln();
         mat[b'C' as usize][b'A' as usize] = 0.30_f32.ln();
     }
-    MEGA_STATE.lock().unwrap().loaded = false;
+    MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).loaded = false;
     let mut fwd = alloc_fb(1, 1);
     let mut bwd = alloc_fb(1, 1);
     calc_fwd_flat_l12(b"A", 1, b"C", 1, &mut fwd);
@@ -543,22 +543,22 @@ fn flat_buffer_sizes_match_cpp_formulas() {
     let emit_pairs = vec![vec![0.001; 256]; 256];
     pair_hmm_create(&init, &gap_open, &gap_extend, &emit_pairs, &emit_single);
     {
-        let trans_mat = PAIR_HMM_TRANS_MAT.lock().unwrap();
+        let trans_mat = PAIR_HMM_TRANS_MAT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         assert!((trans_mat[0][0] - 0.72).abs() < 1e-6);
         assert_eq!(trans_mat[1][2], 0.0);
         assert!((trans_mat[3][0] - 0.30).abs() < 1e-6);
     }
     {
-        let start = PAIR_HMM_START_SCORE.lock().unwrap();
+        let start = PAIR_HMM_START_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         assert!((start[HMMSTATE_M as usize] - 0.5_f32.ln()).abs() < 1e-6);
-        let trans = PAIR_HMM_TRANS_SCORE.lock().unwrap();
+        let trans = PAIR_HMM_TRANS_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         assert!((trans[HMMSTATE_M as usize][HMMSTATE_IX as usize] - 0.10_f32.ln()).abs() < 1e-6);
-        let ins = PAIR_HMM_INS_SCORE.lock().unwrap();
+        let ins = PAIR_HMM_INS_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         assert!((ins[b'A' as usize] - 0.01_f32.ln()).abs() < 1e-6);
-        let mat = PAIR_HMM_MATCH_SCORE.read().unwrap();
+        let mat = PAIR_HMM_MATCH_SCORE.read().unwrap_or_else(std::sync::PoisonError::into_inner);
         assert!((mat[b'A' as usize][b'C' as usize] - 0.001_f32.ln()).abs() < 1e-6);
     }
-    MEGA_STATE.lock().unwrap().loaded = false;
+    MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).loaded = false;
     let mut post_ms = MultiSequence::default();
     multi_sequence_from_strings(
         &mut post_ms,
@@ -913,7 +913,7 @@ fn formatting_helpers_follow_muscle_units() {
     assert!(!progress_prefix(true));
     assert!(progress("work\n").ends_with("work\n"));
     {
-        let mut argv = G_ARGV.lock().unwrap();
+        let mut argv = G_ARGV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         argv.clear();
         argv.push("muscle".to_string());
         argv.push("-align".to_string());
@@ -1079,14 +1079,14 @@ fn path_and_string_helpers_match_cpp_behavior() {
     assert_eq!(get_acc_from_label("abc_123 rest"), "abc_123");
     assert_eq!(get_acc_from_label("abc-123"), "abc");
     {
-        let mut seqs = NEWBENCH_UNGAPPED_SEQS.lock().unwrap();
+        let mut seqs = NEWBENCH_UNGAPPED_SEQS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         seqs.clear();
         seqs.push("ACDE".to_string());
         seqs.push("FG".to_string());
     }
     assert_eq!(get_ungapped_seq_length(0), 4);
     assert_eq!(get_ungapped_seq_length(1), 2);
-    NEWBENCH_UNGAPPED_SEQS.lock().unwrap().clear();
+    NEWBENCH_UNGAPPED_SEQS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
     assert_eq!(get_base_name("/tmp/foo.fa"), "foo");
     assert_eq!(get_base_name(r"C:\tmp\foo.aln"), "foo");
     assert_eq!(get_base_name("foo.txt"), "foo.txt");
@@ -1838,7 +1838,7 @@ fn path_and_string_helpers_match_cpp_behavior() {
     assert!(compiler.contains("sizeof(void *) = "));
     assert!(compiler.contains("pack(1)\n"));
     {
-        let mut argv = G_ARGV.lock().unwrap();
+        let mut argv = G_ARGV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         argv.clear();
         argv.push("muscle".to_string());
         argv.push("-align".to_string());
@@ -1870,7 +1870,7 @@ fn path_and_string_helpers_match_cpp_behavior() {
         log_done
     );
     std::fs::remove_file(&elapsed_log_file).unwrap();
-    G_ARGV.lock().unwrap().clear();
+    G_ARGV.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
     reset_cmd_opt_state();
     assert!(try_flag_opt("quiet"));
     assert_eq!(get_cmd_opt_value("quiet"), Some("true".to_string()));
@@ -2078,7 +2078,7 @@ fn path_and_string_helpers_match_cpp_behavior() {
     );
     reset_cmd_opt_state();
     std::fs::remove_file(&args_file).unwrap();
-    G_ARGV.lock().unwrap().clear();
+    G_ARGV.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
     let my_cmd_line_err =
         std::panic::catch_unwind(|| my_cmd_line(&["muscle".to_string(), "input.fa".to_string()]))
             .unwrap_err();
@@ -2120,7 +2120,7 @@ fn path_and_string_helpers_match_cpp_behavior() {
         my_cmd_line_err,
         "\n\nInvalid command line\nInvalid option or missing value -threads\n\n"
     );
-    G_ARGV.lock().unwrap().clear();
+    G_ARGV.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
 
     let strings_out_file = std::env::temp_dir().join(format!(
         "muscle_rs_strings_to_file_{}.txt",
@@ -2168,7 +2168,7 @@ fn float_helpers_match_cpp_intent() {
     let die_log_file =
         std::env::temp_dir().join(format!("muscle_rs_die_log_{}.txt", std::process::id()));
     {
-        let mut argv = G_ARGV.lock().unwrap();
+        let mut argv = G_ARGV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         argv.clear();
         argv.push("muscle".to_string());
         argv.push("-bad".to_string());
@@ -2187,7 +2187,7 @@ fn float_helpers_match_cpp_intent() {
     assert!(die_log_text.contains("Elapsed time: "));
     assert!(die_log_text.ends_with("\n---Fatal error---\nfatal probe\n"));
     std::fs::remove_file(&die_log_file).unwrap();
-    G_ARGV.lock().unwrap().clear();
+    G_ARGV.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
     let malloc_probe_log =
         std::env::temp_dir().join(format!("muscle_rs_test_malloc_{}.log", std::process::id()));
     set_log_file_name(malloc_probe_log.to_str().unwrap());
@@ -2203,7 +2203,7 @@ fn float_helpers_match_cpp_intent() {
     assert!(malloc_log.contains("18.4Gb"));
 
     set_gaps(0.85, 0.10, 0.0, 0.097557);
-    let gaps = *VITERBI_MEGA_GAPS.lock().unwrap();
+    let gaps = *VITERBI_MEGA_GAPS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     assert_eq!(gaps.l_open_a, 0.0);
     assert_eq!(gaps.l_open_b, 0.0);
     assert_eq!(gaps.l_ext_a, 0.097557);
@@ -2675,9 +2675,9 @@ fn text_file_character_and_generic_token_reads_match_cpp_state() {
 
 #[test]
 fn fasta_sequence_reader_matches_cpp_record_rules() {
-    let _guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
-    *FASTA_UPPER.lock().unwrap() = true;
-    *FASTA_ALLOW_DIGITS.lock().unwrap() = true;
+    let _guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    *FASTA_UPPER.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = true;
+    *FASTA_ALLOW_DIGITS.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = true;
 
     let mut file = TextFile::default();
     text_file_init(
@@ -2696,12 +2696,12 @@ fn fasta_sequence_reader_matches_cpp_record_rules() {
     assert_eq!(get_fasta_seq(&mut file, true), None);
 
     text_file_init(&mut file, b">lower\nac-.9\n", "fasta");
-    *FASTA_UPPER.lock().unwrap() = false;
+    *FASTA_UPPER.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = false;
     assert_eq!(
         get_fasta_seq(&mut file, false),
         Some(("lower".to_string(), "ac-.9".to_string()))
     );
-    *FASTA_UPPER.lock().unwrap() = true;
+    *FASTA_UPPER.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = true;
 }
 
 #[test]
@@ -2777,7 +2777,7 @@ fn diagonal_helpers_match_cpp_formulas() {
 
 #[test]
 fn random_generator_matches_cpp_sequence() {
-    let _guard = RNG_TEST_LOCK.lock().unwrap();
+    let _guard = RNG_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     reset_rand(1);
     assert_eq!(
         (0..10).map(|_| randu32()).collect::<Vec<_>>(),
@@ -2827,7 +2827,7 @@ fn random_generator_matches_cpp_sequence() {
 
 #[test]
 fn simple_lcg_initializer_matches_cpp_sequence() {
-    let _guard = RNG_TEST_LOCK.lock().unwrap();
+    let _guard = RNG_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     slcg_srand(1);
     assert_eq!(slcg_rand(), 373_929_026);
     assert_eq!(slcg_rand(), 1_844_513_277);
@@ -2835,7 +2835,7 @@ fn simple_lcg_initializer_matches_cpp_sequence() {
 
 #[test]
 fn pair_generation_matches_cpp_ordering() {
-    let _guard = RNG_TEST_LOCK.lock().unwrap();
+    let _guard = RNG_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     assert_eq!(
         get_all_pairs_l3(4),
         (vec![0, 0, 0, 1, 1, 2], vec![1, 2, 3, 2, 3, 3])
@@ -3254,7 +3254,7 @@ fn fasta_and_shuffle_helpers_match_cpp_ordering() {
         format!(">long\n{}\nA\n", "A".repeat(80))
     );
 
-    let _guard = RNG_TEST_LOCK.lock().unwrap();
+    let _guard = RNG_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     reset_rand(1);
     let mut v = vec![0, 1, 2, 3, 4];
     shuffle(&mut v);
@@ -3450,7 +3450,7 @@ fn trans_aln_paths_and_extensions_match_cpp_state_machine() {
 
 #[test]
 fn sw_tester_fix_gaps_and_stats_match_cpp_helpers() {
-    let _guard = RNG_TEST_LOCK.lock().unwrap();
+    let _guard = RNG_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     reset_rand(1);
     let mut aln_bar = "--A|---|--C".to_string();
     sw_tester_fix_gaps(&mut aln_bar);
@@ -3901,9 +3901,9 @@ fn platform_helpers_have_cpp_shape() {
     let seen_threads = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let seen_threads2 = seen_threads.clone();
     run_threads(move |thread_index| {
-        seen_threads2.lock().unwrap().push(thread_index);
+        seen_threads2.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(thread_index);
     });
-    let mut seen = seen_threads.lock().unwrap().clone();
+    let mut seen = seen_threads.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
     seen.sort_unstable();
     assert_eq!(seen, (0..get_requested_thread_count()).collect::<Vec<_>>());
     let gtb_mem = get_dp_mem_l18();
@@ -3943,7 +3943,7 @@ fn platform_helpers_have_cpp_shape() {
 
 #[test]
 fn original_cpp_binary_matches_rust_on_stable_real_data_commands() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!(
             "skipping original C++ parity test: MUSCLE_CPP_BIN not set and default binary absent"
@@ -5409,15 +5409,15 @@ const CPP_COMMANDS: &[&str] = &[
 
 #[test]
 fn alpha_helpers_match_cpp_classification() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
-    let _guard = RNG_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _guard = RNG_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     assert_eq!(get_alpha_size(ALPHA::ALPHA_Amino), 20);
     assert_eq!(get_alpha_size(ALPHA::ALPHA_Nucleo), 4);
     set_alpha_l209(ALPHA::ALPHA_Amino);
     assert_eq!(get_wildcard_char(), 'X');
     let _ = init_probcons();
     {
-        let ins = PAIR_HMM_INS_SCORE.lock().unwrap();
+        let ins = PAIR_HMM_INS_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         assert!(ins[b'A' as usize].is_finite());
         assert_ne!(ins[b'A' as usize], 0.0);
     }
@@ -5527,7 +5527,7 @@ fn enum_grid_and_path_helpers_match_cpp_order() {
 
 #[test]
 fn object_type_string_helpers_match_cpp_tables() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     assert_eq!(obj_type_to_str(ObjType::OT_SeqInfo), "SeqInfo");
     assert_eq!(obj_type_to_str(ObjType::OT_PathInfo), "PathInfo");
     assert_eq!(obj_type_to_str(ObjType::OTCount), "OT_??");
@@ -5575,7 +5575,7 @@ fn object_type_string_helpers_match_cpp_tables() {
 
 #[test]
 fn obj_mgr_ref_count_lifecycle_updates_busy_stats() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
 
     let mut first = obj_mgr_thread_get_obj(ObjType::OT_PathInfo);
     let mut second = obj_mgr_thread_get_obj(ObjType::OT_PathInfo);
@@ -5604,7 +5604,7 @@ fn obj_mgr_ref_count_lifecycle_updates_busy_stats() {
 
 #[test]
 fn obj_mgr_cpp_literal_sidecar_matches_pointer_lists() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
 
     let mut runtime = CppObjMgrRuntime::new();
     {
@@ -5664,8 +5664,8 @@ fn obj_mgr_cpp_literal_sidecar_matches_pointer_lists() {
 
 #[test]
 fn hmm_path_feature_and_seq_gap_helpers_match_cpp_logic() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
-    let _guard = RNG_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _guard = RNG_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     set_alpha_amino();
 
     assert_eq!(hmmtrans_to_str(HMMTRANS::HMMTRANS_START_M), "START_M");
@@ -5840,12 +5840,12 @@ fn hmm_path_feature_and_seq_gap_helpers_match_cpp_logic() {
     ));
     hmm_params_to_pair_hmm(&def_hmm);
     {
-        let ins = PAIR_HMM_INS_SCORE.lock().unwrap();
+        let ins = PAIR_HMM_INS_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         assert_eq!(ins[b'U' as usize], ins[b'T' as usize]);
         assert_eq!(ins[b'u' as usize], ins[b't' as usize]);
     }
     {
-        let mat = PAIR_HMM_MATCH_SCORE.read().unwrap();
+        let mat = PAIR_HMM_MATCH_SCORE.read().unwrap_or_else(std::sync::PoisonError::into_inner);
         assert_eq!(
             mat[b'U' as usize][b'A' as usize],
             mat[b'T' as usize][b'A' as usize]
@@ -6030,8 +6030,8 @@ fn hmm_path_feature_and_seq_gap_helpers_match_cpp_logic() {
 
 #[test]
 fn seq_methods_match_cpp_vector_and_fasta_behavior() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
-    let _guard = RNG_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _guard = RNG_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     set_alpha_l209(ALPHA::ALPHA_Amino);
 
     let mut s = Seq::default();
@@ -6266,7 +6266,7 @@ fn path_info_string_operations_match_cpp_logic() {
 
 #[test]
 fn profile_position_score_matches_cpp_loop_order() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     set_alpha_l209(ALPHA::ALPHA_Amino);
 
     let mut ppa = ProfPos3::default();
@@ -7187,7 +7187,7 @@ fn sequence_mapping_and_msa_format_helpers_match_cpp_logic() {
     assert_eq!(ensemble_get_ab_to_count(&fa2efa, 0), vec![0, 0, 2]);
     assert_eq!(ensemble_get_ab_to_count_all(&fa2efa), vec![0, 0, 0]);
     {
-        let _guard = RNG_TEST_LOCK.lock().unwrap();
+        let _guard = RNG_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         reset_rand(1);
         let subsampled = ensemble_subsample_with_replacement_l577(&fa2efa, &[0, 1, 2, 3], 4);
         assert_eq!(
@@ -7413,7 +7413,7 @@ fn sequence_mapping_and_msa_format_helpers_match_cpp_logic() {
     let resample_out =
         std::env::temp_dir().join(format!("muscle_rs_resample_out_{}.efa", std::process::id()));
     {
-        let _guard = RNG_TEST_LOCK.lock().unwrap();
+        let _guard = RNG_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         reset_rand(1);
         let reps = cmd_resample(
             fa2efa_out.to_str().unwrap(),
@@ -7655,7 +7655,7 @@ fn sequence_mapping_and_msa_format_helpers_match_cpp_logic() {
     assert!(subst_sink_log.contains("100.0% Counting letters\n"));
     assert!(subst_sink_log.ends_with(&subst_log));
     {
-        let label_pair_to_rows = MAKE_SUBST_MX_LABEL_PAIR_TO_ROWS.lock().unwrap();
+        let label_pair_to_rows = MAKE_SUBST_MX_LABEL_PAIR_TO_ROWS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         assert_eq!(label_pair_to_rows.len(), 1);
         assert_eq!(
             label_pair_to_rows
@@ -7826,7 +7826,7 @@ fn sequence_mapping_and_msa_format_helpers_match_cpp_logic() {
     std::fs::remove_file(&qscore_test).unwrap();
 
     {
-        let mut state = MAKE_SUBST_MX_STATE.lock().unwrap();
+        let mut state = MAKE_SUBST_MX_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         *state = MakeSubstMxState {
             aln_count: 0,
             pct_id_counts: vec![0; 101],
@@ -7843,7 +7843,7 @@ fn sequence_mapping_and_msa_format_helpers_match_cpp_logic() {
     add_pair('A', '-');
     add_pair('A', 'b');
     {
-        let state = MAKE_SUBST_MX_STATE.lock().unwrap();
+        let state = MAKE_SUBST_MX_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         assert_eq!(state.total_letters, 2);
         assert_eq!(state.total_pairs, 2);
         assert_eq!(state.letter_counts[0], 1);
@@ -7853,7 +7853,7 @@ fn sequence_mapping_and_msa_format_helpers_match_cpp_logic() {
     }
 
     {
-        let mut state = MAKE_SUBST_MX_STATE.lock().unwrap();
+        let mut state = MAKE_SUBST_MX_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         *state = MakeSubstMxState {
             aln_count: 0,
             pct_id_counts: vec![0; 101],
@@ -7867,7 +7867,7 @@ fn sequence_mapping_and_msa_format_helpers_match_cpp_logic() {
     }
     add_rows("AC-D", "ADCD");
     {
-        let state = MAKE_SUBST_MX_STATE.lock().unwrap();
+        let state = MAKE_SUBST_MX_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         assert_eq!(state.aln_count, 1);
         assert_eq!(state.pct_id_counts[50], 1);
         assert_eq!(state.total_letters, 12);
@@ -7882,7 +7882,7 @@ fn sequence_mapping_and_msa_format_helpers_match_cpp_logic() {
     }
 
     {
-        let mut state = MAKE_SUBST_MX_STATE.lock().unwrap();
+        let mut state = MAKE_SUBST_MX_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         *state = MakeSubstMxState {
             aln_count: 0,
             pct_id_counts: vec![0; 101],
@@ -7896,7 +7896,7 @@ fn sequence_mapping_and_msa_format_helpers_match_cpp_logic() {
     }
     add_rows("AC-D", "ADCD");
     {
-        let state = MAKE_SUBST_MX_STATE.lock().unwrap();
+        let state = MAKE_SUBST_MX_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         assert_eq!(state.aln_count, 1);
         assert_eq!(state.pct_id_counts.iter().sum::<uint>(), 0);
         assert_eq!(state.total_letters, 6);
@@ -7982,7 +7982,7 @@ fn sequence_mapping_and_msa_format_helpers_match_cpp_logic() {
 
 #[test]
 fn multi_sequence_string_and_length_helpers_match_cpp_logic() {
-    let _guard = RNG_TEST_LOCK.lock().unwrap();
+    let _guard = RNG_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let labels = vec!["s1".to_string(), "s2".to_string(), "s3".to_string()];
     let seqs = vec!["A-C.".to_string(), "....".to_string(), "ACG.".to_string()];
     let mut ms = MultiSequence::default();
@@ -9172,7 +9172,7 @@ fn multi_sequence_string_and_length_helpers_match_cpp_logic() {
     );
     assert_seqs_eq("test", 7, &same1, &same2);
 
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     set_global_input_ms(&derep_ms);
     let (dupe_gsis, dupe_rep_gsis) = derep_get_dupe_gs_is(&derep);
     assert_eq!(dupe_gsis, vec![1]);
@@ -9237,8 +9237,8 @@ fn multi_sequence_string_and_length_helpers_match_cpp_logic() {
 
 #[test]
 fn sweeper_and_tree_label_helpers_match_cpp_logic() {
-    let _guard = RNG_TEST_LOCK.lock().unwrap();
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _guard = RNG_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut s = Sweeper::default();
     assert_eq!(s.grid_counter, uint::MAX);
     assert_eq!(s.grid_count, uint::MAX);
@@ -9501,7 +9501,7 @@ fn sweeper_and_tree_label_helpers_match_cpp_logic() {
 
 #[test]
 fn super6_split_and_prepare_clusters_preserve_sequence_order() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let labels = vec![
         "seq_a".to_string(),
         "seq_b".to_string(),
@@ -9784,7 +9784,7 @@ fn super6_split_and_prepare_clusters_preserve_sequence_order() {
 
 #[test]
 fn super4_leaf_state_methods_match_cpp_sequence_handling() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     set_alpha_l209(ALPHA::ALPHA_Nucleo);
     let labels = vec![
         "seq_a".to_string(),
@@ -10222,7 +10222,7 @@ fn super4_leaf_state_methods_match_cpp_sequence_handling() {
 
 #[test]
 fn super5_dupe_and_centroid_vecs_match_cpp_index_mapping() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let labels = vec![
         "seq_a".to_string(),
         "seq_b".to_string(),
@@ -10620,7 +10620,7 @@ fn super5_dupe_and_centroid_vecs_match_cpp_index_mapping() {
 
 #[test]
 fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
-    let _guard = RNG_TEST_LOCK.lock().unwrap();
+    let _guard = RNG_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let labels = vec![
         "seq_a".to_string(),
         "seq_b".to_string(),
@@ -10630,7 +10630,7 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
     let mut input = MultiSequence::default();
     multi_sequence_from_strings(&mut input, &labels, &seqs);
     set_global_input_ms(&input);
-    *MEGA_STATE.lock().unwrap() = MegaState::default();
+    *MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = MegaState::default();
     MEGA_LOADED.store(false, std::sync::atomic::Ordering::Relaxed);
     let (flat_ea, flat_path) = align_pair_flat("seq_a", "seq_b");
     assert!(!flat_path.is_empty());
@@ -11114,7 +11114,7 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
         ),
     )
     .unwrap();
-    *MEGA_STATE.lock().unwrap() = MegaState::default();
+    *MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = MegaState::default();
     MEGA_LOADED.store(false, std::sync::atomic::Ordering::Relaxed);
     let mut cmd_mega_calls = Vec::new();
     let (cmd_mega_ec, cmd_mega_cluster_files) = cmd_eacluster(
@@ -11146,7 +11146,7 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
     for file_name in cmd_mega_cluster_files {
         std::fs::remove_file(file_name).unwrap();
     }
-    *MEGA_STATE.lock().unwrap() = MegaState::default();
+    *MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = MegaState::default();
     MEGA_LOADED.store(false, std::sync::atomic::Ordering::Relaxed);
 
     let eacluster_nt_like = std::env::temp_dir().join(format!(
@@ -11181,9 +11181,9 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
         std::env::temp_dir().join(format!("muscle_rs_eesort_{}.tsv", std::process::id()));
     std::fs::write(&eesort_query, b">q1\nEFIL\n>q2\nPQRS\n").unwrap();
     std::fs::write(&eesort_db, b">db_a\nEF--IL\n>db_b\nPQ-RS\n>db_c\nWYVV\n").unwrap();
-    let saved_argv_for_eesort = G_ARGV.lock().unwrap().clone();
+    let saved_argv_for_eesort = G_ARGV.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
     {
-        let mut argv = G_ARGV.lock().unwrap();
+        let mut argv = G_ARGV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         argv.clear();
         argv.extend([
             "muscle".to_string(),
@@ -11207,7 +11207,7 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
         |query_label, db_label, path| {
             eesort_calls
                 .lock()
-                .unwrap()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .push((query_label.to_string(), db_label.to_string()));
             *path = "BBBB".to_string();
             if query_label == "q1" {
@@ -11225,7 +11225,7 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
     assert_eq!(ees, vec![0.125, 10.0, 1234.0]);
     assert_eq!(order, vec![2, 1, 0]);
     assert_eq!(
-        *eesort_calls.lock().unwrap(),
+        *eesort_calls.lock().unwrap_or_else(std::sync::PoisonError::into_inner),
         vec![
             ("q1".to_string(), "db_a".to_string()),
             ("q2".to_string(), "db_a".to_string()),
@@ -11271,7 +11271,7 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
     assert!(eesort_log_text.contains("100.0% Writing \n"));
     std::fs::remove_file(&eesort_log).unwrap();
     {
-        let mut argv = G_ARGV.lock().unwrap();
+        let mut argv = G_ARGV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         argv.clear();
         argv.extend([
             "muscle".to_string(),
@@ -11302,7 +11302,7 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
     assert_eq!(threaded_tsv, "3\tdb_a\n2\tdb_b\n1\tdb_c\n");
     assert_eq!(threaded_fa, ">db_a\nEFIL\n>db_b\nPQRS\n>db_c\nWYVV\n");
     {
-        let mut argv = G_ARGV.lock().unwrap();
+        let mut argv = G_ARGV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         argv.clear();
         argv.extend(saved_argv_for_eesort);
     }
@@ -12222,7 +12222,7 @@ fn tree_leaf_and_neighbor_accessors_match_cpp_slots() {
     );
     assert_eq!(shrub_input.owners, vec![false, false]);
     {
-        let mut mega = MEGA_STATE.lock().unwrap();
+        let mut mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         mega.labels = vec![
             "leaf-a".to_string(),
             "leaf-b".to_string(),
@@ -12398,7 +12398,7 @@ fn tree_leaf_and_neighbor_accessors_match_cpp_slots() {
     std::fs::remove_dir_all(&cmd_dir).unwrap();
 
     {
-        let mut mega = MEGA_STATE.lock().unwrap();
+        let mut mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         mega.profiles = vec![
             vec![vec![1], vec![2]],
             vec![vec![3], vec![4]],
@@ -12672,7 +12672,7 @@ fn tree_leaf_and_neighbor_accessors_match_cpp_slots() {
     assert_eq!(pruned.neighbor3[4], 2);
     tree_validate(&pruned);
 
-    let _guard = RNG_TEST_LOCK.lock().unwrap();
+    let _guard = RNG_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     reset_rand(1);
     let labels = vec![
         "A".to_string(),
@@ -12764,7 +12764,7 @@ fn tree_leaf_and_neighbor_accessors_match_cpp_slots() {
 
 #[test]
 fn upgma5_label_lifecycle_matches_cpp_maps() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut upgma = UPGMA5::default();
     let labels = vec!["a".to_string(), "b".to_string(), "c".to_string()];
     let dist_mx = vec![
@@ -13026,7 +13026,7 @@ fn upgma5_label_lifecycle_matches_cpp_maps() {
 
 #[test]
 fn pprog_state_helpers_match_cpp_indexing() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut msa1 = MultiSequence::default();
     let mut msa2 = MultiSequence::default();
     let mut msa3 = MultiSequence::default();
@@ -13855,7 +13855,7 @@ fn pprog_state_helpers_match_cpp_indexing() {
         &mut cmd_tree_mega_tree,
     );
     tree_to_file_l13(&cmd_tree_mega_tree, cmd_tree_tree.to_str().unwrap());
-    *MEGA_STATE.lock().unwrap() = MegaState::default();
+    *MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = MegaState::default();
     MEGA_LOADED.store(false, std::sync::atomic::Ordering::Relaxed);
     let mut cmd_tree_mega_calls = Vec::new();
     let cmd_tree_mega_pp = cmd_pprog_tree(
@@ -13957,7 +13957,7 @@ fn pprog_state_helpers_match_cpp_indexing() {
         }))
         .is_err()
     );
-    *MEGA_STATE.lock().unwrap() = MegaState::default();
+    *MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = MegaState::default();
     MEGA_LOADED.store(false, std::sync::atomic::Ordering::Relaxed);
     std::fs::remove_dir_all(&cmd_tree_dir).unwrap();
 
@@ -13982,8 +13982,8 @@ fn pprog_state_helpers_match_cpp_indexing() {
 
 #[test]
 fn usorter_word_helpers_match_alpha_tables() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
-    let _guard = RNG_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _guard = RNG_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     set_alpha_l209(ALPHA::ALPHA_Amino);
     let mut sorter = USorter::default();
     u_sorter_init(&mut sorter);
@@ -14021,8 +14021,8 @@ fn usorter_word_helpers_match_alpha_tables() {
 
 #[test]
 fn usorter_index_and_search_match_cpp_counts() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
-    let _guard = RNG_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _guard = RNG_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     set_alpha_l209(ALPHA::ALPHA_Amino);
     let mut sorter = USorter::default();
     u_sorter_init(&mut sorter);
@@ -14242,13 +14242,13 @@ fn confidence_chars_and_bit_traceback_match_cpp_tables() {
             < 1e-6
     );
     {
-        let mut mega = MEGA_STATE.lock().unwrap();
+        let mut mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         mega.feature_count = 1;
         mega.weights = vec![1.0];
         mega.log_odds_mx_vec = vec![vec![vec![4.0, -2.0], vec![-2.0, 5.0]]];
     }
     {
-        let mut gaps = VITERBI_MEGA_GAPS.lock().unwrap();
+        let mut gaps = VITERBI_MEGA_GAPS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         gaps.l_open_a = 0.0;
         gaps.l_open_b = 0.0;
         gaps.l_ext_a = -0.5;
@@ -14268,7 +14268,7 @@ fn confidence_chars_and_bit_traceback_match_cpp_tables() {
     assert_eq!(pi.path, "MM");
     assert!((mega_score - 9.0).abs() < 1e-6);
     {
-        let mut mega = MEGA_STATE.lock().unwrap();
+        let mut mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         mega.labels = vec!["mega-a".to_string(), "mega-b".to_string()];
         mega.seqs = vec!["AC".to_string(), "AC".to_string()];
         mega.profiles = vec![vec![vec![0], vec![1]], vec![vec![0], vec![1]]];
@@ -14365,8 +14365,8 @@ fn confidence_chars_and_bit_traceback_match_cpp_tables() {
 
 #[test]
 fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
-    let _guard = RNG_TEST_LOCK.lock().unwrap();
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _guard = RNG_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
 
     assert_eq!(hsv_to_rgb(0.0, 0.5, 0.95), (243, 121, 121));
     assert_eq!(hsv_to_rgb(1.0 / 3.0, 0.5, 0.95), (121, 243, 121));
@@ -14698,9 +14698,9 @@ fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
     std::fs::write(batch_in.join("case1.fa"), b">s1\nA-C\n>s2\nAG-\n").unwrap();
     std::fs::write(batch_in.join("case2.fa"), b">t1\n-PQ\n>t2\nR-S\n").unwrap();
 
-    let saved_argv_for_batch = G_ARGV.lock().unwrap().clone();
+    let saved_argv_for_batch = G_ARGV.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
     {
-        let mut argv = G_ARGV.lock().unwrap();
+        let mut argv = G_ARGV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         argv.clear();
         argv.extend([
             "muscle".to_string(),
@@ -14730,9 +14730,9 @@ fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
             assert!(get_quiet());
             batch_m3_ptrs
                 .lock()
-                .unwrap()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .push(m3 as *mut Muscle3 as usize);
-            batch_calls.lock().unwrap().push((
+            batch_calls.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push((
                 ap.linkage.clone(),
                 sequence_get_seq_as_string(&ms.seqs[0]),
                 sequence_get_seq_as_string(&ms.seqs[1]),
@@ -14741,7 +14741,7 @@ fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
         },
     );
     set_log_file_name("");
-    let mut batch_calls = batch_calls.lock().unwrap().clone();
+    let mut batch_calls = batch_calls.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
     batch_calls.sort();
     assert_eq!(
         batch_calls,
@@ -14750,12 +14750,12 @@ fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
             ("avg".to_string(), "PQ".to_string(), "RS".to_string()),
         ]
     );
-    let batch_m3_ptrs = batch_m3_ptrs.lock().unwrap();
+    let batch_m3_ptrs = batch_m3_ptrs.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     assert_eq!(batch_m3_ptrs.len(), 2);
     assert_ne!(batch_m3_ptrs[0], batch_m3_ptrs[1]);
     assert!(!get_quiet());
     {
-        let mut argv = G_ARGV.lock().unwrap();
+        let mut argv = G_ARGV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         argv.clear();
         argv.extend(saved_argv_for_batch);
     }
@@ -14930,7 +14930,7 @@ fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
     std::fs::remove_dir_all(&bench_dir).unwrap();
 
     {
-        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         *state = NewbenchSelectPfamsState::default();
     }
     assert_eq!(get_p_fix("PF00001", true), 0);
@@ -14940,7 +14940,7 @@ fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
     assert_eq!(get_upix("UP1", false), 0);
 
     {
-        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         *state = NewbenchSelectPfamsState::default();
     }
     std::fs::create_dir_all(".tmp").unwrap();
@@ -14961,7 +14961,7 @@ fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
         &["ACGT".to_string(), "TGCA".to_string()],
     );
     {
-        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         state.primary_pf = "PF00001".to_string();
         state.aln_regionix_vec = state.upix_to_regionixs.clone();
     }
@@ -14969,14 +14969,14 @@ fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
     assert_eq!(get_mean_primary_domain_length(&aln), 11.0);
 
     {
-        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         *state = NewbenchSelectPfamsState::default();
     }
     let primary_pfix = get_p_fix("PF00001", true);
     let before_pfix = get_p_fix("PF00002", true);
     let after_pfix = get_p_fix("PF00003", true);
     {
-        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         state.primary_pf = "PF00001".to_string();
         state.primary_pfix = primary_pfix;
         state.pf_to_pfix.insert("PF00001".to_string(), primary_pfix);
@@ -15027,7 +15027,7 @@ fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
         Some("UP1\tSP1\t6\t3\tPF00002\t1\t2\tPF00001\t3\t4\tPF00003\t5\t6\n")
     );
     {
-        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         *state = NewbenchSelectPfamsState::default();
     }
     let selectpfams_tsv = ".tmp/pfam_regions_select_cmd.tsv";
@@ -15051,7 +15051,7 @@ fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
     std::fs::remove_file(selectpfams_out).unwrap();
     std::fs::remove_file(selectpfams_log).unwrap();
     {
-        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         *state = NewbenchSelectPfamsState::default();
         state.primary_pf = "PF00001".to_string();
         state.primary_pfix = primary_pfix;
@@ -15109,7 +15109,7 @@ fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
     set_ungapped_seqs(&aln2);
     set_aln_regions(&aln2);
     {
-        let state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+        let state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         assert_eq!(
             state.dom_strs,
             vec![
@@ -15135,7 +15135,7 @@ fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
     assert_eq!(set_before_after_p_fs(&aln2), 1.0);
     let after2_pfix = get_p_fix("PF00004", true);
     {
-        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         state.primary_pf = "PF00001".to_string();
         state.primary_pfix = primary_pfix;
         state.pf_to_pfix.insert("PF00004".to_string(), after2_pfix);
@@ -15177,7 +15177,7 @@ fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
     );
     assert_eq!(set_before_after_p_fs(&before_after_aln), 1.0);
     {
-        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+        let mut state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         state.unique_ups = vec!["UP1".to_string(), "UP2".to_string()];
         state.up_to_upix.clear();
         state.up_to_upix.insert("UP1".to_string(), 0);
@@ -15209,7 +15209,7 @@ fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
     assert_eq!(get_consensus_pf(&aln2, 2), uint::MAX);
     set_col_annots(&aln2);
     {
-        let state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap();
+        let state = NEWBENCH_SELECT_PFAMS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         assert_eq!(state.annot_row, "::~^~:~");
         assert_eq!(state.core_count, 4);
         assert_eq!(state.core_primary_count, 1);
@@ -15227,7 +15227,7 @@ fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
 
 #[test]
 fn sweep_specs_and_gap_stripping_match_cpp_logic() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     set_alpha_l209(ALPHA::ALPHA_Amino);
 
     assert_eq!(q_scorer2_strip_gaps("A-C.G"), "ACG");
@@ -15773,7 +15773,7 @@ fn sweep_specs_and_gap_stripping_match_cpp_logic() {
 
 #[test]
 fn balibase_fixture_commands_exercise_real_data_paths() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     set_alpha_l209(ALPHA::ALPHA_Amino);
 
     let families = [
@@ -15834,10 +15834,10 @@ fn balibase_fixture_commands_exercise_real_data_paths() {
         multi_sequence_load_mfa_l8(&mut fa, &fa_file, true);
         assert_eq!(fa.seqs.len(), seq_count);
 
-        *MEGA_STATE.lock().unwrap() = MegaState::default();
+        *MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = MegaState::default();
         mega_from_file(&format!("muscle/test_data/mega/{name}.mega"));
         {
-            let mega = MEGA_STATE.lock().unwrap();
+            let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             assert!(mega.loaded);
             assert_eq!(mega.feature_count, 8);
             assert_eq!(mega.profiles.len(), profile_count);
@@ -16082,7 +16082,7 @@ fn balibase_fixture_commands_exercise_real_data_paths() {
     assert_eq!(std::fs::read_to_string(&core_file).unwrap(), core);
     std::fs::remove_file(&core_file).unwrap();
 
-    *MEGA_STATE.lock().unwrap() = MegaState::default();
+    *MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = MegaState::default();
     mega_from_file("muscle/test_data/mega/BB11001.mega");
     let mega_msa_in = std::env::temp_dir().join(format!(
         "muscle_rs_balibase_mega_msas_{}.fa",
@@ -16097,7 +16097,7 @@ fn balibase_fixture_commands_exercise_real_data_paths() {
         .to_string();
     let mut mega_fasta = String::new();
     {
-        let mega = MEGA_STATE.lock().unwrap();
+        let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let max_len = mega.seqs.iter().map(String::len).max().unwrap();
         for (label, seq) in mega.labels.iter().zip(&mega.seqs) {
             let mut row = seq.clone();
@@ -16227,7 +16227,7 @@ fn balibase_fixture_commands_exercise_real_data_paths() {
 
 #[test]
 fn high_risk_real_data_alignment_and_mega_paths() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     set_alpha_l209(ALPHA::ALPHA_Amino);
 
     let root =
@@ -16437,7 +16437,7 @@ fn high_risk_real_data_alignment_and_mega_paths() {
     }
     std::fs::write(&two_chain_mega, sliced).unwrap();
     let mega2_out = root.join("mega2.fa");
-    *MEGA_STATE.lock().unwrap() = MegaState::default();
+    *MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = MegaState::default();
     let (score, pi, text) = cmd_mega2(
         two_chain_mega.to_str().unwrap(),
         mega2_out.to_str().unwrap(),
@@ -16449,7 +16449,7 @@ fn high_risk_real_data_alignment_and_mega_paths() {
     assert!(score.is_finite());
     assert!(!pi.path.is_empty());
     let (label_a, label_b, seq_a, seq_b) = {
-        let mega = MEGA_STATE.lock().unwrap();
+        let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         assert_eq!(mega.profiles.len(), 2);
         assert_eq!(mega.labels.len(), 2);
         (
@@ -16476,7 +16476,7 @@ fn high_risk_real_data_alignment_and_mega_paths() {
 
 #[test]
 fn refine_kimura_and_conf_range_helpers_match_cpp_logic() {
-    let _guard = RNG_TEST_LOCK.lock().unwrap();
+    let _guard = RNG_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
 
     let mut weights = vec![2.0_f32, 3.0, 5.0];
     normalize_weights(&mut weights);
@@ -16683,7 +16683,7 @@ fn greedy_rects_matches_scan_and_consumption_order() {
 
 #[test]
 fn read_first_char_and_masm_col_methods_match_cpp_logic() {
-    let _guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let tmp = std::env::temp_dir().join(format!(
         "muscle_rs_read_first_char_{}.efa",
         std::process::id()
@@ -16694,7 +16694,7 @@ fn read_first_char_and_masm_col_methods_match_cpp_logic() {
 
     set_alpha_l209(ALPHA::ALPHA_Amino);
     {
-        let mut mega = MEGA_STATE.lock().unwrap();
+        let mut mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         mega.feature_names = vec!["aa".to_string(), "ss".to_string()];
         mega.alpha_sizes = vec![20, 3];
         mega.log_odds_mx_vec = vec![
@@ -16777,8 +16777,8 @@ fn read_first_char_and_masm_col_methods_match_cpp_logic() {
 
 #[test]
 fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
-    let _guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
-    let _rng_guard = RNG_TEST_LOCK.lock().unwrap();
+    let _guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _rng_guard = RNG_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     set_alpha_l209(ALPHA::ALPHA_Amino);
 
     assert!((get_blosum_score_letters(0, 0) - 1.9646).abs() < 1e-6);
@@ -17381,7 +17381,7 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
     );
 
     {
-        *MEGA_STATE.lock().unwrap() = MegaState::default();
+        *MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = MegaState::default();
         mega_reset_duplicate_sequence_warning_for_tests();
         let mega_file = std::env::temp_dir().join(format!(
             "muscle_rs_mega_from_file_{}.mega",
@@ -17416,7 +17416,7 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
         set_log_file_name(mega_warning_log.to_str().unwrap());
         mega_from_file(mega_file.to_str().unwrap());
         set_log_file_name("");
-        let mega = MEGA_STATE.lock().unwrap();
+        let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         assert!(mega.loaded);
         assert!(mega.lines.is_empty());
         assert_eq!(mega.feature_count, 1);
@@ -17446,14 +17446,14 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
         }));
         assert!(reload.is_err());
         MEGA_STATE.clear_poison();
-        *MEGA_STATE.lock().unwrap() = MegaState::default();
+        *MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = MegaState::default();
         MEGA_LOADED.store(false, std::sync::atomic::Ordering::Relaxed);
         std::fs::remove_file(&mega_file).unwrap();
         std::fs::remove_file(&mega_warning_log).unwrap();
     }
 
     mega_from_msa_aa_only(&aln, -4.5, -0.6);
-    let mega = MEGA_STATE.lock().unwrap();
+    let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     assert_eq!(mega.file_name, "FromMSA_AAOnly()");
     assert!(mega.lines.is_empty());
     assert_eq!(mega.feature_names, vec!["AA"]);
@@ -17489,7 +17489,7 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
     let mut mega_fwd_wrap = alloc_fb(2, 2);
     let mut mega_bwd_wrap = alloc_fb(2, 2);
     {
-        let mut mega = MEGA_STATE.lock().unwrap();
+        let mut mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         *mega = MegaState::default();
         mega.feature_count = 1;
         mega.weights = vec![1.0];
@@ -17577,7 +17577,7 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
     assert_eq!(aa_rows.gap_ext, 1.0);
 
     {
-        let mut mega = MEGA_STATE.lock().unwrap();
+        let mut mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         mega.feature_names = vec!["AA".to_string(), "SS".to_string()];
         mega.weights = vec![1.0, 1.0];
         mega.alpha_sizes = vec![20, 3];
@@ -17615,7 +17615,7 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
 
 #[test]
 fn muscle3_command_and_run_lifecycle_match_cpp() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     set_alpha_l209(ALPHA::ALPHA_Amino);
 
     let dir = std::env::temp_dir().join(format!(
@@ -17720,7 +17720,7 @@ fn muscle3_command_and_run_lifecycle_match_cpp() {
 
 #[test]
 fn swmasm_command_helpers_write_global_log_like_cpp() {
-    let _guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
 
     let swmasm_masm = std::env::temp_dir().join(format!(
         "muscle_rs_cmd_swmasm_focused_{}.masm",
@@ -17828,11 +17828,11 @@ fn swmasm_command_helpers_write_global_log_like_cpp() {
 
 #[test]
 fn mega_accessors_and_masm_profile_calculations_match_cpp_logic() {
-    let _guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     set_alpha_l209(ALPHA::ALPHA_Amino);
 
     {
-        let mut mega = MEGA_STATE.lock().unwrap();
+        let mut mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         *mega = MegaState::default();
         mega.feature_count = 2;
         mega.feature_names = vec!["AA".to_string(), "SS".to_string()];
@@ -17919,7 +17919,7 @@ fn mega_accessors_and_masm_profile_calculations_match_cpp_logic() {
     assert!((mega_get_match_score_log_odds(&[vec![0, 1]], 0, &[vec![2, 0]], 0) - 0.9).abs() < 1e-6);
     assert!((mega_get_match_score(&[vec![3, 2]], 0, &[vec![1, 0]], 0) - 3.38).abs() < 1e-6);
     {
-        let mut start = PAIR_HMM_START_SCORE.lock().unwrap();
+        let mut start = PAIR_HMM_START_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         *start = [
             0.6_f32.ln(),
             0.2_f32.ln(),
@@ -17927,7 +17927,7 @@ fn mega_accessors_and_masm_profile_calculations_match_cpp_logic() {
             0.1_f32.ln(),
             0.1_f32.ln(),
         ];
-        let mut trans = PAIR_HMM_TRANS_SCORE.lock().unwrap();
+        let mut trans = PAIR_HMM_TRANS_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         *trans = [[LOG_ZERO; 5]; 5];
         trans[HMMSTATE_M as usize][HMMSTATE_M as usize] = 0.5_f32.ln();
         trans[HMMSTATE_M as usize][HMMSTATE_IX as usize] = 0.1_f32.ln();
@@ -17962,7 +17962,7 @@ fn mega_accessors_and_masm_profile_calculations_match_cpp_logic() {
         &["A-C.".to_string(), "AB--".to_string(), ".BCD".to_string()],
     );
     {
-        let mut mega = MEGA_STATE.lock().unwrap();
+        let mut mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         mega.profiles = vec![
             vec![vec![0, 1], vec![1, 2]],
             vec![vec![0, 2], vec![2, 1]],
@@ -18093,7 +18093,7 @@ fn mega_accessors_and_masm_profile_calculations_match_cpp_logic() {
     std::fs::remove_file(&train_aln).unwrap();
     std::fs::remove_file(&train_out).unwrap();
     {
-        let mut mega = MEGA_STATE.lock().unwrap();
+        let mut mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         mega.feature_names = vec!["AA".to_string(), "SS".to_string()];
         mega.alpha_sizes = vec![4, 3];
         mega.feature_count = 2;
@@ -18521,7 +18521,7 @@ fn mega_accessors_and_masm_profile_calculations_match_cpp_logic() {
         aa_test_log,
         "\nA=A(1)  B=C(1)\n  1.23e+03  M  (0, 0)  Brute\n  0.00125  M  (0, 1)  SW\n        1  M  (1, 0)  MASM_Mega \n"
     );
-    let _rng_guard = RNG_TEST_LOCK.lock().unwrap();
+    let _rng_guard = RNG_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     reset_rand(1);
     let mut aa_stats = TestSwStats::default();
     let aa_random_log = test_random_l144(
@@ -19112,7 +19112,7 @@ fn run_cpp_cli(cpp_bin: &str, args: &[&str]) -> std::process::Output {
 
 #[test]
 fn original_cpp_searchpd_threads1_matches_rust_on_small_fixture() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping searchpd CLI parity test: C++ binary unavailable");
         return;
@@ -19172,7 +19172,7 @@ fn original_cpp_searchpd_threads1_matches_rust_on_small_fixture() {
 
 #[test]
 fn original_cpp_derep_matches_rust_on_real_data() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping derep parity test: C++ binary unavailable");
         return;
@@ -19222,7 +19222,7 @@ fn original_cpp_derep_matches_rust_on_real_data() {
 
 #[test]
 fn original_cpp_uclust_matches_rust_on_real_data() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping uclust parity test: C++ binary unavailable");
         return;
@@ -19279,7 +19279,7 @@ fn original_cpp_uclust_matches_rust_on_real_data() {
 
 #[test]
 fn original_cpp_uclustpd_matches_rust_on_real_data() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping uclustpd parity test: C++ binary unavailable");
         return;
@@ -19333,7 +19333,7 @@ fn original_cpp_uclustpd_matches_rust_on_real_data() {
 
 #[test]
 fn original_cpp_uclustpd2_matches_rust_on_real_data() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping uclustpd2 parity test: C++ binary unavailable");
         return;
@@ -19398,7 +19398,7 @@ fn original_cpp_uclustpd2_matches_rust_on_real_data() {
 
 #[test]
 fn original_cpp_letterconf_maxcc_efa_explode_relabel_match_rust() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!(
             "skipping letterconf/maxcc/efa_explode/relabel parity test: C++ binary unavailable"
@@ -19544,7 +19544,7 @@ fn original_cpp_letterconf_maxcc_efa_explode_relabel_match_rust() {
 
 #[test]
 fn original_cpp_fa2efa_preserves_input_paths_without_basename_flag() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping fa2efa parity test: C++ binary unavailable");
         return;
@@ -19594,7 +19594,7 @@ fn original_cpp_fa2efa_preserves_input_paths_without_basename_flag() {
 
 #[test]
 fn original_cpp_qscore_stdout_format_matches_rust() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping qscore parity test: C++ binary unavailable");
         return;
@@ -19623,7 +19623,7 @@ fn original_cpp_qscore_stdout_format_matches_rust() {
 
 #[test]
 fn original_cpp_qscore2_cli_matches_rust_on_small_fixture() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping qscore2 CLI parity test: C++ binary unavailable");
         return;
@@ -19668,7 +19668,7 @@ fn original_cpp_qscore2_cli_matches_rust_on_small_fixture() {
 
 #[test]
 fn original_cpp_qscoredir_cli_matches_rust_on_small_fixture() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping qscoredir CLI parity test: C++ binary unavailable");
         return;
@@ -19730,7 +19730,7 @@ fn original_cpp_qscoredir_cli_matches_rust_on_small_fixture() {
 
 #[test]
 fn original_cpp_strip_gappy_cols_cli_matches_rust_on_real_fixture() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping strip_gappy_cols CLI parity test: C++ binary unavailable");
         return;
@@ -19777,7 +19777,7 @@ fn original_cpp_strip_gappy_cols_cli_matches_rust_on_real_fixture() {
 
 #[test]
 fn original_cpp_super4_matches_rust_byte_for_byte() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping super4 parity test: C++ binary unavailable");
         return;
@@ -19849,7 +19849,7 @@ fn original_cpp_super4_matches_rust_byte_for_byte() {
 
 #[test]
 fn original_cpp_super5_matches_rust_byte_for_byte() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping super5 parity test: C++ binary unavailable");
         return;
@@ -19902,7 +19902,7 @@ fn original_cpp_super5_matches_rust_byte_for_byte() {
 
 #[test]
 fn original_cpp_super6_matches_rust_byte_for_byte() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping super6 parity test: C++ binary unavailable");
         return;
@@ -19947,7 +19947,7 @@ fn original_cpp_super6_matches_rust_byte_for_byte() {
 
 #[test]
 fn original_cpp_addconfseq_and_trimtoref_efa_match_rust() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping addconfseq/trimtoref_efa parity test: C++ binary unavailable");
         return;
@@ -20039,7 +20039,7 @@ fn original_cpp_addconfseq_and_trimtoref_efa_match_rust() {
 
 #[test]
 fn original_cpp_upgma5_matches_rust_across_linkages() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping upgma5 parity test: C++ binary unavailable");
         return;
@@ -20089,7 +20089,7 @@ fn original_cpp_upgma5_matches_rust_across_linkages() {
 
 #[test]
 fn original_cpp_upgma5_msa_cli_matches_rust_on_small_fixture() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping upgma5_msa CLI parity test: C++ binary unavailable");
         return;
@@ -20133,7 +20133,7 @@ fn original_cpp_upgma5_msa_cli_matches_rust_on_small_fixture() {
 
 #[test]
 fn original_cpp_strip_anchors_and_relabel_match_rust() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping strip_anchors/relabel parity test: C++ binary unavailable");
         return;
@@ -20211,7 +20211,7 @@ fn original_cpp_strip_anchors_and_relabel_match_rust() {
 
 #[test]
 fn original_cpp_make_a2m_and_core_blocks_match_rust_on_small_fixtures() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping make_a2m/core_blocks parity test: C++ binary unavailable");
         return;
@@ -20288,7 +20288,7 @@ fn original_cpp_make_a2m_and_core_blocks_match_rust_on_small_fixtures() {
 
 #[test]
 fn original_cpp_make_a2m_refseq_cli_matches_rust_on_small_fixture() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping make_a2m_refseq CLI parity test: C++ binary unavailable");
         return;
@@ -20336,7 +20336,7 @@ fn original_cpp_make_a2m_refseq_cli_matches_rust_on_small_fixture() {
 
 #[test]
 fn original_cpp_squeeze_inserts_cli_matches_rust_on_small_fixture() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping squeeze_inserts CLI parity test: C++ binary unavailable");
         return;
@@ -20379,7 +20379,7 @@ fn original_cpp_squeeze_inserts_cli_matches_rust_on_small_fixture() {
 
 #[test]
 fn original_cpp_profalign_cli_matches_rust_on_small_fixture() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping profalign CLI parity test: C++ binary unavailable");
         return;
@@ -20428,7 +20428,7 @@ fn original_cpp_profalign_cli_matches_rust_on_small_fixture() {
 
 #[test]
 fn original_cpp_hmmdump_writes_six_matching_files() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping hmmdump parity test: C++ binary unavailable");
         return;
@@ -20466,7 +20466,7 @@ fn original_cpp_hmmdump_writes_six_matching_files() {
 
 #[test]
 fn original_cpp_swdistmx_matches_rust_byte_for_byte() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping swdistmx parity test: C++ binary unavailable");
         return;
@@ -20513,7 +20513,7 @@ fn original_cpp_swdistmx_matches_rust_byte_for_byte() {
 
 #[test]
 fn original_cpp_eacluster_matches_rust_on_real_data() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping eacluster parity test: C++ binary unavailable");
         return;
@@ -20584,7 +20584,7 @@ fn original_cpp_eacluster_matches_rust_on_real_data() {
 
 #[test]
 fn original_cpp_upgma5_scaledist_matches_rust() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping upgma5 -scaledist parity test: C++ binary unavailable");
         return;
@@ -20632,7 +20632,7 @@ fn original_cpp_upgma5_scaledist_matches_rust() {
 
 #[test]
 fn original_cpp_align_matches_rust_on_bb11001() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping align parity test: C++ binary unavailable");
         return;
@@ -20713,7 +20713,7 @@ fn original_cpp_align_matches_rust_on_bb11001() {
 
 #[test]
 fn original_cpp_align_matches_rust_across_balibase_fixtures() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping align all-fixtures parity test: C++ binary unavailable");
         return;
@@ -20773,7 +20773,7 @@ fn original_cpp_align_matches_rust_across_balibase_fixtures() {
 
 #[test]
 fn original_cpp_align_stratified_diversified_perturb_match_rust() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(cpp_bin) = original_muscle_bin() else {
         eprintln!("skipping align ensemble parity test: C++ binary unavailable");
         return;
@@ -20886,7 +20886,7 @@ fn original_cpp_align_stratified_diversified_perturb_match_rust() {
 
 #[test]
 fn multi_sequence_length_order_matches_cpp_quicksort() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap();
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut ms = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut ms, "muscle/test_data/fa/BB11002", false);
     let order = multi_sequence_get_length_order(&ms);

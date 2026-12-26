@@ -7,7 +7,7 @@ use crate::*;
 pub fn get_mega_profile_aa_seq(profile: &[Vec<byte>]) -> String {
     const LETTER_TO_CHAR_AMINO: &[u8; 21] = b"ACDEFGHIKLMNPQRSTVWY*";
 
-    let mega = MEGA_STATE.lock().unwrap();
+    let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut pi = uint::MAX;
     for i in 0..mega.feature_names.len() {
         if mega.feature_names[i] == "AA" {

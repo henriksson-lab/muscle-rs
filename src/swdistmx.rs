@@ -93,7 +93,7 @@ pub fn thread_body(thread_index: uint, td: &mut ThreadData) -> String {
 #[track_caller]
 fn thread_body_shared(_thread_index: uint, shared_td: &std::sync::Mutex<ThreadData>) {
     let (input, seq_count, pair_count, open, ext) = {
-        let td = shared_td.lock().unwrap();
+        let td = shared_td.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let input = td.input.as_ref().expect("ThreadData Input != 0").clone();
         let seq_count = input.seqs.len() as uint;
         let pair_count = (seq_count * (seq_count - 1)) / 2;
@@ -103,7 +103,7 @@ fn thread_body_shared(_thread_index: uint, shared_td: &std::sync::Mutex<ThreadDa
     let mut mem = XDPMem::default();
     loop {
         let (idx1, idx2) = {
-            let mut td = shared_td.lock().unwrap();
+            let mut td = shared_td.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let done = td.pair_index == pair_count;
             let idx1 = td.idx1;
             let idx2 = td.idx2;
@@ -142,7 +142,7 @@ fn thread_body_shared(_thread_index: uint, shared_td: &std::sync::Mutex<ThreadDa
         let mean_length = (li + lj) as f32 / 2.0;
         let norm_score = sw_score / mean_length;
 
-        let mut td = shared_td.lock().unwrap();
+        let mut td = shared_td.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         td.dist_mx[idx1 as usize][idx2 as usize] = norm_score;
         td.dist_mx[idx2 as usize][idx1 as usize] = norm_score;
         let line = format!(

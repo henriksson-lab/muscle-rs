@@ -147,7 +147,7 @@ pub fn msa_get_char(msa: &MultiSequence, seq_index: uint, index: uint) -> char {
 #[track_caller]
 pub fn msa_get_letter(msa: &MultiSequence, seq_index: uint, index: uint) -> uint {
     let c = msa_get_char(msa, seq_index, index);
-    let state = ALPHA_STATE.lock().unwrap();
+    let state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let letter = state.char_to_letter[c as usize];
     if letter >= 20 {
         panic!(

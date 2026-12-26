@@ -44,11 +44,11 @@ pub fn get_fasta_seq(file: &mut TextFile, delete_gaps: bool) -> Option<(String, 
                     seq.push(c);
                 }
             } else if (c as char).is_ascii_alphabetic() {
-                if *FASTA_UPPER.lock().unwrap() {
+                if *FASTA_UPPER.lock().unwrap_or_else(std::sync::PoisonError::into_inner) {
                     c = c.to_ascii_uppercase();
                 }
                 seq.push(c);
-            } else if *FASTA_ALLOW_DIGITS.lock().unwrap() && (c as char).is_ascii_digit() {
+            } else if *FASTA_ALLOW_DIGITS.lock().unwrap_or_else(std::sync::PoisonError::into_inner) && (c as char).is_ascii_digit() {
                 seq.push(c);
             } else if (c as char).is_ascii_graphic() || c == b' ' {
                 previous_char = c;

@@ -125,7 +125,7 @@ impl MuscleBuilder {
 
     /// Run the alignment and return aligned FASTA text.
     pub fn build(self) -> Result<Alignment, MuscleError> {
-        let _guard = API_LOCK.lock().expect("MUSCLE API lock poisoned");
+        let _guard = API_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.build_inner()));
         match result {
             Ok(result) => result,
@@ -188,7 +188,7 @@ fn run_alignment(
     set_perturb_seed(builder.perturb_seed);
     reset_cmd_opt_state();
     {
-        let mut argv = G_ARGV.lock().unwrap();
+        let mut argv = G_ARGV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         argv.clear();
         argv.push("muscle".to_string());
         argv.push("-align".to_string());

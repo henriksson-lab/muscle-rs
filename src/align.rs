@@ -34,10 +34,10 @@ where
         return (HMMParams::default(), String::new());
     }
 
-    let nucleo = ALPHA_STATE.lock().unwrap().alpha == ALPHA::ALPHA_Nucleo;
+    let nucleo = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).alpha == ALPHA::ALPHA_Nucleo;
     // Mirror C++ setprobconsparams.cpp:13-19: `-hmmin` replaces the built-in
     // defaults *before* CmdLineUpdate / perturb / publish-to-pair-hmm.
-    let mut hp = if let Some(path) = HMMIN_PATH.lock().unwrap().clone() {
+    let mut hp = if let Some(path) = HMMIN_PATH.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone() {
         set_cmd_opt_used("hmmin");
         hmm_params_from_file(&path)
     } else {
@@ -51,7 +51,7 @@ where
     }
     // C++ setprobconsparams.cpp:37-38: optional dump of (possibly perturbed)
     // params before publishing them to the global pair-HMM tables.
-    if let Some(path) = HMMOUT_PATH.lock().unwrap().clone() {
+    if let Some(path) = HMMOUT_PATH.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone() {
         set_cmd_opt_used("hmmout");
         let _ = hmm_params_to_file(&hp, &path);
     }

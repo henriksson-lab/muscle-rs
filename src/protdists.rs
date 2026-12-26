@@ -158,7 +158,7 @@ pub fn cmd_protdists_threaded(
                 let mut thread_results = Vec::new();
                 for pair_index in start..end {
                     {
-                        let mut counter = progress_counter.lock().unwrap();
+                        let mut counter = progress_counter.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                         let _ = progress_step(*counter, pair_count, "Protdists");
                         *counter += 1;
                     }

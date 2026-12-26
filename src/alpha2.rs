@@ -5,7 +5,7 @@ use crate::*;
 /// Sets the global alphabet to nucleotide or amino, idempotent when already configured.
 #[track_caller]
 pub fn set_alpha_lc(is_nucleo: bool) {
-    let alpha = ALPHA_STATE.lock().unwrap().alpha;
+    let alpha = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).alpha;
     if is_nucleo {
         if alpha == ALPHA::ALPHA_Nucleo {
             return;

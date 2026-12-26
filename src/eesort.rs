@@ -91,7 +91,7 @@ where
                     let mut thread_eas = Vec::new();
                     for db_seq_index in start..end {
                         {
-                            let mut counter = progress_counter.lock().unwrap();
+                            let mut counter = progress_counter.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                             let _ = progress_step(*counter, db_seq_count, "Calculating");
                             *counter += 1;
                         }

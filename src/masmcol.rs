@@ -42,7 +42,7 @@ pub fn masm_col_get_consensus_aa_char(col: &MASMCol) -> char {
     if sum_freq < 0.5 {
         return '-';
     }
-    let c = ALPHA_STATE.lock().unwrap().letter_to_char[max_letter] as char;
+    let c = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).letter_to_char[max_letter] as char;
     if max_freq < 0.5 {
         return c.to_ascii_lowercase();
     }
@@ -55,7 +55,7 @@ pub fn masm_col_set_score_vec(col: &mut MASMCol) {
     let feature_count = col.freqs_vec.len();
     col.scores_vec.clear();
     col.scores_vec.resize(feature_count, Vec::new());
-    let mega = MEGA_STATE.lock().unwrap();
+    let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     for feature_idx in 0..feature_count {
         assert!(feature_idx < mega.alpha_sizes.len());
         assert!(feature_idx < mega.log_odds_mx_vec.len());
@@ -127,7 +127,7 @@ pub fn masm_col_log_me(col: &MASMCol) -> String {
         s
     };
     let feature_count = col.freqs_vec.len();
-    let mega = MEGA_STATE.lock().unwrap();
+    let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if feature_count == 1 {
         let feature_idx = 0_usize;
         assert!(feature_idx < mega.alpha_sizes.len());
@@ -137,7 +137,7 @@ pub fn masm_col_log_me(col: &MASMCol) -> String {
         let name = &mega.feature_names[feature_idx];
         let scores = &col.scores_vec[feature_idx];
         out.push_str(&format!("  | {name} |"));
-        let alpha_state = ALPHA_STATE.lock().unwrap();
+        let alpha_state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         for letter in 0..alpha_size {
             out.push_str(&format!(
                 " {}={}",
@@ -150,7 +150,7 @@ pub fn masm_col_log_me(col: &MASMCol) -> String {
     }
 
     out.push('\n');
-    let alpha_state = ALPHA_STATE.lock().unwrap();
+    let alpha_state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     for feature_idx in 0..feature_count {
         assert!(feature_idx < mega.alpha_sizes.len());
         assert!(feature_idx < mega.feature_names.len());
@@ -178,7 +178,7 @@ pub fn masm_col_to_file(col: &MASMCol, file: &mut TextFile) {
     let feature_count = col.freqs_vec.len();
     assert_eq!(col.scores_vec.len(), feature_count);
     text_file_put_format(file, &format!("col\t{}\n", col.col_index));
-    let mega = MEGA_STATE.lock().unwrap();
+    let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let format_g3 = |d: f32| -> String {
         if d == 0.0 {
             return "0".to_string();

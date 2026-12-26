@@ -48,10 +48,10 @@ pub fn pair_hmm_write_params_report_l13() -> String {
         }
         s
     };
-    let start_score = *PAIR_HMM_START_SCORE.lock().unwrap();
-    let trans_score = *PAIR_HMM_TRANS_SCORE.lock().unwrap();
-    let ins_score = *PAIR_HMM_INS_SCORE.lock().unwrap();
-    let match_score = PAIR_HMM_MATCH_SCORE.read().unwrap();
+    let start_score = *PAIR_HMM_START_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let trans_score = *PAIR_HMM_TRANS_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let ins_score = *PAIR_HMM_INS_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let match_score = PAIR_HMM_MATCH_SCORE.read().unwrap_or_else(std::sync::PoisonError::into_inner);
 
     let mut init_probs = Vec::new();
     let mut init_scores = Vec::new();

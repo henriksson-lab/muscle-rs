@@ -13,10 +13,10 @@ pub fn calc_bwd_flat_l10(x: &[byte], lx: uint, y: &[byte], ly: uint, flat: &mut 
     assert!(y.len() >= ly as usize);
     assert!(flat.len() >= get_fb_size(lx, ly) as usize);
 
-    let start_score = *PAIR_HMM_START_SCORE.lock().unwrap();
-    let trans_score = *PAIR_HMM_TRANS_SCORE.lock().unwrap();
-    let ins_score = *PAIR_HMM_INS_SCORE.lock().unwrap();
-    let match_score = PAIR_HMM_MATCH_SCORE.read().unwrap();
+    let start_score = *PAIR_HMM_START_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let trans_score = *PAIR_HMM_TRANS_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let ins_score = *PAIR_HMM_INS_SCORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let match_score = PAIR_HMM_MATCH_SCORE.read().unwrap_or_else(std::sync::PoisonError::into_inner);
 
     let t_sm = start_score[HMMSTATE_M as usize];
     let t_si = start_score[HMMSTATE_IX as usize];

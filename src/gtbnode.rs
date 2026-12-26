@@ -32,7 +32,7 @@ fn gtb_node_ensure_dp_mems(mems: &mut Vec<XDPMem>) {
 /// Returns the per-thread DP scratch buffer, lazily allocating one slot per requested thread.
 #[track_caller]
 pub fn get_dp_mem_l18() -> XDPMem {
-    let mut mems = GTB_NODE_DP_MEMS.lock().unwrap();
+    let mut mems = GTB_NODE_DP_MEMS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     gtb_node_ensure_dp_mems(&mut mems);
     let thread_index = get_thread_index();
     assert!(thread_index < mems.len() as uint);

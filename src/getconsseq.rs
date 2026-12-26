@@ -5,7 +5,7 @@ use crate::*;
 /// Returns the most-frequent letter in column `col_index`, or `'-'` if gaps dominate.
 #[track_caller]
 pub fn get_cons_char(msa: &MultiSequence, col_index: uint) -> char {
-    let state = ALPHA_STATE.lock().unwrap();
+    let state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     assert!(state.alpha_size == 4 || state.alpha_size == 20);
     let alpha_size = state.alpha_size as usize;
     let mut counts = vec![0_u32; alpha_size + 1];
@@ -45,7 +45,7 @@ pub fn get_consensus_sequence(msa: &MultiSequence) -> String {
     let mut seq = String::new();
     let seq_count = msa.seqs.len();
     let col_count = multi_sequence_get_col_count(msa);
-    let _freqs = vec![0_u32; ALPHA_STATE.lock().unwrap().alpha_size as usize];
+    let _freqs = vec![0_u32; ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).alpha_size as usize];
     for col_index in 0..col_count {
         let c = get_cons_char(msa, col_index);
         if c != '-' {

@@ -102,7 +102,7 @@ pub fn assert_same_seqs_vec_l91(file: &str, line: uint, ms: &MultiSequence, v: &
         }
     }
     assert_same_seqs(file, line, ms, &combined_ms);
-    *ASSERT_SAME_SEQS_OK_COUNT.lock().unwrap() += 1;
+    *ASSERT_SAME_SEQS_OK_COUNT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
 }
 
 /// Asserts that `ms` contains the same sequences as the union of MSAs in `v` (owned slice variant).
@@ -118,7 +118,7 @@ pub fn assert_same_seqs_vec_l111(file: &str, line: uint, ms: &MultiSequence, v: 
         }
     }
     assert_same_seqs(file, line, ms, &combined_ms);
-    *ASSERT_SAME_SEQS_OK_COUNT.lock().unwrap() += 1;
+    *ASSERT_SAME_SEQS_OK_COUNT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
 }
 
 /// Asserts that the join of `ms1` and `ms2` is identical (label-wise) to `ms12`.
@@ -137,7 +137,7 @@ pub fn assert_same_seqs_join(
 /// Returns the count of successful `assert_same_seqs` invocations so far.
 #[track_caller]
 pub fn get_assert_same_seqs_ok_count() -> uint {
-    *ASSERT_SAME_SEQS_OK_COUNT.lock().unwrap()
+    *ASSERT_SAME_SEQS_OK_COUNT.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// Panics if any label in `ms` is unknown, duplicated, or mismatches the global input MSA.
@@ -236,5 +236,5 @@ pub fn assert_same_seqs(file: &str, line: uint, ms1: &MultiSequence, ms2: &Multi
         }
     }
 
-    *ASSERT_SAME_SEQS_OK_COUNT.lock().unwrap() += 1;
+    *ASSERT_SAME_SEQS_OK_COUNT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
 }

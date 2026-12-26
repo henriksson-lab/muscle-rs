@@ -166,7 +166,7 @@ pub fn cmd_searchpd_threaded(
                 let mut thread_results = Vec::new();
                 for query_seq_index in start..end {
                     {
-                        let mut counter = progress_counter.lock().unwrap();
+                        let mut counter = progress_counter.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                         let _ = progress_step(*counter, query_seq_count, "Searching");
                         *counter += 1;
                     }

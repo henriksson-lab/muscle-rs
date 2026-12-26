@@ -37,7 +37,7 @@ fn uclust_pd_ensure_dp_mems(mems: &mut Vec<XDPMem>) {
 /// Return the per-thread DP scratch memory, initializing the pool on first use.
 #[track_caller]
 pub fn get_dp_mem_l17() -> XDPMem {
-    let mut mems = UCLUST_PD_DP_MEMS.lock().unwrap();
+    let mut mems = UCLUST_PD_DP_MEMS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     uclust_pd_ensure_dp_mems(&mut mems);
     let thread_index = get_thread_index();
     assert!(thread_index < mems.len() as uint);

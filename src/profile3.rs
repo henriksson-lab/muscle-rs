@@ -112,7 +112,7 @@ pub fn log_f(f: f32) -> String {
 /// Render a human-readable log of the profile (gap stats, frequencies, scores).
 #[track_caller]
 pub fn profile3_log_me(prof: &Profile3, msa: Option<&MultiSequence>) -> String {
-    let state = ALPHA_STATE.lock().unwrap().clone();
+    let state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
     let mut out = String::new();
     out.push_str("  Pos  Occ     LL     LG     GL     GG       Open    Close\n");
     out.push_str("  ---  ---     --     --     --     --     ------  -------\n");
@@ -355,7 +355,7 @@ pub fn profile3_log_diffs(prof: &Profile3, prof2: &Profile3) -> (uint, String) {
         return (1, out);
     }
 
-    let state = ALPHA_STATE.lock().unwrap().clone();
+    let state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
     let format_g4 = |d: f32| -> String {
         if d == 0.0 {
             return "0".to_string();

@@ -86,7 +86,7 @@ pub fn m3_aln_params_perturb1_l17(ap: &mut M3AlnParams, param: &mut f32, max_del
 /// Renders a human-readable dump of the M3 alignment parameters.
 #[track_caller]
 pub fn m3_aln_params_print(ap: &M3AlnParams) -> String {
-    let state = ALPHA_STATE.lock().unwrap();
+    let state = ALPHA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut out = String::new();
     let format_g = |d: f32, precision: usize| -> String {
         if d == 0.0 {

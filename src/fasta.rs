@@ -17,10 +17,10 @@ pub fn msa_from_fasta_file_l5(file: &mut TextFile) -> MultiSequence {
 /// Reads an MSA from a FASTA file without forcing letters to uppercase.
 #[track_caller]
 pub fn msa_from_fasta_file_preserve_case(file_name: &str) -> MultiSequence {
-    let _save_upper = *FASTA_UPPER.lock().unwrap();
-    *FASTA_UPPER.lock().unwrap() = false;
+    let _save_upper = *FASTA_UPPER.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    *FASTA_UPPER.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = false;
     let msa = msa_from_fasta_file_l95(file_name);
-    *FASTA_UPPER.lock().unwrap() = true;
+    *FASTA_UPPER.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = true;
     msa
 }
 
