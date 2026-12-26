@@ -21,7 +21,7 @@ pub fn cmd_msastats(msa_file_name: &str, max_gap_fract: Option<f64>) -> String {
     }
     let mut q = get_quarts(&ls);
 
-    out.push_str(&format!("{:10.1}  Mean seq length", q.avg));
+    out.push_str(&format!("{:>10}  Mean seq length", c_fmt_f(q.avg, 1)));
     out.push_str(&format!(
         "  min {}, median {}, max {}\n",
         q.min, q.med, q.max
@@ -79,21 +79,24 @@ pub fn cmd_msastats(msa_file_name: &str, max_gap_fract: Option<f64>) -> String {
         100.0 * f64::from(gap_ok) / f64::from(col_count)
     };
 
-    out.push_str(&format!("{:10.1}  Mean col gap pct,", q.avg));
+    out.push_str(&format!("{:>10}  Mean col gap pct,", c_fmt_f(q.avg, 1)));
     out.push_str(&format!(
         " min {}, median {}, max {}\n",
         q.min, q.med, q.max
     ));
     out.push_str(&format!(
-        "{gap0:10}  Cols with no gaps ({gap0_pct:.1}% of cols)\n"
+        "{gap0:10}  Cols with no gaps ({}% of cols)\n",
+        c_fmt_f(gap0_pct, 1)
     ));
     out.push_str(&format!(
-        "{gap_ok:10}  Cols with <{max_gap_pct:.1}% gaps ({gap_ok_pct:.1}% of cols)\n"
+        "{gap_ok:10}  Cols with <{}% gaps ({}% of cols)\n",
+        c_fmt_f(max_gap_pct, 1),
+        c_fmt_f(gap_ok_pct, 1)
     ));
     out.push_str(&format!(
         "{upper_col_count:10}  Upper-case ({lower_col_count} lower, {mixed_col_count} mixed)\n"
     ));
-    out.push_str(&format!("{dash_pct:9.1}%  Dash gaps\n"));
+    out.push_str(&format!("{:>9}%  Dash gaps\n", c_fmt_f(dash_pct, 1)));
     out.push('\n');
     out
 }
