@@ -399,10 +399,22 @@ pub fn open_stdio_file(file_name: &str) -> std::fs::File {
 #[track_caller]
 pub fn die_cannot_create(file_name: &str, e: &std::io::Error) -> ! {
     let errno = e.raw_os_error().unwrap_or(0);
+    die(&format!(
+        "Cannot create {file_name}, errno={errno} {}",
+        io_error_strerror(e)
+    ))
+}
+
+/// C `strerror(errno)` text of an I/O error (Rust's Display minus " (os error N)").
+pub fn io_error_strerror(e: &std::io::Error) -> String {
     let text = e.to_string();
-    let suffix = format!(" (os error {errno})");
-    let strerror = text.strip_suffix(&suffix).unwrap_or(&text);
-    die(&format!("Cannot create {file_name}, errno={errno} {strerror}"))
+    match e.raw_os_error() {
+        Some(errno) => text
+            .strip_suffix(&format!(" (os error {errno})"))
+            .unwrap_or(&text)
+            .to_string(),
+        None => text,
+    }
 }
 
 /// Creates/truncates `file_name` for read-write, or returns `None` for an empty name.
