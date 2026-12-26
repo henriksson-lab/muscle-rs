@@ -12,18 +12,24 @@ pub fn cmd_relabel(
     let mut m = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut m, input_file_name, false);
 
-    let labels_text = std::fs::read_to_string(labels2_file_name).expect("failed to read labels2");
+    let mut labels_file = open_stdio_file(labels2_file_name);
+    let mut labels_bytes = Vec::new();
+    if let Err(e) = std::io::Read::read_to_end(&mut labels_file, &mut labels_bytes) {
+        die(&format!("Read error {labels2_file_name}: {e}"));
+    }
+    close_stdio_file(Some(labels_file));
+    let labels_text = String::from_utf8_lossy(&labels_bytes);
     let mut old_label_to_new_label = std::collections::BTreeMap::<String, String>::new();
     let mut _label_count = 0_u32;
     for line in labels_text.lines() {
         let fields = split(line, '\t');
         if fields.len() != 2 {
-            panic!("Expected 2 fields in line '{}'", line);
+            die(&format!("Expected 2 fields in line '{}'", line));
         }
         let old_label = fields[0].clone();
         let new_label = fields[1].clone();
         if old_label_to_new_label.contains_key(&old_label) {
-            panic!("Dupe label >{}", old_label);
+            die(&format!("Dupe label >{}", old_label));
         }
         old_label_to_new_label.insert(old_label, new_label);
         _label_count += 1;
@@ -53,8 +59,6 @@ pub fn cmd_relabel(
         }
     }
 
-    if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, &out).expect("failed to write relabel output");
-    }
+    write_output_file(output_file_name, &out);
     out
 }

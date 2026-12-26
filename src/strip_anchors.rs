@@ -8,8 +8,10 @@ use crate::*;
 /// only uppercases when `strip_gaps` is set, so we force the case here.
 #[track_caller]
 pub fn cmd_strip_anchors(input_file_name: &str, output_file_name: &str) -> uint {
+    progress(&format!("Reading {input_file_name} ..."));
     let mut aln = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut aln, input_file_name, false);
+    progress("done.\n");
     for seq in &mut aln.seqs {
         for c in &mut seq.char_vec {
             if c.is_ascii_alphabetic() {
@@ -19,10 +21,21 @@ pub fn cmd_strip_anchors(input_file_name: &str, output_file_name: &str) -> uint 
     }
 
     let seq_count = aln.seqs.len() as uint;
-    assert!(seq_count > 0);
-    assert!(multi_sequence_is_aligned(&aln));
+    if seq_count == 0 {
+        myassertfail("SeqCount > 0", "strip_anchors.cpp", 15);
+    }
     let col_count = multi_sequence_get_col_count(&aln);
-    assert!(col_count > 0);
+    for seq in &aln.seqs {
+        if seq.char_vec.len() != col_count as usize {
+            die(&format!(
+                "MSA not aligned, seq lengths {col_count}, {}",
+                seq.char_vec.len()
+            ));
+        }
+    }
+    if col_count == 0 {
+        myassertfail("ColCount > 0", "strip_anchors.cpp", 16);
+    }
 
     let seq0 = &aln.seqs[0].char_vec;
     let mut anchor_str = Vec::with_capacity(col_count as usize);
@@ -37,8 +50,11 @@ pub fn cmd_strip_anchors(input_file_name: &str, output_file_name: &str) -> uint 
         }
     }
 
+    progress_log(&format!("{anchor_count} anchors\n"));
+
     let mut out = String::new();
     for seq_index in 0..seq_count {
+        let _ = progress_step(seq_index, seq_count, "Converting");
         let seq = &aln.seqs[seq_index as usize];
         out.push_str(&format!(">{}\n", seq.label));
 
@@ -48,7 +64,13 @@ pub fn cmd_strip_anchors(input_file_name: &str, output_file_name: &str) -> uint 
             let c = seq.char_vec[col as usize];
             if a.is_ascii_digit() {
                 if c != a {
-                    panic!("Mis-aligned anchor");
+                    let anchor: String = anchor_str.iter().collect();
+                    let row: String = seq.char_vec.iter().collect();
+                    log("\n");
+                    log(&format!(">{}\n", seq.label));
+                    log(&format!("AnchorStr {anchor}\n"));
+                    log(&format!("      Seq {row}\n"));
+                    die("Mis-aligned anchor");
                 }
             } else {
                 seq_str.push(c);
@@ -58,8 +80,6 @@ pub fn cmd_strip_anchors(input_file_name: &str, output_file_name: &str) -> uint 
         out.push('\n');
     }
 
-    if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, out).expect("failed to write strip anchors output");
-    }
+    write_output_file(output_file_name, &out);
     anchor_count
 }

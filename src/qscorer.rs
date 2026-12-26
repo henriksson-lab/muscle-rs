@@ -2,6 +2,28 @@
 #[allow(unused_imports)]
 use crate::*;
 
+/// C++ `opt(bysequence)`, consulted by `QScorer::Run` / `CmpRefMSAs`.
+static QSCORER_BYSEQUENCE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Publishes the `-bysequence` command-line flag for QScorer runs.
+pub fn set_qscorer_bysequence(on: bool) {
+    QSCORER_BYSEQUENCE.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Returns the `-bysequence` flag (C++ `opt(bysequence)`).
+pub fn qscorer_bysequence() -> bool {
+    let on = QSCORER_BYSEQUENCE.load(std::sync::atomic::Ordering::Relaxed);
+    if on {
+        set_cmd_opt_used("bysequence");
+    }
+    on
+}
+
+/// C++ `MSA::GetUngappedSeqStr`: gaps removed, letters upper-cased.
+fn ungapped_upper(seq: &Sequence) -> String {
+    q_scorer2_strip_gaps(&sequence_get_seq_as_string(seq)).to_ascii_uppercase()
+}
+
 #[derive(Clone, Debug)]
 pub struct QScorer {
     pub name: String,
@@ -135,9 +157,10 @@ pub fn q_scorer_init_ref_labels_bysequence(qs: &mut QScorer) {
     let ref_msa = qs.ref_msa.as_ref().expect("QScorer ref not set");
     for (ref_seq_index, seq) in ref_msa.seqs.iter().enumerate() {
         let label = seq.label.clone();
-        qs.ref_labels.push(label);
-        let unseq = q_scorer2_strip_gaps(&sequence_get_seq_as_string(seq));
+        qs.ref_labels.push(label.clone());
+        let unseq = ungapped_upper(seq);
         if qs.ref_seq_to_seq_index.contains_key(&unseq) {
+            warning(&format!("Dupe seq >{label} in ref MSA"));
             continue;
         }
         qs.ref_seq_to_seq_index.insert(unseq, ref_seq_index as uint);
@@ -152,11 +175,15 @@ pub fn q_scorer_init_ref_to_test_bysequence(qs: &mut QScorer) {
     qs.ref_seq_index_to_test_seq_index = vec![uint::MAX; ref_seq_count];
     for (test_seq_index, seq) in test_msa.seqs.iter().enumerate() {
         let label = seq.label.clone();
-        let unseq = q_scorer2_strip_gaps(&sequence_get_seq_as_string(seq));
+        let unseq = ungapped_upper(seq);
         let Some(ref_seq_index) = qs.ref_seq_to_seq_index.get(&unseq).copied() else {
+            warning(&format!("Test seq not in ref >{label}"));
             continue;
         };
         assert!((ref_seq_index as usize) < ref_seq_count);
+        if qs.ref_seq_index_to_test_seq_index[ref_seq_index as usize] != uint::MAX {
+            warning(&format!("Ref seq found twice in test MSA >{label}"));
+        }
         qs.ref_seq_index_to_test_seq_index[ref_seq_index as usize] = test_seq_index as uint;
         qs.labels.push(label);
         qs.ref_seq_indexes.push(ref_seq_index);
@@ -174,7 +201,7 @@ pub fn q_scorer_init_ref_labels(qs: &mut QScorer) {
     for (ref_seq_index, seq) in ref_msa.seqs.iter().enumerate() {
         let label = seq.label.clone();
         if qs.ref_label_to_seq_index.contains_key(&label) {
-            panic!("Dupe ref label >{label}");
+            die(&format!("Dupe ref label >{label}"));
         }
         qs.ref_labels.push(label.clone());
         qs.ref_label_to_seq_index
@@ -194,6 +221,9 @@ pub fn q_scorer_init_ref_to_test(qs: &mut QScorer) {
             continue;
         };
         assert!((ref_seq_index as usize) < ref_seq_count);
+        if qs.ref_seq_index_to_test_seq_index[ref_seq_index as usize] != uint::MAX {
+            warning(&format!("Ref label found twice in test MSA >{label}"));
+        }
         qs.ref_seq_index_to_test_seq_index[ref_seq_index as usize] = test_seq_index as uint;
         qs.labels.push(label);
         qs.ref_seq_indexes.push(ref_seq_index);
@@ -225,7 +255,11 @@ pub fn q_scorer_init_col_pos_vecs1(qs: &mut QScorer, i: uint) {
     qs.pos_to_test_col_vec[i as usize] = msa_get_pos_to_col(test_msa, test_seq_index);
     let ref_ungapped_length = qs.pos_to_ref_col_vec[i as usize].len();
     let test_ungapped_length = qs.pos_to_test_col_vec[i as usize].len();
-    assert_eq!(ref_ungapped_length, test_ungapped_length);
+    if ref_ungapped_length != test_ungapped_length {
+        die(&format!(
+            "Seq lengths differ ref={ref_ungapped_length}, test={test_ungapped_length} >{label}"
+        ));
+    }
 
     qs.ref_col_to_pos_vec[i as usize] = msa_get_col_to_pos(ref_msa, ref_seq_index);
     qs.test_col_to_pos_vec[i as usize] = msa_get_col_to_pos(test_msa, test_seq_index);
@@ -257,7 +291,7 @@ pub fn q_scorer_init_col_pos_vecs1(qs: &mut QScorer, i: uint) {
             let ref_char = ref_msa.seqs[ref_seq_index as usize].char_vec[ref_col as usize];
             assert!(!matches!(test_char, '-' | '.') && !matches!(ref_char, '-' | '.'));
             if test_char.to_ascii_uppercase() != ref_char.to_ascii_uppercase() {
-                panic!("Sequences differ pos {pos} test {test_char} ref {ref_char} >{label}");
+                die(&format!("Sequences differ pos {pos} test {test_char} ref {ref_char} >{label}"));
             }
             qs.ref_col_to_test_col_vec[i as usize][ref_col as usize] = test_col;
         }
@@ -269,7 +303,7 @@ pub fn q_scorer_init_col_pos_vecs1(qs: &mut QScorer, i: uint) {
 pub fn q_scorer_init_col_pos_vecs(qs: &mut QScorer) {
     let n = qs.ref_seq_indexes.len();
     if n == 0 {
-        panic!("No matches to ref found in test MSA {}", qs.name);
+        die(&format!("No matches to ref found in test MSA {}", qs.name));
     }
     qs.pos_to_test_col_vec.clear();
     qs.pos_to_ref_col_vec.clear();
@@ -308,7 +342,7 @@ pub fn q_scorer_init_ref_ungapped_counts(qs: &mut QScorer) {
     let ref_msa = qs.ref_msa.as_ref().expect("QScorer ref not set");
     qs.ref_aligned_col_count = qs.ref_cols.len() as uint;
     if qs.ref_aligned_col_count == 0 {
-        panic!("Qscorer: No upper case columns in ref");
+        die("Qscorer: No upper case columns in ref");
     }
 
     qs.ref_ungapped_counts.clear();
@@ -425,7 +459,7 @@ pub fn q_scorer_run_l337(
     test: &MultiSequence,
     ref_msa: &MultiSequence,
 ) {
-    let _ = q_scorer_run_l346(qs, name, test, ref_msa, false);
+    let _ = q_scorer_run_l346(qs, name, test, ref_msa, qscorer_bysequence());
 }
 
 /// Full QScorer pipeline: initialise lookups, score columns and populate the
@@ -452,6 +486,7 @@ pub fn q_scorer_run_l346(
         q_scorer_init_ref_to_test(qs);
     }
     if qs.ref_seq_indexes.is_empty() {
+        warning(&format!("No ref matches to {name}"));
         return false;
     }
     q_scorer_init_col_pos_vecs(qs);
@@ -576,7 +611,7 @@ pub fn q_scorer_cmp_ref_ms_as(
     let n = qs.ref_seq_indexes.len();
     assert_eq!(qs.test_seq_indexes.len(), n);
     if n == 0 {
-        panic!("No matched sequences/labels {name}");
+        die(&format!("No matched sequences/labels {name}"));
     }
 
     let mut ref_col_to_count = std::collections::BTreeMap::<uint, uint>::new();
@@ -586,6 +621,10 @@ pub fn q_scorer_cmp_ref_ms_as(
         if !qs.test_col_is_aligned[test_col as usize] {
             continue;
         }
+        // Upstream never clears RefColToCount between test columns, so counts
+        // accumulate across the whole MSA and Q can exceed 1 (then asserts in
+        // cmd_cmp_ref_msas). Count per test column, as intended.
+        ref_col_to_count.clear();
         let mut m = 0;
         let mut best_n = 0;
         let mut best_ref_col = uint::MAX;

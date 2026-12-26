@@ -62,6 +62,8 @@ pub fn cmd_colscore_efa(
 
     let mut out = String::new();
     out.push_str(&format!("meantc\t{mean_tc:.4}\n"));
+    progress_log(&format!("Mean TC {mean_tc:.4}\n"));
+    progress_log("Bins ");
     for bin in 0..=MAXBIN {
         let count = bin_to_count[bin];
         let correct_count = bin_to_correct_count[bin];
@@ -71,9 +73,11 @@ pub fn cmd_colscore_efa(
             p = f64::from(correct_count) / f64::from(count);
         }
         out.push_str(&format!("bin\t{bin}\t{count}\t{correct_count}\t{p:.4}\n"));
+        progress_log(&format!(" {p:.2}"));
     }
+    progress_log("\n");
     if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, &out).expect("failed to write colscore_efa output");
+        write_output_file(output_file_name, &out);
     }
     out
 }

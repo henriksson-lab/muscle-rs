@@ -115,9 +115,14 @@ pub fn cmd_efastats(
         out.push_str(&format!("  {name}\n"));
     }
 
+    progress_log(&out);
+    let summary_start = out.len();
     ccs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
     let median_cc = ccs[msa_count as usize / 2];
 
+    let mut summary_log = format!(
+        "@SUMMARY input={input_file_name} D_LP={d_letter_pairs:.4} D_Cols={d_columns:.4} CC={median_cc:.4}"
+    );
     out.push_str(&format!(
         "{seq_count} seqs, {msa_count} MSAs, avg cols {avg_cols:.1}, D_LP {}, D_Cols {}, CC {}",
         format_g3(d_letter_pairs),
@@ -134,7 +139,11 @@ pub fn cmd_efastats(
         let e_lp = 1.0 - median_q;
         let e_cols = 1.0 - median_tc;
         out.push_str(&format!(" E_LP {e_lp:.4}, E_Cols {e_cols:.4}"));
+        summary_log.push_str(&format!(" E_LP={e_lp:.4} E_Cols={e_cols:.4}"));
     }
     out.push('\n');
+    summary_log.push('\n');
+    progress(&out[summary_start..]);
+    log(&summary_log);
     out
 }

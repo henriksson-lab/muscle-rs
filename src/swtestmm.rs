@@ -133,6 +133,10 @@ pub fn cmd_swtestmm() -> String {
         |s, lo_a, lo_b, path| s_wer_simple_masm_mega_sw(s, gap_open, gap_ext, lo_a, lo_b, path),
         |_lo_a, _lo_b, _path| 0.0,
     );
-    out.push_str(&sw_tester_stats(&st));
+    // C++: SWTester run details go to Log(), Stats() uses ProgressLog().
+    log(&out);
+    let stats = sw_tester_stats(&st);
+    progress_log(&stats);
+    out.push_str(&stats);
     out
 }

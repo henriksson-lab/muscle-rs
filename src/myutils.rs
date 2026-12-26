@@ -249,6 +249,46 @@ pub fn stdio_file_exists(file_name: &str) -> bool {
     std::fs::metadata(file_name).is_ok()
 }
 
+/// Formats `v` like C `printf("%.<precision>g")`.
+pub fn format_c_g(v: f64, precision: usize) -> String {
+    let p = precision.max(1) as i32;
+    if v.is_nan() {
+        return "nan".to_string();
+    }
+    if v.is_infinite() {
+        return if v > 0.0 { "inf" } else { "-inf" }.to_string();
+    }
+    if v == 0.0 {
+        return if v.is_sign_negative() { "-0" } else { "0" }.to_string();
+    }
+    fn trim(s: &str) -> &str {
+        if s.contains('.') {
+            s.trim_end_matches('0').trim_end_matches('.')
+        } else {
+            s
+        }
+    }
+    // Decimal exponent after rounding to p significant digits.
+    let e_form = format!("{:.*e}", (p - 1) as usize, v);
+    let (mant, exp) = e_form.split_once('e').unwrap();
+    let x: i32 = exp.parse().unwrap();
+    if x < -4 || x >= p {
+        let sign = if x < 0 { '-' } else { '+' };
+        format!("{}e{sign}{:02}", trim(mant), x.abs())
+    } else {
+        trim(&format!("{:.*}", (p - 1 - x) as usize, v)).to_string()
+    }
+}
+
+/// C++ `GetPct(x, y)`: 100*x/y, 0 when y == 0.
+pub fn get_pct(x: f64, y: f64) -> f64 {
+    if y == 0.0 {
+        0.0
+    } else {
+        100.0 * x / y
+    }
+}
+
 /// Aborts with a formatted assertion-failure message.
 #[track_caller]
 pub fn myassertfail(exp: &str, file: &str, line: uint) -> ! {
@@ -380,14 +420,44 @@ pub fn read_dir_l291(dir_name: &str) -> Vec<String> {
     file_names
 }
 
-/// Opens `file_name` for reading or panics if it cannot be opened.
+/// The C `strerror()` text of an I/O error (Rust appends " (os error N)").
+pub fn io_error_strerror(e: &std::io::Error) -> String {
+    let text = e.to_string();
+    match text.rfind(" (os error ") {
+        Some(i) => text[..i].to_string(),
+        None => text,
+    }
+}
+
+/// Writes a whole output file like C++ `CreateStdioFile` + writes: a no-op for
+/// an empty name, `Die("Cannot create ...")` when the file cannot be written.
+#[track_caller]
+pub fn write_output_file(file_name: &str, contents: &str) {
+    if file_name.is_empty() {
+        return;
+    }
+    if let Err(e) = std::fs::write(file_name, contents) {
+        die(&format!(
+            "Cannot create {file_name}, errno={} {}",
+            e.raw_os_error().unwrap_or(0),
+            io_error_strerror(&e)
+        ));
+    }
+}
+
+/// Opens `file_name` for reading or dies if it cannot be opened.
 #[track_caller]
 pub fn open_stdio_file(file_name: &str) -> std::fs::File {
     if file_name.is_empty() {
-        panic!("Missing input file name");
+        die("Missing input file name");
     }
-    let f = std::fs::File::open(file_name)
-        .unwrap_or_else(|e| panic!("Cannot open {file_name}, errno={:?} {e}", e.raw_os_error()));
+    let f = std::fs::File::open(file_name).unwrap_or_else(|e| {
+        die(&format!(
+            "Cannot open {file_name}, errno={} {}",
+            e.raw_os_error().unwrap_or(0),
+            io_error_strerror(&e)
+        ))
+    });
     FILE_TO_FILE_NAME
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -408,10 +478,11 @@ pub fn create_stdio_file(file_name: &str) -> Option<std::fs::File> {
         .truncate(true)
         .open(file_name)
         .unwrap_or_else(|e| {
-            panic!(
-                "Cannot create {file_name}, errno={:?} {e}",
-                e.raw_os_error()
-            )
+            die(&format!(
+                "Cannot create {file_name}, errno={} {}",
+                e.raw_os_error().unwrap_or(0),
+                io_error_strerror(&e)
+            ))
         });
     FILE_TO_FILE_NAME
         .lock()
@@ -2664,6 +2735,15 @@ pub fn randu64() -> uint64 {
 #[track_caller]
 pub fn set_pending_rand_seed(seed: Option<uint>) {
     *PENDING_RAND_SEED.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = seed;
+}
+
+/// Returns the RandInt32 PRNG to its never-initialised state, as at process
+/// start, so the next draw re-seeds from `-randseed` (default 1).
+pub fn reset_rand_state_to_uninit() {
+    let mut state = RAND_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    state.init_done = false;
+    state.slcg_state = 1;
+    state.x = [0; 5];
 }
 
 /// Resets the PRNG state to `seed`.

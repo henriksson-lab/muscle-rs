@@ -2,7 +2,30 @@ use crate::*;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-static API_LOCK: Mutex<()> = Mutex::new(());
+/// Serializes every in-process MUSCLE run (builder and `main_with_args`):
+/// the translated core keeps C++ process-global state.
+pub(crate) static API_LOCK: Mutex<()> = Mutex::new(());
+
+/// Restores the process-global state that a fresh C++ `muscle` process starts
+/// with, so repeated in-process runs are independent of earlier ones.
+pub(crate) fn reset_process_globals() {
+    // C++ never calls srand(): libc rand() starts from seed 1 in each process.
+    libc_srand(1);
+    reset_rand_state_to_uninit();
+    set_pending_rand_seed(None);
+    set_perturb_seed(None);
+    set_guidetreeout_path(None);
+    set_hmmin_path(None);
+    set_hmmout_path(None);
+    set_hmm_cmd_line_update(None, None, None, None, None, None);
+    set_randomchaintree_enabled(false);
+    set_qscorer_bysequence(false);
+    set_log_file_name("");
+    set_quiet(false);
+    progress_prefix(true);
+    *FASTA_UPPER.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = true;
+    reset_cmd_opt_state();
+}
 
 /// High-level library entry point for MUSCLE alignment.
 ///
@@ -183,10 +206,10 @@ fn run_alignment(
     input_seqs: &mut MultiSequence,
     builder: &MuscleBuilder,
 ) -> Result<String, MuscleError> {
+    reset_process_globals();
     set_die_process_exit_enabled(false);
     set_quiet(builder.quiet);
     set_perturb_seed(builder.perturb_seed);
-    reset_cmd_opt_state();
     {
         let mut argv = G_ARGV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         argv.clear();

@@ -10,11 +10,19 @@ unsafe extern "C" {
     /// byte-for-byte. No `srand` is ever called by MUSCLE, so we get the
     /// deterministic default seed sequence.
     fn rand() -> std::ffi::c_int;
+    fn srand(seed: std::ffi::c_uint);
 }
 
 /// Thin wrapper around libc `rand()` so callers don't need `unsafe`.
 pub fn libc_rand() -> uint {
     (unsafe { rand() }) as uint
+}
+
+/// Reseeds libc `rand()`. C++ never calls `srand`, so a fresh process starts
+/// from the default seed 1; library entry points call `libc_srand(1)` so each
+/// run sees the same stream as a fresh C++ process.
+pub fn libc_srand(seed: uint) {
+    unsafe { srand(seed as std::ffi::c_uint) }
 }
 
 /// One MPCFlat refinement iteration: randomly bipartition seqs, project, and re-align the two MSAs.

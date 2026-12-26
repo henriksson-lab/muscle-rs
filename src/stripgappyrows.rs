@@ -13,9 +13,17 @@ pub fn cmd_strip_gappy_rows(
     let aln = msa_from_fasta_file_l95(input_file_name);
     let seq_count = aln.seqs.len() as uint;
     let col_count = multi_sequence_get_col_count(&aln);
+    progress_log(&format!(
+        "{seq_count} seqs, {col_count} cols, max gaps {max_gap_fract:.4}\n"
+    ));
     let mut discard_count = 0_u32;
     let mut out = String::new();
-    for seq in &aln.seqs {
+    for (seq_index, seq) in aln.seqs.iter().enumerate() {
+        let _ = progress_step(
+            seq_index as uint,
+            seq_count,
+            &format!("Writing {output_file_name}"),
+        );
         let mut gap_count = 0_u32;
         for &c in &seq.char_vec {
             if c == '-' || c == '.' {
@@ -31,8 +39,10 @@ pub fn cmd_strip_gappy_rows(
         out.push_str(&seq_to_fasta_l2561(&seq_string, &seq.label));
     }
     assert!(discard_count <= seq_count);
-    if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, out).expect("failed to write strip_gappy_rows output");
-    }
+    write_output_file(output_file_name, &out);
+    progress_log(&format!(
+        "Discarded {discard_count} / {seq_count} seqs ({:.1}%)\n",
+        get_pct(discard_count as f64, seq_count as f64)
+    ));
     discard_count
 }

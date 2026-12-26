@@ -53,7 +53,7 @@ pub fn cmd_qscoredir(
         let test_file_name = format!("{test_dir}{name}");
         let ref_file_name = format!("{ref_dir}{name}");
         if !stdio_file_exists(&test_file_name) {
-            log(&warning(&format!("Not found {test_file_name}")));
+            warning(&format!("Not found {test_file_name}"));
             continue;
         }
         n += 1;
@@ -65,7 +65,7 @@ pub fn cmd_qscoredir(
             max_gap_fract,
             ..QScorer::default()
         };
-        let ok = q_scorer_run_l346(&mut qs, name, &test, &ref_msa, false);
+        let ok = q_scorer_run_l346(&mut qs, name, &test, &ref_msa, qscorer_bysequence());
         if ok {
             m += 1;
             out.push_str(&format!("set={name}\tq={:.4}\ttc={:.4}\n", qs.q, qs.tc));

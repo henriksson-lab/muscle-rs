@@ -10,9 +10,15 @@ pub fn cmd_core_blocks(
     min_block_length: uint,
     min_block_seqs: uint,
 ) -> String {
+    // Upstream writes to CreateStdioFile("") == NULL and crashes without
+    // -output; fail cleanly instead.
+    if output_file_name.is_empty() {
+        die("Must set -output");
+    }
     let aln = msa_from_fasta_file_l95(msa_file_name);
     let seq_count = aln.seqs.len() as uint;
     let col_count = multi_sequence_get_col_count(&aln);
+    progress_log(&format!("{seq_count} seqs, {col_count} cols\n"));
 
     let mut ungapped_mx = vec![vec![false; col_count as usize]; seq_count as usize];
     for seq_idx in 0..seq_count {
@@ -22,6 +28,7 @@ pub fn cmd_core_blocks(
     }
 
     let blocks = greedy_rects(&ungapped_mx, min_block_length as i32, min_block_seqs as i32);
+    progress_log(&format!("{} blocks\n", blocks.len()));
     let mut out = String::new();
     out.push_str(&format!("core_blocks\t{}\n", blocks.len()));
     for (block_idx, r) in blocks.iter().enumerate() {
@@ -39,8 +46,6 @@ pub fn cmd_core_blocks(
         }
     }
 
-    if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, &out).expect("failed to write core_blocks output");
-    }
+    write_output_file(output_file_name, &out);
     out
 }

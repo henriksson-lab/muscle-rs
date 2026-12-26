@@ -48,7 +48,7 @@ pub fn cmd_cmp_ref_msas(
         max_gap_fract,
         ..QScorer::default()
     };
-    q_scorer_cmp_ref_ms_as(&mut qs, &name, &test, &ref_msa, false);
+    q_scorer_cmp_ref_ms_as(&mut qs, &name, &test, &ref_msa, qscorer_bysequence());
 
     let nc = qs.ref_msas_compared_col_count;
     let mut out = format!(
