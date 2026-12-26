@@ -9653,6 +9653,7 @@ fn sweeper_and_tree_label_helpers_match_cpp_logic() {
     ));
     set_log_file_name(spatter_loop_log_file.to_str().unwrap());
     reset_rand(1);
+    let mut explore_stdout = String::new();
     let explore_fev = sweeper_explore_spatter(
         &mut explore_s,
         &[vec![2.0], vec![1.0]],
@@ -9662,8 +9663,11 @@ fn sweeper_and_tree_label_helpers_match_cpp_logic() {
         1,
         0.5,
         |_s, values| (values[0] as f64, values[0] as f64),
+        |text| explore_stdout.push_str(text),
     );
     set_log_file_name("");
+    assert!(explore_stdout.starts_with("\nIter 1 failed 0/1 scoredrop=1 paramdist=0.1  p+0\n"));
+    assert!(explore_stdout.ends_with("\nConverged, max failed iters\n"));
     assert_eq!(explore_s.spatter_seed_indexes, vec![0, 1]);
     assert_eq!(explore_s.spatter_tries_per_iter, 1);
     assert_eq!(explore_s.spatter_failed_iter_count, 1);
@@ -15904,6 +15908,11 @@ fn sweep_specs_and_gap_stripping_match_cpp_logic() {
         &mut top_tc,
         Some(3),
         |ap| {
+            let _ = m3_aln_params_set_from_cmd_line(
+                ap, false, false, None, None, None, None, None, None, None, None, None,
+            );
+        },
+        |ap| {
             assert_eq!(ap.gap_open, -7.0);
             assert_eq!(ap.center, 0.3);
             (0.25, 0.75)
@@ -15912,7 +15921,8 @@ fn sweep_specs_and_gap_stripping_match_cpp_logic() {
     assert_eq!(ap.tree_iters, 3);
     assert_eq!((q, tc), (0.25, 0.75));
     assert_eq!(top_score, 0.75);
-    assert!(log.starts_with("gapopen=      -7 center=     0.3"));
+    assert!(log.contains("  gapopen=      -7 center=     0.3"));
+    assert_ne!(log.find("gapopen="), Some(0));
     assert!(log.contains("<<"));
 
     let mut spatter_ap = M3AlnParams::default();
@@ -15967,6 +15977,11 @@ fn sweep_specs_and_gap_stripping_match_cpp_logic() {
         Some(62),
         None,
         Some(2),
+        |ap| {
+            let _ = m3_aln_params_set_from_cmd_line(
+                ap, false, false, None, None, None, None, None, None, None, None, None,
+            );
+        },
         |ap, ref_name, input, ref_msa, q2| {
             if sweep_calls.len() == 1 {
                 let partial_fev = std::fs::read_to_string(&sweep_fev).unwrap();
@@ -15997,7 +16012,9 @@ fn sweep_specs_and_gap_stripping_match_cpp_logic() {
     assert!(!sweep_calls[0].3);
     assert_eq!(sweep_calls[0].6, 2);
     assert!(saw_streamed_sweep_fev);
-    assert!(sweep_log.contains("Top params:"));
+    // LogTop goes to the log file only, not stdout.
+    assert!(!sweep_log.contains("Top params:"));
+    assert!(sweep_log.contains("gapopen="));
     assert_eq!(std::fs::read_to_string(&sweep_fev).unwrap(), sweep_fev_text);
     std::fs::remove_dir_all(&sweep_root).unwrap();
 
@@ -16029,6 +16046,11 @@ fn sweep_specs_and_gap_stripping_match_cpp_logic() {
             1,
             1,
             0.5,
+            |ap| {
+                let _ = m3_aln_params_set_from_cmd_line(
+                    ap, false, false, None, None, None, None, None, None, None, None, None,
+                );
+            },
             |ap, _ref_name, _input, _ref_msa, _q2| {
                 assert!(get_quiet());
                 if spatter_calls == 1 {
@@ -16053,8 +16075,10 @@ fn sweep_specs_and_gap_stripping_match_cpp_logic() {
     assert_eq!(spatter_s2.param_names, vec!["gapopen", "center"]);
     assert!(saw_streamed_spatter_output1);
     assert!(saw_streamed_spatter_fev);
-    assert!(spatter_log.contains("Warmup done"));
-    assert!(spatter_log.contains("Top params:"));
+    // "Warmup done" is ProgressLog and LogTop is log-only: neither on stdout.
+    assert!(!spatter_log.contains("Warmup done"));
+    assert!(!spatter_log.contains("Top params:"));
+    assert!(spatter_log.contains("\nIter 1 failed 0/1 scoredrop=0.04 paramdist=1"));
     assert!(spatter_log.contains("  gapopen="));
     assert_ne!(spatter_log.find("gapopen="), Some(0));
     assert_eq!(
@@ -17138,7 +17162,7 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
         linkage: "min".to_string(),
         tree_iters: 1,
         kmer_dist: "66".to_string(),
-        min_std_rand: 1,
+        min_std_rand: std::cell::Cell::new(1),
         ..M3AlnParams::default()
     };
     m3_aln_params_set_blosum(&mut ap, 62, 0, f32::MAX, f32::MAX, 0, 0.0, 0.0, 0.0);
@@ -17175,7 +17199,7 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
     ));
     set_log_file_name(m3_params_log_file.to_str().unwrap());
     let mut logged_ap = M3AlnParams {
-        min_std_rand: 1,
+        min_std_rand: std::cell::Cell::new(1),
         ..M3AlnParams::default()
     };
     let logged_blosum = m3_aln_params_set_blosum_with_log(
@@ -17192,7 +17216,7 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
     )
     .unwrap();
     let mut logged_mx_ap = M3AlnParams {
-        min_std_rand: 1,
+        min_std_rand: std::cell::Cell::new(1),
         ..M3AlnParams::default()
     };
     let logged_update =
@@ -17212,7 +17236,7 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
         linkage: "min".to_string(),
         tree_iters: 1,
         kmer_dist: "66".to_string(),
-        min_std_rand: 1,
+        min_std_rand: std::cell::Cell::new(1),
         ..M3AlnParams::default()
     };
     m3_aln_params_update_mx(&mut ap2, &mx, -3.0, 0.5);
@@ -17220,7 +17244,7 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
     assert_eq!(ap2.subst_mx_letter[0][1], 2.5);
     assert!(ap2.ready);
     m3_aln_params_init_perturb(&mut ap2, 5);
-    assert_eq!(m3_aln_params_get_rand(&mut ap2), 241355);
+    assert_eq!(m3_aln_params_get_rand(&ap2), 241355);
     let mut x = 10.0;
     m3_aln_params_perturb1_l17(&mut ap2, &mut x, 0.5);
     assert_ne!(x, 10.0);
@@ -17232,7 +17256,7 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
         gap_open: -4.0,
         center: 0.2,
         subst_mx_letter: subst,
-        min_std_rand: 1,
+        min_std_rand: std::cell::Cell::new(1),
         ..M3AlnParams::default()
     };
     m3_aln_params_perturb_my_params(&mut ap3);
@@ -17241,12 +17265,12 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
     assert_ne!(ap3.gap_open, -4.0);
     let mut dist_mx = vec![vec![0.0, 1.0], vec![1.0, 0.0]];
     m3_aln_params_init_perturb(&mut ap3, 11);
-    m3_aln_params_perturb_dist_mx(&mut ap3, &mut dist_mx);
+    m3_aln_params_perturb_dist_mx(&ap3, &mut dist_mx);
     assert_eq!(dist_mx[0][1], dist_mx[1][0]);
     assert_ne!(dist_mx[0][1], 1.0);
 
     let mut cmd_ap = M3AlnParams {
-        min_std_rand: 1,
+        min_std_rand: std::cell::Cell::new(1),
         ..M3AlnParams::default()
     };
     let cmd_log = m3_aln_params_set_from_cmd_line(
@@ -17294,7 +17318,7 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
     }
     std::fs::write(&subst_file, subst_text).unwrap();
     let mut file_ap = M3AlnParams {
-        min_std_rand: 1,
+        min_std_rand: std::cell::Cell::new(1),
         ..M3AlnParams::default()
     };
     assert!(

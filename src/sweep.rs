@@ -5,7 +5,7 @@ use crate::*;
 /// Evaluate one sweep parameter vector: configure aln params, run the
 /// benchmark, log Q/TC, and update the running best score.
 #[track_caller]
-pub fn sweeper_get_score_l12<FRunBench>(
+pub fn sweeper_get_score_l12<FSetAp, FRunBench>(
     s: &Sweeper,
     param_values: &[f32],
     subst_mx_letter: &[[f32; 20]; 20],
@@ -13,15 +13,17 @@ pub fn sweeper_get_score_l12<FRunBench>(
     top_q: &mut f64,
     top_tc: &mut f64,
     tree_iters: Option<uint>,
+    mut set_from_cmd_line: FSetAp,
     mut run_bench: FRunBench,
 ) -> (M3AlnParams, f64, f64, String)
 where
+    FSetAp: FnMut(&mut M3AlnParams),
     FRunBench: FnMut(&M3AlnParams) -> (f64, f64),
 {
     assert_eq!(param_values.len() as uint, s.param_count);
     let mut gap_open = f32::MAX;
     let mut center = f32::MAX;
-    let mut out = String::new();
+    let mut out = format!("{}  ", get_progress_prefix_c_str());
     let format_g4 = |d: f32| -> String { c_fmt_g(f64::from(d), 4) };
     for param_index in 0..s.param_count {
         let name = &s.param_names[param_index as usize];
@@ -37,21 +39,10 @@ where
         }
     }
 
+    // C++ AP.SetFromCmdLine(false): the caller applies the command-line
+    // options (-linkage, -kmerdist, -perturb, -blosumparamset, ...).
     let mut ap = M3AlnParams::default();
-    let _ = m3_aln_params_set_from_cmd_line(
-        &mut ap,
-        false,
-        false,
-        None,
-        None,
-        None,
-        Some(62),
-        Some(0),
-        None,
-        None,
-        None,
-        None,
-    );
+    set_from_cmd_line(&mut ap);
     m3_aln_params_update_mx(&mut ap, subst_mx_letter, gap_open, center);
     if let Some(tree_iters) = tree_iters {
         ap.tree_iters = tree_iters;
@@ -95,7 +86,7 @@ pub fn parse_grid_spec(spec: &str) -> (Vec<String>, Vec<f32>, Vec<f32>, Vec<f32>
     for (i, spec1) in fields.iter().enumerate() {
         let fields2 = split(spec1, ',');
         if fields2.len() != 5 {
-            panic!("Bad spec1='{}'", spec1);
+            die(&format!("Bad spec1='{spec1}'"));
         }
 
         let name = fields2[0].clone();
@@ -110,8 +101,12 @@ pub fn parse_grid_spec(spec: &str) -> (Vec<String>, Vec<f32>, Vec<f32>, Vec<f32>
         let lo = str_to_float_l1209(&fields2[2], false) as f32;
         let hi = str_to_float_l1209(&fields2[3], false) as f32;
         let size = str_to_uint_l1278(&fields2[4], false);
-        assert!(size > 1);
-        assert!(lo != hi);
+        if size <= 1 {
+            myassertfail("Size > 1", "sweep.cpp", 103);
+        }
+        if lo == hi {
+            myassertfail("Lo != Hi", "sweep.cpp", 104);
+        }
         if lo < hi {
             los.push(lo);
             his.push(hi);
@@ -130,7 +125,7 @@ pub fn parse_grid_spec(spec: &str) -> (Vec<String>, Vec<f32>, Vec<f32>, Vec<f32>
 /// CLI entry point for `sweep`: run a grid (and optional anchor) search
 /// over alignment parameters against a benchmark.
 #[track_caller]
-pub fn cmd_sweep<FRunCase>(
+pub fn cmd_sweep<FSetAp, FRunCase>(
     input_file_name: &str,
     ref_dir: &str,
     grid_spec: &str,
@@ -138,37 +133,11 @@ pub fn cmd_sweep<FRunCase>(
     blosum_pct: Option<uint>,
     subst_mx_file_name: Option<&str>,
     tree_iters: Option<uint>,
+    mut set_from_cmd_line: FSetAp,
     mut run_case: FRunCase,
 ) -> (Sweeper, Bench, String, String)
 where
-    FRunCase: FnMut(&M3AlnParams, &str, &MultiSequence, &MultiSequence, bool) -> (f64, f64),
-{
-    with_quiet(true, || {
-        cmd_sweep_quiet(
-            input_file_name,
-            ref_dir,
-            grid_spec,
-            fev_file_name,
-            blosum_pct,
-            subst_mx_file_name,
-            tree_iters,
-            &mut run_case,
-        )
-    })
-}
-
-#[track_caller]
-fn cmd_sweep_quiet<FRunCase>(
-    input_file_name: &str,
-    ref_dir: &str,
-    grid_spec: &str,
-    fev_file_name: &str,
-    blosum_pct: Option<uint>,
-    subst_mx_file_name: Option<&str>,
-    tree_iters: Option<uint>,
-    mut run_case: FRunCase,
-) -> (Sweeper, Bench, String, String)
-where
+    FSetAp: FnMut(&mut M3AlnParams),
     FRunCase: FnMut(&M3AlnParams, &str, &MultiSequence, &MultiSequence, bool) -> (f64, f64),
 {
     let (names, goods, los, his, sizes) = parse_grid_spec(grid_spec);
@@ -186,13 +155,51 @@ where
     let mut bench = Bench::default();
     bench_load(&mut bench, input_file_name, &ref_dir);
 
+    // C++ sets opt_quiet only after Bench::Load (sweep.cpp:142), so the
+    // "Reading N MSAs" progress is still shown.
+    with_quiet(true, || {
+        cmd_sweep_quiet(
+            bench,
+            &names,
+            &goods,
+            &los,
+            &his,
+            &sizes,
+            &subst_mx_letter,
+            fev_file_name,
+            tree_iters,
+            &mut set_from_cmd_line,
+            &mut run_case,
+        )
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+#[track_caller]
+fn cmd_sweep_quiet<FSetAp, FRunCase>(
+    mut bench: Bench,
+    names: &[String],
+    goods: &[f32],
+    los: &[f32],
+    his: &[f32],
+    sizes: &[uint],
+    subst_mx_letter: &[[f32; 20]; 20],
+    fev_file_name: &str,
+    tree_iters: Option<uint>,
+    mut set_from_cmd_line: FSetAp,
+    mut run_case: FRunCase,
+) -> (Sweeper, Bench, String, String)
+where
+    FSetAp: FnMut(&mut M3AlnParams),
+    FRunCase: FnMut(&M3AlnParams, &str, &MultiSequence, &MultiSequence, bool) -> (f64, f64),
+{
     let mut s = Sweeper {
         grid_counter: uint::MAX,
         grid_count: uint::MAX,
         spatter_iter: uint::MAX,
         ..Sweeper::default()
     };
-    sweeper_set_param_names(&mut s, &names);
+    sweeper_set_param_names(&mut s, names);
     if !fev_file_name.is_empty() {
         sweeper_set_fev(&mut s, fev_file_name);
     }
@@ -206,12 +213,13 @@ where
     if !goods.is_empty() {
         let (ap, q, tc, score_log) = sweeper_get_score_l12(
             &s,
-            &goods,
-            &subst_mx_letter,
+            goods,
+            subst_mx_letter,
             &mut top_score,
             &mut top_q,
             &mut top_tc,
             tree_iters,
+            &mut set_from_cmd_line,
             |ap| {
                 bench_run(&mut bench, ap, false, &mut run_case);
                 (bench.mean_q, bench.mean_tc)
@@ -219,22 +227,23 @@ where
         );
         let _ = ap;
         log.push_str(&score_log);
-        fev.push_str(&sweeper_run1(&mut s, &goods, q, tc));
+        fev.push_str(&sweeper_run1(&mut s, goods, q, tc));
     }
 
     let grid_fev = {
         let bench_ptr = &mut bench;
         let run_case_ref = &mut run_case;
         let log_ref = &mut log;
-        sweeper_explore_grid(&mut s, &los, &his, &sizes, |s, values| {
+        sweeper_explore_grid(&mut s, los, his, sizes, |s, values| {
             let (_ap, q, tc, score_log) = sweeper_get_score_l12(
                 s,
                 values,
-                &subst_mx_letter,
+                subst_mx_letter,
                 &mut top_score,
                 &mut top_q,
                 &mut top_tc,
                 tree_iters,
+                &mut set_from_cmd_line,
                 |ap| {
                     bench_run(bench_ptr, ap, false, &mut *run_case_ref);
                     (bench_ptr.mean_q, bench_ptr.mean_tc)
@@ -245,7 +254,8 @@ where
         })
     };
     fev.push_str(&grid_fev);
-    log.push_str(&sweeper_log_top(&s, 10));
+    // C++ S.LogTop() writes to the log file only.
+    let _ = sweeper_log_top(&s, 10);
 
     (s, bench, log, fev)
 }

@@ -59,6 +59,12 @@ pub fn bench_load_q2(b: &mut Bench, file_name: &str, fa_dir: &str, ref_dir: &str
         let ref_name = &b.ref_names[ref_index];
         let ref_file_name = format!("{ref_dir}{ref_name}");
 
+        let _ = progress_step(
+            ref_index as uint,
+            ref_count as uint,
+            &format!("Reading {ref_count} refs"),
+        );
+
         let mut ref_msa = MultiSequence {
             dupe_labels_ok: true,
             ..MultiSequence::default()
@@ -85,6 +91,12 @@ pub fn bench_load(b: &mut Bench, file_name: &str, ref_dir: &str) {
     for msa_index in 0..msa_count {
         let ref_name = &b.ref_names[msa_index];
         let ref_file_name = format!("{ref_dir}{ref_name}");
+
+        let _ = progress_step(
+            msa_index as uint,
+            msa_count as uint,
+            &format!("Reading {msa_count} MSAs"),
+        );
 
         let mut ref_msa = MultiSequence::default();
         multi_sequence_load_mfa_l8(&mut ref_msa, &ref_file_name, false);
@@ -117,7 +129,9 @@ pub fn bench_from_sample(bench: &mut Bench, b: &Bench, pct: uint) {
     assert!(bench.refs.is_empty());
     assert!(bench.inputs.is_empty());
     let msa_count = b.ref_names.len() as uint;
-    assert!(msa_count > 0);
+    if msa_count == 0 {
+        myassertfail("MSACount > 0", "bench.cpp", 113);
+    }
     assert_eq!(b.refs.len() as uint, msa_count);
     assert_eq!(b.inputs.len() as uint, msa_count);
     let mut n = (msa_count * pct) / 100;
@@ -158,7 +172,9 @@ where
     bench.tcs.clear();
 
     let msa_count = bench.inputs.len();
-    assert!(msa_count > 0);
+    if msa_count == 0 {
+        myassertfail("MSACount > 0", "bench.cpp", 142);
+    }
     assert_eq!(bench.refs.len(), msa_count);
     bench.tcs.resize(msa_count, f64::MAX);
 

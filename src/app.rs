@@ -905,6 +905,13 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
             "blosumpct",
             "substmx",
             "treeiters",
+            "gapopen",
+            "center",
+            "blosumparamset",
+            "perturb",
+            "linkage",
+            "kmerdist",
+            "threads",
         ],
         "spatter" => &[
             "warmup_pct",
@@ -919,6 +926,14 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
             "fev",
             "blosumpct",
             "substmx",
+            "gapopen",
+            "center",
+            "blosumparamset",
+            "perturb",
+            "linkage",
+            "kmerdist",
+            "treeiters",
+            "threads",
         ],
         "mega2" => &["output", "gapopen", "gapext", "termgapopen", "termgapext"],
         "mega_msas" => &["input", "output"],
@@ -1875,10 +1890,11 @@ pub fn main_with_args(raw_args: Vec<String>) {
             cli.guidetreeout.as_deref(),
             cli.muscle3_randomorder,
             |ap, is_nucleo| {
+                // C++ AP.SetFromCmdLine(IsNucleo): DoLog defaults to true.
                 let _ = m3_aln_params_set_from_cmd_line(
                     ap,
                     is_nucleo,
-                    false,
+                    true,
                     cli.substmx.as_deref(),
                     cli.gapopen,
                     cli.center,
@@ -2782,6 +2798,23 @@ pub fn main_with_args(raw_args: Vec<String>) {
             cli.blosumpct,
             cli.substmx.as_deref(),
             cli.treeiters,
+            |ap| {
+                // C++ SetFromCmdLine(false): DoLog defaults to true.
+                let _ = m3_aln_params_set_from_cmd_line(
+                    ap,
+                    false,
+                    true,
+                    cli.substmx.as_deref(),
+                    cli.gapopen,
+                    cli.center,
+                    cli.blosumpct,
+                    cli.blosumparamset,
+                    cli.perturb,
+                    cli.linkage.as_deref(),
+                    cli.kmerdist.as_deref(),
+                    cli.treeiters,
+                );
+            },
             |ap, ref_name, input, ref_msa, _q2| {
                 set_global_input_ms(input);
                 let mut m3 = Muscle3::default();
@@ -2861,6 +2894,23 @@ pub fn main_with_args(raw_args: Vec<String>) {
             maxfailiters,
             triesperiter,
             shrink,
+            |ap| {
+                // C++ SetFromCmdLine(false): DoLog defaults to true.
+                let _ = m3_aln_params_set_from_cmd_line(
+                    ap,
+                    false,
+                    true,
+                    cli.substmx.as_deref(),
+                    cli.gapopen,
+                    cli.center,
+                    cli.blosumpct,
+                    cli.blosumparamset,
+                    cli.perturb,
+                    cli.linkage.as_deref(),
+                    cli.kmerdist.as_deref(),
+                    cli.treeiters,
+                );
+            },
             |ap, ref_name, input, ref_msa, _q2| {
                 set_global_input_ms(input);
                 let mut m3 = Muscle3::default();

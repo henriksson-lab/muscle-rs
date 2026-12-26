@@ -24,7 +24,9 @@ pub struct M3AlnParams {
     pub tree_iters: uint,
     pub kmer_dist: String,
     pub center: f32,
-    pub min_std_rand: uint,
+    /// C++ `mutable minstd_rand m_MinStdRand`: advanced through `&self`
+    /// (e.g. `PerturbDistMx` on the shared `const M3AlnParams &`).
+    pub min_std_rand: std::cell::Cell<uint>,
 } // original: M3AlnParams (muscle/src/m3alnparams.h)
 
 impl Default for M3AlnParams {
@@ -48,14 +50,14 @@ impl Default for M3AlnParams {
             tree_iters: 1,
             kmer_dist: "66".to_string(),
             center: f32::MAX,
-            min_std_rand: 1,
+            min_std_rand: std::cell::Cell::new(1),
         }
     }
 }
 
 /// Perturbs `param` by a random signed delta bounded by `max_delta` (const-overload variant).
 #[track_caller]
-pub fn m3_aln_params_perturb1_l6(ap: &mut M3AlnParams, param: &mut f32, max_delta: f32) {
+pub fn m3_aln_params_perturb1_l6(ap: &M3AlnParams, param: &mut f32, max_delta: f32) {
     let sign = if m3_aln_params_get_rand(ap) % 2 == 0 {
         -1.0
     } else {
@@ -111,22 +113,29 @@ pub fn m3_aln_params_print(ap: &M3AlnParams) -> String {
     }
     out.push('\n');
     for i in 0..3 {
-        out.push_str(&format!("  SubstMx[{}]: ", state.letter_to_char[i]));
+        out.push_str(&format!(
+            "  SubstMx[{}]: ",
+            char::from(state.letter_to_char[i])
+        ));
         for j in 0..8 {
             out.push_str(&format!(
                 " {}={:8.4}",
-                state.letter_to_char[j], ap.subst_mx_letter[i][j]
+                char::from(state.letter_to_char[j]),
+                ap.subst_mx_letter[i][j]
             ));
         }
         out.push('\n');
     }
     out.push('\n');
     for i in 0..3 {
-        out.push_str(&format!("SubstMx-C[{}]: ", state.letter_to_char[i]));
+        out.push_str(&format!(
+            "SubstMx-C[{}]: ",
+            char::from(state.letter_to_char[i])
+        ));
         for j in 0..8 {
             out.push_str(&format!(
                 " {}={:8.4}",
-                state.letter_to_char[j],
+                char::from(state.letter_to_char[j]),
                 ap.subst_mx_letter[i][j] - ap.center
             ));
         }
@@ -282,11 +291,15 @@ pub fn m3_aln_params_set_from_cmd_line(
     set_alpha_lc(is_nucleo);
 
     if let Some(file_name) = subst_mx_file_name {
-        assert!(gap_open.is_some());
-        assert!(center.is_some());
+        let Some(gap_open) = gap_open else {
+            myassertfail("optset_gapopen", "m3alnparams.cpp", 147);
+        };
+        let Some(center) = center else {
+            myassertfail("optset_center", "m3alnparams.cpp", 148);
+        };
         ap.subst_mx_letter = read_subst_mx_letter_from_file(file_name);
-        ap.gap_open = gap_open.unwrap();
-        ap.center = center.unwrap();
+        ap.gap_open = gap_open;
+        ap.center = center;
         ap.perturb_subst_mx_done = false;
         ap.perturb_gap_params_done = false;
         ap.center_added = false;
@@ -391,20 +404,21 @@ pub fn m3_aln_params_init_perturb(ap: &mut M3AlnParams, seed: uint) {
     if s == 0 {
         s = 1;
     }
-    ap.min_std_rand = s;
+    ap.min_std_rand.set(s);
 }
 
 /// Returns the next value from the embedded minstd random generator.
 #[track_caller]
-pub fn m3_aln_params_get_rand(ap: &mut M3AlnParams) -> uint {
-    let product = (ap.min_std_rand as u64) * 48271_u64;
-    ap.min_std_rand = (product % 2_147_483_647_u64) as uint;
-    ap.min_std_rand
+pub fn m3_aln_params_get_rand(ap: &M3AlnParams) -> uint {
+    let product = u64::from(ap.min_std_rand.get()) * 48271_u64;
+    let n = (product % 2_147_483_647_u64) as uint;
+    ap.min_std_rand.set(n);
+    n
 }
 
 /// Perturbs each off-diagonal entry of a symmetric distance matrix in place.
 #[track_caller]
-pub fn m3_aln_params_perturb_dist_mx(ap: &mut M3AlnParams, dist_mx: &mut [Vec<f32>]) {
+pub fn m3_aln_params_perturb_dist_mx(ap: &M3AlnParams, dist_mx: &mut [Vec<f32>]) {
     if ap.perturb_seed == 0 || ap.perturb_dist_mx_delta == 0.0 {
         return;
     }

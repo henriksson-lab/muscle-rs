@@ -86,10 +86,14 @@ where
         }
 
         m3.dist_mx = get_kimura_dist_mx(&msa_input_order);
-        {
-            let ap_mut = m3.ap.as_mut().unwrap();
-            m3_aln_params_perturb_dist_mx(ap_mut, &mut m3.dist_mx);
-        }
+        // C++ m_AP points at the caller's AP, whose (mutable) RNG state
+        // carries over between runs; advance the caller's state.
+        m3_aln_params_perturb_dist_mx(ap, &mut m3.dist_mx);
+        m3.ap
+            .as_ref()
+            .unwrap()
+            .min_std_rand
+            .set(ap.min_std_rand.get());
 
         upgma5_init(&mut m3.u5, &m3.labels, &m3.dist_mx);
         let linkage = m3.ap.as_ref().unwrap().linkage.clone();

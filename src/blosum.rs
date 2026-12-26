@@ -344,7 +344,7 @@ pub fn get_subst_mx_letter_blosum(pct_id: uint) -> [[f32; 20]; 20] {
         80 => BLOSUM80_SIJ,
         70 => BLOSUM70_SIJ,
         62 => BLOSUM62_SIJ,
-        _ => panic!("SetSubstMx_Letter_Blosum({pct_id})"),
+        _ => die(&format!("SetSubstMx_Letter_Blosum({pct_id})")),
     }
 }
 
@@ -368,7 +368,7 @@ pub fn get_gap_params_blosum(pct_id: uint, n: uint) -> (f32, f32) {
         (62, 1) => (-5.6413326, 0.71837389),
         (62, 2) => (-6.6825562, 0.59377569),
         (62, 3) => (-5.574501, 0.66151822),
-        _ => panic!("GetGapParams_Blosum({pct_id}, {n})"),
+        _ => die(&format!("GetGapParams_Blosum({pct_id}, {n})")),
     }
 }
 

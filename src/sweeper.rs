@@ -194,7 +194,8 @@ where
 #[track_caller]
 pub fn sweeper_set_fev(s: &mut Sweeper, file_name: &str) {
     assert!(s.fev_file_name.is_empty());
-    std::fs::File::create(file_name).expect("failed to create Sweeper FEV file");
+    // C++ CreateStdioFile: dies with "Cannot create <name>, errno=...".
+    let _ = create_stdio_file(file_name);
     s.fev_file_name = file_name.to_string();
 }
 
@@ -255,13 +256,16 @@ pub fn sweeper_run1(s: &mut Sweeper, param_values: &[f32], q: f64, tc: f64) -> S
     fev.push('\n');
     if !s.fev_file_name.is_empty() {
         use std::io::Write;
+        let name = &s.fev_file_name;
+        let write_err =
+            |e: std::io::Error| -> ! { die(&format!("Cannot write {name}, {}", errno_msg(&e))) };
         let mut file = std::fs::OpenOptions::new()
             .append(true)
-            .open(&s.fev_file_name)
-            .expect("failed to open Sweeper FEV file");
+            .open(name)
+            .unwrap_or_else(|e| write_err(e));
         file.write_all(fev.as_bytes())
-            .expect("failed to write Sweeper FEV file");
-        file.flush().expect("failed to flush Sweeper FEV file");
+            .unwrap_or_else(|e| write_err(e));
+        file.flush().unwrap_or_else(|e| write_err(e));
     }
     fev
 }
@@ -507,7 +511,7 @@ pub fn sweeper_get_distinct_top_indexes(
 /// Spatter (random-walk) search: repeatedly perturb the best parameter
 /// vectors, shrinking deltas, until improvement stalls.
 #[track_caller]
-pub fn sweeper_explore_spatter<F>(
+pub fn sweeper_explore_spatter<F, P>(
     s: &mut Sweeper,
     start_value_vec: &[Vec<f32>],
     start_deltas: &[f32],
@@ -516,9 +520,11 @@ pub fn sweeper_explore_spatter<F>(
     max_fail_iters: uint,
     shrink: f32,
     mut get_score: F,
+    mut printf: P,
 ) -> String
 where
     F: FnMut(&Sweeper, &[f32]) -> (f64, f64),
+    P: FnMut(&str),
 {
     let start_count = start_value_vec.len();
     assert!(start_count > 0);
@@ -535,7 +541,9 @@ where
     s.spatter_seed_indexes.clear();
     s.spatter_seed_indexes.push(0);
     s.spatter_tries_per_iter = tries_per_iter;
-    assert!(shrink > 0.0 && shrink < 1.0);
+    if !(shrink > 0.0 && shrink < 1.0) {
+        myassertfail("Shrink > 0 && Shrink < 1", "sweeper.cpp", 403);
+    }
     s.spatter_shrink = shrink;
     s.spatter_deltas = start_deltas.to_vec();
     s.max_distinct_score_drop = s.start_max_distinct_score_drop;
@@ -548,6 +556,20 @@ where
         } else {
             s.spatter_tries_per_iter = tries_per_iter;
         }
+
+        // C++ sweeper.cpp:420-424 printf to stdout.
+        printf(&format!(
+            "\nIter {} failed {}/{}",
+            s.spatter_iter + 1,
+            s.spatter_failed_iter_count,
+            max_fail_iters
+        ));
+        printf(&format!(
+            " scoredrop={} paramdist={}",
+            c_fmt_g(f64::from(s.max_distinct_score_drop), 3),
+            c_fmt_g(f64::from(s.min_distinct_param_dist), 3)
+        ));
+        printf(&sweeper_printf_spatter_deltas(s));
 
         log("\n");
         log(&format!(
@@ -584,6 +606,7 @@ where
         } else {
             s.spatter_failed_iter_count += 1;
             if s.spatter_failed_iter_count >= max_fail_iters {
+                printf("\nConverged, max failed iters\n");
                 log("\nConverged, max failed iters\n");
                 break;
             }
