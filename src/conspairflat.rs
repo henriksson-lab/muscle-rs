@@ -43,7 +43,7 @@ pub fn mpc_flat_cons_pair_result_with_scratch(
     assert_eq!(sparse_post_xy.lx, lx);
     assert_eq!(sparse_post_xy.ly, ly);
 
-    let post_len = (lx * ly) as usize;
+    let post_len = lx as usize * ly as usize;
     if scratch.post.len() < post_len {
         scratch.post.resize(post_len, 0.0);
     }

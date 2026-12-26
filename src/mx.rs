@@ -103,7 +103,12 @@ impl CppMxRaw {
         let Some(buffer) = &self.buffer else {
             panic!("CppMxRaw row pointer requested before allocation");
         };
-        unsafe { *buffer.as_ptr().cast::<*mut byte>().add(row as usize) }
+        // `base` is public, so check against the real allocation too.
+        let ptr_size = std::mem::size_of::<*mut byte>();
+        assert!((row as usize + 1) * ptr_size <= buffer.len());
+        // SAFETY: in bounds (checked above); the row-pointer table is at the
+        // start of the pointer-aligned allocation written by cpp_alloc_data.
+        unsafe { buffer.as_ptr().cast::<*mut byte>().add(row as usize).read_unaligned() }
     }
 
     #[track_caller]
@@ -111,7 +116,9 @@ impl CppMxRaw {
         assert!(row < self.base.row_count);
         assert!(col < self.base.col_count);
         let row_ptr = self.row_ptr_value(row);
-        unsafe { row_ptr.add(col as usize * self.type_size as usize) }
+        // wrapping_add: computing the pointer is safe; dereferencing it is
+        // the caller's (unsafe) responsibility.
+        row_ptr.wrapping_add(col as usize * self.type_size as usize)
     }
 
     #[track_caller]

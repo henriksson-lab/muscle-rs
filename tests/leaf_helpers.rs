@@ -106,10 +106,12 @@ fn flat_buffer_sizes_match_cpp_formulas() {
     let post = vec![0.0, 0.02, 0.5, 0.009, 0.01, 0.3];
     let mut sparse = MySparseMx::default();
     my_sparse_mx_from_post(&mut sparse, &post, 2, 3);
-    assert_eq!(sparse.lx, 2);
-    assert_eq!(sparse.ly, 3);
+    assert_eq!(my_sparse_mx_get_lx(&sparse), 2);
+    assert_eq!(my_sparse_mx_get_ly(&sparse), 3);
     assert_eq!(sparse.vec_size, 4);
-    assert_eq!(&sparse.offsets[..=2], &[0, 2, 4]);
+    assert_eq!(my_sparse_mx_get_offset(&sparse, 0), 0);
+    assert_eq!(my_sparse_mx_get_offset(&sparse, 1), 2);
+    assert_eq!(my_sparse_mx_get_size(&sparse, 1), 2);
     assert_eq!(my_sparse_mx_get_offset(&sparse, 1), 2);
     assert_eq!(my_sparse_mx_get_size(&sparse, 0), 2);
     assert_eq!(my_sparse_mx_get_prob(&sparse, 0, 0), 0.0);
@@ -5937,6 +5939,7 @@ fn hmm_path_feature_and_seq_gap_helpers_match_cpp_logic() {
     let mut cmd_update_count = 0;
     let (cmd_mpc, cmd_files, cmd_log) = cmd_align(
         cmd_input.to_str().unwrap(),
+        false,
         cmd_output.to_str().unwrap(),
         None,
         Some(5),
@@ -5970,6 +5973,7 @@ fn hmm_path_feature_and_seq_gap_helpers_match_cpp_logic() {
     let mut rep_calls = Vec::new();
     let (_rep_mpc, rep_files, rep_log) = cmd_align(
         cmd_input.to_str().unwrap(),
+        false,
         rep_output.to_str().unwrap(),
         None,
         None,
@@ -5996,6 +6000,7 @@ fn hmm_path_feature_and_seq_gap_helpers_match_cpp_logic() {
 
     let (_super_mpc, super_files, super_log) = cmd_align(
         cmd_input.to_str().unwrap(),
+        false,
         "ignored.fa",
         Some(2),
         None,

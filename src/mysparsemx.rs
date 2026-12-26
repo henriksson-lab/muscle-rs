@@ -10,16 +10,29 @@ pub const POSTERIOR_CUTOFF: f32 = 0.01_f32;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MySparseMx {
-    pub lx: uint,
-    pub ly: uint,
+    // lx/ly/value_vec/offsets are crate-private: the relax/conspair kernels
+    // rely on the invariant that every stored column index is < ly, which
+    // only the my_sparse_mx_* constructors below establish.
+    pub(crate) lx: uint,
+    pub(crate) ly: uint,
     pub vec_size: uint,
     pub max_vec_size: uint,
-    pub value_vec: Vec<(f32, uint)>,
+    pub(crate) value_vec: Vec<(f32, uint)>,
     pub max_lx: uint,
-    pub offsets: Vec<uint>,
+    pub(crate) offsets: Vec<uint>,
     pub x: Option<Vec<byte>>,
     pub y: Option<Vec<byte>>,
 } // original: MySparseMx (muscle/src/mysparsemx.h)
+
+/// Row count (LX).
+pub fn my_sparse_mx_get_lx(mx: &MySparseMx) -> uint {
+    mx.lx
+}
+
+/// Column count (LY).
+pub fn my_sparse_mx_get_ly(mx: &MySparseMx) -> uint {
+    mx.ly
+}
 
 /// Grows the value vector capacity to at least `size`, with 256-entry slack.
 #[track_caller]
@@ -132,7 +145,7 @@ pub fn my_sparse_mx_from_post(mx: &mut MySparseMx, post: &[f32], lx: uint, ly: u
     for i in 0..lx {
         mx.offsets[i as usize] = offset;
         for j in 0..ly {
-            let p = post[(i * ly + j) as usize];
+            let p = post[i as usize * ly as usize + j as usize];
             if p >= MIN_SPARSE_PROB {
                 entries.push((p, j));
                 offset += 1;
@@ -239,7 +252,7 @@ pub fn my_sparse_mx_log_me(mx: &MySparseMx) -> String {
 /// Materializes the sparse matrix as a dense `lx * ly` posterior vector with zeros for missing entries.
 #[inline(always)]
 pub fn my_sparse_mx_to_post(mx: &MySparseMx) -> Vec<f32> {
-    let mut post = vec![0.0_f32; (mx.lx * mx.ly) as usize];
+    let mut post = vec![0.0_f32; mx.lx as usize * mx.ly as usize];
     let ly = mx.ly as usize;
     for row in 0..mx.lx as usize {
         let offset = mx.offsets[row] as usize;
