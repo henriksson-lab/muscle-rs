@@ -263,15 +263,16 @@ pub fn mpc_flat_calc_guide_tree<FRunUpgma>(mpc: &mut MPCFlat, mut run_upgma: FRu
 where
     FRunUpgma: FnMut(&mut UPGMA5, &mut Tree),
 {
-    // C++ mpcflat.cpp:185-189: `-randomchaintree` bypasses UPGMA entirely.
+    // C++ mpcflat.cpp:185-189: `-randomchaintree` bypasses UPGMA entirely
+    // and returns before PermTree and -guidetreeout.
     if randomchaintree_enabled() {
         mpc_flat_calc_guide_tree_random_chain(mpc);
-    } else {
-        let mut upgma = UPGMA5::default();
-        upgma5_init(&mut upgma, &mpc.labels, &mpc.dist_mx);
-        upgma5_fix_ea_dist_mx(&mut upgma);
-        run_upgma(&mut upgma, &mut mpc.guide_tree);
+        return;
     }
+    let mut upgma = UPGMA5::default();
+    upgma5_init(&mut upgma, &mpc.labels, &mpc.dist_mx);
+    upgma5_fix_ea_dist_mx(&mut upgma);
+    run_upgma(&mut upgma, &mut mpc.guide_tree);
     perm_tree(&mut mpc.guide_tree, mpc.tree_perm);
 
     // C++ mpcflat.cpp:196-204: when -guidetreeout is set, write the freshly

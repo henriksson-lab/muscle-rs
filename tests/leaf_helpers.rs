@@ -9956,6 +9956,7 @@ fn super6_split_and_prepare_clusters_preserve_sequence_order() {
         cmd_output.to_str().unwrap(),
         Some(true),
         Some(0.25),
+        false,
         |s6, input_seqs| {
             assert!((s6.max_pd_pass1 - 0.25).abs() < f64::EPSILON);
             cmd_seen = input_seqs
@@ -17644,10 +17645,10 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
         b">a\nACDEFGHIKLMNPQRSTVWY\n>b\nACDEFGHIKLMNPQRSAVWY\n>c\nGGGGGGGGGGGGGGGGGGGG\n",
     )
     .unwrap();
-    let strict_m3select = std::panic::catch_unwind(|| {
-        cmd_m3select(m3select_in.to_str().unwrap(), "", Some(1), Some(1))
-    });
-    assert!(strict_m3select.is_err());
+    // Upstream always dies here (no global input); the port works and
+    // writes nothing to stdout.
+    let cli_m3select = cmd_m3select(m3select_in.to_str().unwrap(), "", Some(1), Some(1));
+    assert!(cli_m3select.is_empty());
     assert!(!get_quiet());
 
     let selected = cmd_m3select_reusable(

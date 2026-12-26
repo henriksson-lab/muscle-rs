@@ -57,16 +57,8 @@ where
         reset_rand(perturb_seed);
         hmm_params_perturb_probs(&mut hp, perturb_seed);
     }
-    // C++ setprobconsparams.cpp:37-38: optional dump of (possibly perturbed)
-    // params before publishing them to the global pair-HMM tables.
-    if let Some(path) = HMMOUT_PATH
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .clone()
-    {
-        set_cmd_opt_used("hmmout");
-        let _ = hmm_params_to_file(&hp, &path);
-    }
+    // C++ align.cpp Align() never reads -hmmout (only InitProbcons does),
+    // so upstream reports "Option -hmmout not used" here.
     hmm_params_to_pair_hmm(&hp);
 
     m.tree_perm = tp;

@@ -2527,6 +2527,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
             cli.output.as_deref().unwrap_or(""),
             force_nucleo,
             cli.super6_maxpd1,
+            cli.mega,
             |s6, input_seqs| {
                 super6_run(
                     s6,
