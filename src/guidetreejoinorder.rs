@@ -70,7 +70,9 @@ pub fn log_guide_tree_join_order(
     indexes1: &[uint],
     indexes2: &[uint],
 ) -> String {
-    assert!(guide_tree.rooted);
+    if !guide_tree.rooted {
+        myassertfail("GuideTree.IsRooted()", "guidetreejoinorder.cpp", 72);
+    }
     let node_count = guide_tree.node_count;
     let leaf_count = (node_count + 1) / 2;
     let join_count = leaf_count - 1;
@@ -110,7 +112,9 @@ pub fn get_guide_tree_join_order(
     guide_tree: &Tree,
     label_to_index: &std::collections::HashMap<String, uint>,
 ) -> (Vec<uint>, Vec<uint>) {
-    assert!(guide_tree.rooted);
+    if !guide_tree.rooted {
+        myassertfail("GuideTree.IsRooted()", "guidetreejoinorder.cpp", 107);
+    }
 
     let mut indexes1 = Vec::new();
     let mut indexes2 = Vec::new();
@@ -130,15 +134,21 @@ pub fn get_guide_tree_join_order(
         if guide_tree.node_count == 1 || neighbor_count == 1 {
             let label = tree_get_leaf_name(guide_tree, node)
                 .unwrap_or_else(|| panic!("Guide tree leaf {node} has no label"));
-            let index = *label_to_index
-                .get(label)
-                .unwrap_or_else(|| panic!("Label not found >{label}"));
-            assert!(index < leaf_count);
-            assert!(!index_used[index as usize]);
+            let Some(&index) = label_to_index.get(label) else {
+                die(&format!("Label not found >{label}"));
+            };
+            if index >= leaf_count {
+                myassertfail("Index < LeafCount", "guidetreejoinorder.cpp", 131);
+            }
+            if index_used[index as usize] {
+                myassertfail("!IndexUsed[Index]", "guidetreejoinorder.cpp", 132);
+            }
             stack.push(index);
             index_used[index as usize] = true;
         } else {
-            assert!(stack.len() >= 2);
+            if stack.len() < 2 {
+                myassertfail("SIZE(Stack) >= 2", "guidetreejoinorder.cpp", 138);
+            }
             let left = stack.pop().unwrap();
             let right = stack.pop().unwrap();
 
@@ -219,7 +229,13 @@ pub fn cmd_guide_tree_join_order(tree_file_name: &str, output_file_name: Option<
             let label = tree_get_leaf_name(&guide_tree, node)
                 .unwrap_or_else(|| panic!("Guide tree leaf {node} has no label"))
                 .to_string();
-            assert!(!label_to_index.contains_key(&label));
+            if label_to_index.contains_key(&label) {
+                myassertfail(
+                    "LabelToIndex.find(Label) == LabelToIndex.end()",
+                    "guidetreejoinorder.cpp",
+                    201,
+                );
+            }
             label_to_index.insert(label, leaf_index);
             leaf_index += 1;
         }

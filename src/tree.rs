@@ -1348,7 +1348,9 @@ pub fn tree_create(
     }
 
     t.rooted = true;
-    t.root_node_index = root + leaf_count;
+    // C++ unsigned arithmetic: a one-leaf tree passes uRoot = UINT_MAX,
+    // which wraps to node 0.
+    t.root_node_index = root.wrapping_add(leaf_count);
     // C++ calls Validate() here.
     tree_validate(t);
 }
@@ -1356,7 +1358,9 @@ pub fn tree_create(
 /// Returns a vector indexed by node giving the size of the subtree
 /// rooted there.
 pub fn tree_get_subtree_sizes(t: &Tree) -> Vec<uint> {
-    assert!(t.rooted);
+    if !t.rooted {
+        myassertfail("IsRooted()", "tree.cpp", 1504);
+    }
     let node_count = t.node_count;
     let mut sizes = vec![uint::MAX; node_count as usize];
     let mut node = tree_first_depth_first_node(t);

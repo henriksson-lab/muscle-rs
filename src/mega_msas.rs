@@ -30,7 +30,7 @@ pub fn cmd_mega_msas(fasta_file_name: &str, output_prefix: &str) -> Vec<(String,
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .feature_count;
     if feature_count == 0 {
-        panic!("No features in {}", fasta_file_name);
+        die(&format!("No features in {fasta_file_name}"));
     }
 
     let mut outputs = Vec::new();
