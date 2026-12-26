@@ -185,7 +185,10 @@ pub fn cmd_searchpd_threaded(
             }));
         }
         for handle in handles {
-            for (query_seq_index, query_out) in handle.join().unwrap() {
+            for (query_seq_index, query_out) in handle
+                .join()
+                .unwrap_or_else(|payload| std::panic::resume_unwind(payload))
+            {
                 results[query_seq_index as usize] = query_out;
             }
         }

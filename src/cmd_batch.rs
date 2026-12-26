@@ -69,7 +69,9 @@ where
                 }));
             }
             for handle in handles {
-                handle.join().unwrap();
+                handle
+                    .join()
+                    .unwrap_or_else(|payload| std::panic::resume_unwind(payload));
             }
         });
 

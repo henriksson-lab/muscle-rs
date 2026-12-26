@@ -25,28 +25,40 @@ pub struct MegaState {
 }
 
 pub static MEGA_STATE: std::sync::LazyLock<std::sync::Mutex<MegaState>> =
-    std::sync::LazyLock::new(|| {
-        std::sync::Mutex::new(MegaState {
-            file_name: String::new(),
-            lines: Vec::new(),
-            feature_names: Vec::new(),
-            weights: Vec::new(),
-            alpha_sizes: Vec::new(),
-            labels: Vec::new(),
-            profiles: Vec::new(),
-            seqs: Vec::new(),
-            log_probs_vec: Vec::new(),
-            log_prob_mx_vec: Vec::new(),
-            log_odds_mx_vec: Vec::new(),
-            next_line_nr: 0,
-            feature_count: 0,
-            loaded: false,
-            gap_open: f32::MAX,
-            gap_ext: f32::MAX,
-            label_to_idx: std::collections::HashMap::new(),
-            seq_to_idx: std::collections::HashMap::new(),
-        })
-    });
+    std::sync::LazyLock::new(|| std::sync::Mutex::new(new_mega_state()));
+
+/// Process-start Mega state (nothing loaded).
+fn new_mega_state() -> MegaState {
+    MegaState {
+        file_name: String::new(),
+        lines: Vec::new(),
+        feature_names: Vec::new(),
+        weights: Vec::new(),
+        alpha_sizes: Vec::new(),
+        labels: Vec::new(),
+        profiles: Vec::new(),
+        seqs: Vec::new(),
+        log_probs_vec: Vec::new(),
+        log_prob_mx_vec: Vec::new(),
+        log_odds_mx_vec: Vec::new(),
+        next_line_nr: 0,
+        feature_count: 0,
+        loaded: false,
+        gap_open: f32::MAX,
+        gap_ext: f32::MAX,
+        label_to_idx: std::collections::HashMap::new(),
+        seq_to_idx: std::collections::HashMap::new(),
+    }
+}
+
+/// Forgets any loaded Mega profiles, as at process start (library reuse).
+pub(crate) fn mega_reset_process_state() {
+    *MEGA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = new_mega_state();
+    MEGA_LOADED.store(false, std::sync::atomic::Ordering::Relaxed);
+    MEGA_DUPLICATE_SEQUENCE_WARNING_DONE.store(false, std::sync::atomic::Ordering::Relaxed);
+}
 
 pub static MEGA_LOADED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static MEGA_DUPLICATE_SEQUENCE_WARNING_DONE: std::sync::atomic::AtomicBool =

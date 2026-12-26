@@ -170,7 +170,10 @@ pub fn cmd_protdists_threaded(
             }));
         }
         for handle in handles {
-            for (pair_index, row) in handle.join().unwrap() {
+            for (pair_index, row) in handle
+                .join()
+                .unwrap_or_else(|payload| std::panic::resume_unwind(payload))
+            {
                 results[pair_index as usize] = row;
             }
         }

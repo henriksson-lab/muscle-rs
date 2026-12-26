@@ -1082,7 +1082,13 @@ pub fn log(s: &str) {
 
 fn log_fatal_context(msg: &str) -> String {
     if IN_DIE.swap(true, std::sync::atomic::Ordering::SeqCst) {
-        std::process::exit(1);
+        // Re-entrant or concurrent die(). The CLI exits like C++; library
+        // mode must never end the host process, so skip the log and let the
+        // caller unwind with the message.
+        if DIE_PROCESS_EXIT_ENABLED.load(std::sync::atomic::Ordering::SeqCst) {
+            std::process::exit(1);
+        }
+        return format!("\n---Fatal error---\n{msg}");
     }
     log("\n");
     log(&format!("{:?}\n", std::time::SystemTime::now()));

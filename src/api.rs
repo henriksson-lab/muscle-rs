@@ -30,6 +30,12 @@ pub(crate) fn reset_process_globals() {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = true;
     reset_cmd_opt_state();
+    // HMM set up by an earlier run (alphabet, -perturb, -hmmin) and loaded
+    // Mega profiles must not leak into this one.
+    *crate::pairhmm::INIT_PROBCONS_DONE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = false;
+    crate::mega::mega_reset_process_state();
 }
 
 /// High-level library entry point for MUSCLE alignment.
@@ -156,6 +162,10 @@ impl MuscleBuilder {
         let _guard = API_LOCK
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // Before anything can die() (including loading `input_file`): fresh
+        // process state, and die() must unwind rather than exit the host.
+        reset_process_globals();
+        set_die_process_exit_enabled(false);
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.build_inner()));
         match result {
             Ok(result) => result,
@@ -213,8 +223,6 @@ fn run_alignment(
     input_seqs: &mut MultiSequence,
     builder: &MuscleBuilder,
 ) -> Result<String, MuscleError> {
-    reset_process_globals();
-    set_die_process_exit_enabled(false);
     // The builder's quiet flag applies to this run only; restore the
     // process default afterwards (also on unwind).
     struct QuietGuard;

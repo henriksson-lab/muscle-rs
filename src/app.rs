@@ -1008,6 +1008,15 @@ pub fn main_with_args(raw_args: Vec<String>) {
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     crate::api::reset_process_globals();
     set_die_process_exit_enabled(true);
+    // Back to library mode when this call returns, so a later builder call
+    // never exits the host process.
+    struct DieExitGuard;
+    impl Drop for DieExitGuard {
+        fn drop(&mut self) {
+            set_die_process_exit_enabled(false);
+        }
+    }
+    let _die_exit_guard = DieExitGuard;
     // C++ expands `file: NAME` before parsing anything else.
     let raw_args = if raw_args.iter().any(|a| a == "file:") {
         expand_file_args(&raw_args)

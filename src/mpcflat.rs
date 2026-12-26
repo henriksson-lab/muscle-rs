@@ -315,12 +315,13 @@ pub fn mpc_flat_calc_posteriors(mpc: &mut MPCFlat) {
         .expect("MPCFlat::CalcPosteriors, no input seqs");
     let (tx, rx) = std::sync::mpsc::sync_channel(thread_count as usize);
     std::thread::scope(|scope| {
+        let mut handles = Vec::with_capacity(thread_count as usize);
         for thread_index in 0..thread_count {
             let start = (pair_count * thread_index) / thread_count;
             let end = (pair_count * (thread_index + 1)) / thread_count;
             let tx = tx.clone();
             let pairs = &mpc.pairs;
-            scope.spawn(move || {
+            handles.push(scope.spawn(move || {
                 let mut scratch = PosteriorScratch::default();
                 for pair_index in start..end {
                     let pair = pairs[pair_index as usize];
@@ -329,14 +330,26 @@ pub fn mpc_flat_calc_posteriors(mpc: &mut MPCFlat) {
                         input_seqs,
                         &mut scratch,
                     );
-                    tx.send((pair_index, result)).unwrap();
+                    // The receiver only goes away while unwinding.
+                    if tx.send((pair_index, result)).is_err() {
+                        return;
+                    }
                 }
-            });
+            }));
         }
         drop(tx);
 
         for _ in 0..pair_count {
-            let (pair_index, (sparse_post, ea, seq_index_x, seq_index_y)) = rx.recv().unwrap();
+            let Ok((pair_index, (sparse_post, ea, seq_index_x, seq_index_y))) = rx.recv() else {
+                // A worker stopped early: it died. Re-raise its panic so the
+                // original die() message reaches the caller.
+                for handle in handles {
+                    if let Err(payload) = handle.join() {
+                        std::panic::resume_unwind(payload);
+                    }
+                }
+                unreachable!("posterior worker exited without a result");
+            };
             mpc.sparse_posts1[pair_index as usize] = Some(sparse_post);
             mpc.dist_mx[seq_index_x as usize][seq_index_y as usize] = ea;
             mpc.dist_mx[seq_index_y as usize][seq_index_x as usize] = ea;

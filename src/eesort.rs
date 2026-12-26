@@ -117,7 +117,10 @@ where
                 }));
             }
             for handle in handles {
-                for (db_seq_index, ea) in handle.join().unwrap() {
+                for (db_seq_index, ea) in handle
+                    .join()
+                    .unwrap_or_else(|payload| std::panic::resume_unwind(payload))
+                {
                     eas[db_seq_index as usize] = ea;
                 }
             }
