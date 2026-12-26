@@ -71,7 +71,7 @@ pub fn viterbi_mega(
 
     let la = prof_a.len() as uint;
     let lb = prof_b.len() as uint;
-    if la * lb > 100 * 1000 * 1000 {
+    if u64::from(la) * u64::from(lb) > 100 * 1000 * 1000 {
         die(&format!("ViterbiMega, seqs too long LA={la}, LB={lb}"));
     }
 
