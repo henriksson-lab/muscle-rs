@@ -882,8 +882,9 @@ fn unsigned_string_helpers_match_cpp_behavior() {
     assert_eq!(str_to_uint_l1313("17", false), 17);
     assert_eq!(str_to_uint64_l1294("4294967296"), 4_294_967_296);
     assert_eq!(str_to_uint64_l1308("99"), 99);
-    assert_eq!(str_to_uint_l1278("4294967296", false), 0);
-    assert_eq!(str_to_uint64_l1294("18446744073709551616"), 0);
+    // Upstream wraps on overflow; Rust dies instead (D-round 2).
+    assert!(std::panic::catch_unwind(|| str_to_uint_l1278("4294967296", false)).is_err());
+    assert!(std::panic::catch_unwind(|| str_to_uint64_l1294("18446744073709551616")).is_err());
 }
 
 #[test]

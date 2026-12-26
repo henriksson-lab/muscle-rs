@@ -1054,10 +1054,42 @@ pub fn main_with_args(raw_args: Vec<String>) {
         }
     }
 
+    // Like C++ MyCmdLine: the argument after a value option is always its
+    // value (even if it starts with '-'), and a repeated option keeps the
+    // last value.
+    let command = <MuscleCli as clap::CommandFactory>::command()
+        .args_override_self(true)
+        .mut_args(|arg| {
+            if arg.get_action().takes_values() {
+                arg.allow_hyphen_values(true)
+            } else {
+                arg
+            }
+        });
+    let mut value_opt_names = std::collections::HashSet::new();
+    for arg in command.get_arguments() {
+        if arg.get_action().takes_values() {
+            value_opt_names.extend(arg.get_long().map(str::to_string));
+            value_opt_names.extend(
+                arg.get_all_aliases()
+                    .into_iter()
+                    .flatten()
+                    .map(str::to_string),
+            );
+        }
+    }
     let mut normalized_args = Vec::new();
+    let mut expect_value = false;
     for (i, arg) in raw_args.into_iter().enumerate() {
-        if i > 0
-            && arg.starts_with('-')
+        if i == 0 || expect_value {
+            expect_value = false;
+            normalized_args.push(arg);
+            continue;
+        }
+        if let Some(name) = arg.strip_prefix("--").or_else(|| arg.strip_prefix('-')) {
+            expect_value = value_opt_names.contains(name);
+        }
+        if arg.starts_with('-')
             && !arg.starts_with("--")
             && arg.len() >= 2
             && arg.as_bytes()[1].is_ascii_alphabetic()
@@ -1067,7 +1099,10 @@ pub fn main_with_args(raw_args: Vec<String>) {
             normalized_args.push(arg);
         }
     }
-    let cli = match <MuscleCli as clap::Parser>::try_parse_from(normalized_args) {
+    let cli = match command
+        .try_get_matches_from(normalized_args)
+        .and_then(|matches| <MuscleCli as clap::FromArgMatches>::from_arg_matches(&matches))
+    {
         Ok(cli) => cli,
         Err(err) => err.exit(),
     };

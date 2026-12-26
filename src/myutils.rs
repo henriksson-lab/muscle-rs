@@ -1748,7 +1748,11 @@ pub fn str_to_uint_l1278(s: &str, star_is_uint_max: bool) -> uint {
         if !c.is_ascii_digit() {
             return n;
         }
-        n = n.wrapping_mul(10).wrapping_add(uint::from(c - b'0'));
+        // C++ wraps silently (e.g. -threads 4294967297 becomes 1).
+        n = n
+            .checked_mul(10)
+            .and_then(|n| n.checked_add(uint::from(c - b'0')))
+            .unwrap_or_else(|| die(&format!("Integer too large '{s}'")));
     }
     n
 }
@@ -1764,7 +1768,10 @@ pub fn str_to_uint64_l1294(s: &str) -> uint64 {
         if !c.is_ascii_digit() {
             return n;
         }
-        n = n.wrapping_mul(10).wrapping_add(uint64::from(c - b'0'));
+        n = n
+            .checked_mul(10)
+            .and_then(|n| n.checked_add(uint64::from(c - b'0')))
+            .unwrap_or_else(|| die(&format!("Integer too large '{s}'")));
     }
     n
 }
@@ -3271,7 +3278,9 @@ pub fn my_cmd_line_cpp_literal_action(args: &[String]) -> CppLifecycleAction {
         };
     }
 
-    let expanded_argv = expand_file_args(args);
+    // `file:` was already expanded by the caller (main_with_args); C++
+    // expands it once.
+    let expanded_argv = args.to_vec();
     {
         let mut argv = G_ARGV
             .lock()
