@@ -142,16 +142,28 @@ pub fn mylog10(x: f64) -> f64 {
 /// Returns the number of threads requested via `-threads`, clamped to the CPU core count.
 #[track_caller]
 pub fn get_requested_thread_count() -> uint {
+    // C++ computes N once (static Done) and shows the message once. Cache per
+    // command line so library callers that change argv get a fresh value.
+    static CACHE: std::sync::Mutex<Option<(Vec<String>, uint)>> = std::sync::Mutex::new(None);
+    let argv = G_ARGV
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone();
+    let mut cache = CACHE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((cached_argv, n)) = cache.as_ref() {
+        if *cached_argv == argv {
+            return *n;
+        }
+    }
     let max_n = get_cpu_core_count().max(1);
     let core_count = get_cpu_core_count();
     let mut n = core_count;
-    {
-        let argv = G_ARGV.lock().unwrap();
-        for i in 0..argv.len() {
-            if argv[i] == "-threads" && i + 1 < argv.len() {
-                n = str_to_uint_l1278(&argv[i + 1], false);
-                break;
-            }
+    for i in 0..argv.len() {
+        if argv[i] == "-threads" && i + 1 < argv.len() {
+            n = str_to_uint_l1278(&argv[i + 1], false);
+            break;
         }
     }
     if n > max_n {
@@ -164,6 +176,7 @@ pub fn get_requested_thread_count() -> uint {
     let _ = progress(&format!(
         "CPU has {core_count} cores, running {n} threads\n"
     ));
+    *cache = Some((argv, n));
     n
 }
 
@@ -781,7 +794,7 @@ pub fn delete_stdio_file(file_name: &str) {
 /// Returns the OS-reported usable physical-memory size in bytes.
 #[track_caller]
 pub fn get_usable_mem_bytes() -> f64 {
-    let ram = get_phys_mem_bytes_l990();
+    let ram = get_phys_mem_bytes();
     #[cfg(all(target_pointer_width = "32", target_os = "windows"))]
     {
         if ram > 2e9 {
@@ -1063,10 +1076,93 @@ fn update_peak_mem_use_bytes(bytes: f64) -> f64 {
     bytes
 }
 
-/// Returns physical RAM size in bytes (variant 1).
+/// Returns physical RAM size in bytes (variant 1; Windows `GlobalMemoryStatusEx`).
 #[track_caller]
 pub fn get_phys_mem_bytes_l979() -> f64 {
-    get_phys_mem_bytes_l990()
+    #[cfg(target_os = "windows")]
+    {
+        #[repr(C)]
+        struct MemoryStatusEx {
+            dw_length: u32,
+            dw_memory_load: u32,
+            ull_total_phys: u64,
+            ull_avail_phys: u64,
+            ull_total_page_file: u64,
+            ull_avail_page_file: u64,
+            ull_total_virtual: u64,
+            ull_avail_virtual: u64,
+            ull_avail_extended_virtual: u64,
+        }
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GlobalMemoryStatusEx(buffer: *mut MemoryStatusEx) -> i32;
+        }
+        let mut ms = MemoryStatusEx {
+            dw_length: std::mem::size_of::<MemoryStatusEx>() as u32,
+            dw_memory_load: 0,
+            ull_total_phys: 0,
+            ull_avail_phys: 0,
+            ull_total_page_file: 0,
+            ull_avail_page_file: 0,
+            ull_total_virtual: 0,
+            ull_avail_virtual: 0,
+            ull_avail_extended_virtual: 0,
+        };
+        // SAFETY: `ms` is a properly sized, initialized MEMORYSTATUSEX.
+        let ok = unsafe { GlobalMemoryStatusEx(&mut ms) };
+        if ok == 0 {
+            return 0.0;
+        }
+        ms.ull_total_phys as f64
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        get_phys_mem_bytes_l990()
+    }
+}
+
+/// Physical RAM in bytes, dispatched to the platform implementation like C++.
+#[track_caller]
+pub fn get_phys_mem_bytes() -> f64 {
+    #[cfg(target_os = "windows")]
+    {
+        get_phys_mem_bytes_l979()
+    }
+    #[cfg(target_os = "macos")]
+    {
+        get_phys_mem_bytes_l1079()
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        get_phys_mem_bytes_l990()
+    }
+}
+
+/// Current process memory use in bytes, dispatched to the platform implementation like C++.
+#[track_caller]
+pub fn get_mem_use_bytes() -> f64 {
+    #[cfg(target_os = "windows")]
+    {
+        get_mem_use_bytes_l964()
+    }
+    #[cfg(target_os = "macos")]
+    {
+        get_mem_use_bytes_l1060()
+    }
+    #[cfg(any(target_os = "linux", target_os = "android", target_os = "cygwin"))]
+    {
+        get_mem_use_bytes_l1008()
+    }
+    #[cfg(not(any(
+        target_os = "windows",
+        target_os = "macos",
+        target_os = "linux",
+        target_os = "android",
+        target_os = "cygwin"
+    )))]
+    {
+        get_mem_use_bytes_l1089()
+    }
 }
 
 /// Returns physical RAM size in bytes (variant 2; reads `/proc/meminfo`).
@@ -1196,10 +1292,41 @@ pub fn get_mem_use_bytes_l1060() -> f64 {
     }
 }
 
-/// Returns physical RAM size on macOS via `sysctl`.
+/// Returns physical RAM size on macOS via `sysctlbyname("hw.memsize")`.
 #[track_caller]
 pub fn get_phys_mem_bytes_l1079() -> f64 {
-    get_phys_mem_bytes_l990()
+    #[cfg(target_os = "macos")]
+    {
+        unsafe extern "C" {
+            fn sysctlbyname(
+                name: *const std::ffi::c_char,
+                oldp: *mut std::ffi::c_void,
+                oldlenp: *mut usize,
+                newp: *mut std::ffi::c_void,
+                newlen: usize,
+            ) -> i32;
+        }
+        let mut mem: u64 = 0;
+        let mut len = std::mem::size_of::<u64>();
+        // SAFETY: NUL-terminated name; `mem`/`len` describe a valid u64 buffer.
+        let rc = unsafe {
+            sysctlbyname(
+                c"hw.memsize".as_ptr(),
+                (&mut mem as *mut u64).cast(),
+                &mut len,
+                std::ptr::null_mut(),
+                0,
+            )
+        };
+        if rc < 0 {
+            return 0.0;
+        }
+        mem as f64
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        get_phys_mem_bytes_l990()
+    }
 }
 
 /// Returns the unsupported-platform fallback memory byte count.
@@ -1373,7 +1500,7 @@ pub fn str_to_mem_bytes(s: &str) -> f64 {
         b'K' => 1000.0 * d,
         b'M' => 1e6 * d,
         b'G' => 1e9 * d,
-        _ => panic!("Invalid amount of memory '{s}'"),
+        _ => die(&format!("Invalid amount of memory '{s}'")),
     }
 }
 
@@ -1754,7 +1881,7 @@ pub fn int_float_to_str(d: f64) -> String {
 /// Returns the current progress-line prefix (time + memory + thread).
 #[track_caller]
 pub fn get_progress_prefix_str() -> String {
-    let bytes = get_mem_use_bytes_l1008();
+    let bytes = get_mem_use_bytes();
     let secs = get_elapsed_secs();
     let mut s = secs_to_hhmmss(secs);
     if bytes > 0.0 {
@@ -2354,8 +2481,8 @@ pub fn strip_white_space(str_: &mut String) {
     let bytes = str_.as_bytes();
     let mut first_non_white = uint::MAX;
     let mut last_non_white = uint::MAX;
-    for (i, c) in bytes.iter().enumerate() {
-        if !c.is_ascii_whitespace() {
+    for (i, &c) in bytes.iter().enumerate() {
+        if !c_isspace(c) {
             if first_non_white == uint::MAX {
                 first_non_white = i as uint;
             }
@@ -2368,13 +2495,18 @@ pub fn strip_white_space(str_: &mut String) {
     *str_ = str_[first_non_white as usize..=last_non_white as usize].to_string();
 }
 
+/// C `isspace` in the "C" locale: space, \t, \n, \v, \f, \r.
+pub fn c_isspace(c: u8) -> bool {
+    matches!(c, b' ' | b'\t' | b'\n' | 0x0b | 0x0c | b'\r')
+}
+
 /// Splits `str_` on `sep` and returns the segments.
 #[track_caller]
 pub fn split(str_: &str, sep: char) -> Vec<String> {
     let mut fields = Vec::new();
     let mut s = String::new();
     for c in str_.chars() {
-        if (sep == '\0' && c.is_whitespace()) || c == sep {
+        if (sep == '\0' && c.is_ascii() && c_isspace(c as u8)) || c == sep {
             if !s.is_empty() || sep != '\0' {
                 fields.push(s);
             }
@@ -2429,7 +2561,7 @@ pub fn cmd_version() -> String {
 pub fn print_banner() -> String {
     let build_date = option_env!("MUSCLE_BUILD_DATE").unwrap_or("unknown");
     let build_time = option_env!("MUSCLE_BUILD_TIME").unwrap_or("unknown");
-    let ram = get_phys_mem_bytes_l990();
+    let ram = get_phys_mem_bytes();
     format!(
         "\n{}  {} RAM, {} cores\nBuilt {} {}\n(C) Copyright 2004-2021 Robert C. Edgar.\nhttps://drive5.com\n\n",
         get_version_string(),
@@ -2476,12 +2608,12 @@ pub fn mystrsave(s: &str) -> String {
 /// Computes `x^y` for unsigned integer exponents.
 #[track_caller]
 pub fn myipow(x: uint, y: uint) -> uint {
+    // checked_mul instead of C++'s `UINT_MAX/x` test, which divides by zero for x=0.
     let mut result: uint = 1;
     for _ in 0..y {
-        if result > uint::MAX / x {
-            panic!("myipow({x}, {y}), overflow");
-        }
-        result *= x;
+        result = result
+            .checked_mul(x)
+            .unwrap_or_else(|| die(&format!("myipow({x}, {y}), overflow")));
     }
     result
 }
@@ -2491,10 +2623,9 @@ pub fn myipow(x: uint, y: uint) -> uint {
 pub fn myipow64(x: uint, y: uint) -> uint64 {
     let mut result: uint64 = 1;
     for _ in 0..y {
-        if result > uint64::MAX / uint64::from(x) {
-            panic!("myipow({x}, {y}), overflow");
-        }
-        result *= uint64::from(x);
+        result = result
+            .checked_mul(uint64::from(x))
+            .unwrap_or_else(|| die(&format!("myipow({x}, {y}), overflow")));
     }
     result
 }
@@ -2565,6 +2696,30 @@ pub fn slcg_srand(seed: uint32) {
     }
 }
 
+/// C++ InitRand seed choice: `-randseed` (0 means time*pid), default 1; logged.
+fn init_rand_seed() -> uint32 {
+    let pending = *PENDING_RAND_SEED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let seed = match pending {
+        Some(seed) => {
+            set_cmd_opt_used("randseed");
+            if seed == 0 {
+                let now = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+                (now.wrapping_mul(u64::from(std::process::id()))) as uint32
+            } else {
+                seed
+            }
+        }
+        None => 1,
+    };
+    log(&format!("Random number seed {seed}\n"));
+    seed
+}
+
 /// Initialises the global PRNG state (using `-randseed` if provided).
 #[track_caller]
 pub fn init_rand() {
@@ -2573,13 +2728,7 @@ pub fn init_rand() {
         return;
     }
     state.init_done = true;
-    state.slcg_state = match *PENDING_RAND_SEED.lock().unwrap() {
-        Some(seed) => {
-            set_cmd_opt_used("randseed");
-            seed
-        }
-        None => 1,
-    };
+    state.slcg_state = init_rand_seed();
     for _ in 0..10 {
         state.slcg_state = state.slcg_state.wrapping_mul(214013).wrapping_add(2531011);
     }
@@ -2623,13 +2772,7 @@ pub fn rand_int32() -> uint32 {
     let mut state = RAND_STATE.lock().unwrap();
     if !state.init_done {
         state.init_done = true;
-        state.slcg_state = match *PENDING_RAND_SEED.lock().unwrap() {
-            Some(seed) => {
-                set_cmd_opt_used("randseed");
-                seed
-            }
-            None => 1,
-        };
+        state.slcg_state = init_rand_seed();
         for _ in 0..10 {
             state.slcg_state = state.slcg_state.wrapping_mul(214013).wrapping_add(2531011);
         }
