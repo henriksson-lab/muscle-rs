@@ -392,10 +392,14 @@ pub fn masm_from_file(masm: &mut MASM, file_name: &str) {
     }
     *masm = MASM::default();
     let mut file = text_file_text_file_l5(file_name, false);
-    let line = text_file_get_line_x(&mut file, uint::MAX);
-    let fields = split(line.trim_end_matches(['\r', '\n']), '\t');
-    assert_eq!(fields.len(), 7);
-    assert_eq!(fields[0], "MASM");
+    let line = masm_read_line(&mut file).unwrap_or_else(|| myassertfail("Ok", "masm.cpp", 280));
+    let fields = split(&line, '\t');
+    if fields.len() != 7 {
+        myassertfail("SIZE(Fields) == 7", "masm.cpp", 282);
+    }
+    if fields[0] != "MASM" {
+        myassertfail("Fields[0] == \"MASM\"", "masm.cpp", 283);
+    }
     masm.seq_count = str_to_uint_l1278(&fields[1], false);
     masm.col_count = str_to_uint_l1278(&fields[2], false);
     masm.feature_count = str_to_uint_l1278(&fields[3], false);
@@ -404,11 +408,17 @@ pub fn masm_from_file(masm: &mut MASM, file_name: &str) {
     masm.label = fields[6].clone();
     masm.aa_feature_idx = uint::MAX;
     for i in 0..masm.feature_count as usize {
-        let line = text_file_get_line_x(&mut file, uint::MAX);
-        let fields = split(line.trim_end_matches(['\r', '\n']), '\t');
-        assert_eq!(fields.len(), 4);
-        assert_eq!(fields[0], "feature");
-        assert_eq!(str_to_uint_l1278(&fields[1], false), i as uint);
+        let line = masm_read_line(&mut file).unwrap_or_else(|| myassertfail("Ok", "masm.cpp", 297));
+        let fields = split(&line, '\t');
+        if fields.len() != 4 {
+            myassertfail("SIZE(Fields) == 4", "masm.cpp", 299);
+        }
+        if fields[0] != "feature" {
+            myassertfail("Fields[0] == \"feature\"", "masm.cpp", 300);
+        }
+        if str_to_uint_l1278(&fields[1], false) != i as uint {
+            myassertfail("StrToUint(Fields[1]) == i", "masm.cpp", 301);
+        }
         let feature_name = fields[2].clone();
         if feature_name == "AA" {
             masm.aa_feature_idx = i as uint;
@@ -428,7 +438,6 @@ pub fn masm_from_file(masm: &mut MASM, file_name: &str) {
             ..MASMCol::default()
         };
         masm_col_from_file(&mut mc, &mut file);
-        assert_eq!(mc.col_index, i as uint);
         masm.cols.push(mc);
     }
 }

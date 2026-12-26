@@ -157,8 +157,13 @@ pub fn sw_fast_s_mx(
 
     let la = smx.row_count;
     let lb = smx.col_count;
-    assert!(open <= 0.0);
-    assert!(ext <= 0.0);
+    // Reachable with a MASM file whose gap penalties are negative or NaN.
+    if open.is_nan() || open > 0.0 {
+        myassertfail("Open <= 0", "sw.cpp", 151);
+    }
+    if ext.is_nan() || ext > 0.0 {
+        myassertfail("Ext <= 0", "sw.cpp", 152);
+    }
     assert!(smx.data.len() >= la as usize);
     if la > 0 {
         assert!(smx.data[0].len() >= lb as usize);
