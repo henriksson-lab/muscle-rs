@@ -496,9 +496,8 @@ where
         die("-super4 does not support -mega, use -super7");
     }
 
-    let mut input_seqs = MultiSequence::default();
-    multi_sequence_load_mfa_l8(&mut input_seqs, input_file_name, true);
-    set_global_input_ms(&input_seqs);
+    // C++ super4.cpp: LoadInput.
+    let input_seqs = load_input(input_file_name, mega);
 
     let nucleo = force_nucleo.unwrap_or_else(|| multi_sequence_guess_is_nucleo(&input_seqs));
     let tp = tree_perm.unwrap_or(TREEPERM::TP_None);
