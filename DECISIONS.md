@@ -275,3 +275,34 @@ replicate upstream bugs; expensive checks go behind the opt-in
   written up to the failing assert. Non-finite scores are written as `nan`,
   `inf` and `-inf`, as C does. `-permute_tree` with an unrooted tree also
   dies with the upstream assert text.
+- **D80 (round 3). `GetPairs` keeps upstream's cross-profile `i == j`
+  skip; revisit later** (U81). The skip leaves out valid pairs and biases
+  the sample. Removing it would change which pairs are sampled, and so the
+  alignments `-super4`, `-super5`, `-pprog*` and `-eadistmx_msas` write on
+  valid input, so it stays. When too few pairs are found (e.g. two
+  one-sequence profiles with `-paircount 1`) muscle-rs dies with upstream's
+  `getpairs.cpp(60)` assert text. The `uint` arithmetic in `GetPairs` wraps
+  as in C++.
+- **D81 (round 3). `-super4` / `-super5` with `-paircount 0` die with
+  "-paircount must be > 0"** (U80). Upstream uses `-paircount` as the
+  maximum cluster size and allocates without bound when it is 0. The check
+  is in `super4_split_big_mfa_random`, so it fires only where upstream
+  would loop forever.
+- **D82 (round 3). Input-reachable asserts in the M3 and PProg commands die
+  with upstream's assert text** (extends D35). This covers `-m3refine` on
+  unaligned input or with one or two sequences (U82), unaligned input to
+  `-profprof3`, `-msaselfscore3`, `-build_prof3`, `-upgma5_msa`, `-pprog`,
+  `-eadistmx_msas` (`multisequence.cpp(144)`, `alnmsasflat.cpp(13)`), and
+  the `-pprog`, `-pprogt`, `-pprog2` list and `-joins` checks (fewer than
+  two MSAs, duplicate MSA names, amino mixed with nucleotide, bad join
+  lines and join orders). A missing or empty `-joins` name dies like
+  upstream's `OpenStdioFile`. The `-pprog` and `-pprog2` lists still trim
+  lines and skip blank ones, as before.
+- **D83 (round 3). `-eadistmx` checks its input like `-align`**: "No
+  sequences in input file" and "Empty sequence >label" (upstream always
+  dies in `-eadistmx`, U19).
+- **D84 (round 3). `UClustPD` shows its progress live.** The "Iter [...]"
+  lines are printed by `u_clust_pd_run` as they happen, between the "New
+  seeds" and "Align" steps, as in upstream. They are still returned in the
+  run log. `cmd_uclustpd2` now prints the stats for each pass after that
+  pass, as upstream does, so callers no longer print the returned stats.

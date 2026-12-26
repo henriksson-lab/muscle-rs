@@ -463,3 +463,41 @@ first.
 - Cause: `MultiSequence::GetColCount` checks alignment with a plain
   `assert`. muscle-rs dies with `multisequence.cpp(144) assert failed:
   IsAligned()`.
+
+### U80 — `-super4` / `-super5` with `-paircount 0` allocates without bound
+- `muscle -super4 fa/BB11001 -paircount 0 -output o.afa` (also `-super5`).
+- Result: memory use grows by gigabytes per second until the process is
+  killed (25–40 GB within seconds here). Not run by `repro.sh` unless asked
+  for explicitly with `RUN_UNBOUNDED=1` (see the script).
+- Cause: `Super4::SetOpts` (`super4.cpp:249`) sets `m_MaxClusterSize` from
+  `-paircount` (probably meant to be `-maxcoarse`). With 0,
+  `SplitBigMFA_Random` (`super4.cpp:43-64`) takes `N = 0` sequences per
+  split and never advances, pushing empty MSAs forever.
+- muscle-rs dies with "-paircount must be > 0" before the split.
+
+### U81 — `GetPairs` skips cross-profile pairs whose indexes happen to be equal
+- `muscle -pprog_tree fa/BB11001 -guidetreein t.nwk -paircount 1 -output o.afa`
+  with `t.nwk` = `((1aab_:0.1,1j46_A:0.2):0.3,(1k99_A:0.4,2lef_A:0.5):0.6);`.
+  `-super4 fa/BB11005 -paircount 1` and `-super5 fa/BB11005 -paircount 1`
+  fail the same way.
+- Result: `getpairs.cpp(60) assert failed: PairCount > TargetPairCount/2`.
+- Cause: `GetPairs` (`getpairs.cpp:52`) samples `i` from profile 1 and `j`
+  from profile 2 and does `if (i == j) continue;`. That check belongs to
+  pairs within one set. Here `i` and `j` index different profiles, so pairs
+  like (0, 0) are valid but never chosen. With two one-sequence profiles no
+  pair can ever be chosen. With larger profiles the sample is biased, as
+  the diagonal pairs are left out.
+- muscle-rs keeps the upstream sampling, because changing it would change
+  alignments on valid input (D80). The failed assert dies with upstream's
+  text instead of panicking.
+
+### U82 — `-m3refine` cannot handle one or two sequences
+- `muscle -m3refine two.afa` (two aligned sequences) gives
+  `m3refine.cpp(7) assert failed: N > 0`. With one sequence the message is
+  `profile3.cpp(75) assert failed: SumWeights > 0.9 && SumWeights < 1.1`.
+- Cause: `SplitIndexes3` splits the sequences into three groups with
+  `randu32()%(N-1)`. With N = 2 one group is always empty, so
+  `NormalizeWeights` asserts. With N = 1 this would be `% 0`, but the
+  Clustal weights of a single sequence do not sum to 1, so `Profile3::FromMSA`
+  asserts first.
+- muscle-rs dies with the same assert text.

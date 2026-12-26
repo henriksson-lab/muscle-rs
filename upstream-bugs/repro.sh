@@ -136,5 +136,21 @@ want U36 && { run U36 "$MUSCLE" -transalnref "$DATA/ref_alns/BB11005" -input2 on
 want U37 && { run U37 "$MUSCLE" -letterconf_html "$DATA/ref_alns/BB11001" -ref "$DATA/ref_alns/BB11001"; grep -a -A1 Fatal U37.plain.err | tail -1 | sed 's/^/    /'; }
 want U38 && { run U38 "$MUSCLE" -trimtoref "$DATA/ref_alns/BB11005" -ref sub3.afa -output o.afa; }
 want U39 && { run U39 "$MUSCLE" -align "$DATA/fa/BB11001" -consiters 4294967297 -threads 1 -output o.afa; tr '\r' '\n' < U39.plain.err | grep -a -m1 "100.0% Consistency" | sed 's/^/    /'; }
+# U80 allocates tens of GB within seconds: manual-only. It runs only when
+# named and RUN_UNBOUNDED=1, under a 4 GB address-space limit where the
+# shell supports one, and a 10 second timeout.
+if [[ "$ONLY" == *" U80 "* ]] && [ "${RUN_UNBOUNDED:-0}" = 1 ]; then
+  ( ulimit -v 4000000 2>/dev/null || echo "    (ulimit -v not supported; relying on the timeout)"
+    timeout 10 "$MUSCLE" -super4 "$DATA/fa/BB11001" -paircount 0 -output o.afa >U80.plain.out 2>U80.plain.err
+    echo "[U80/plain] rc=$?  :: -super4 BB11001 -paircount 0" )
+else
+  echo "[U80] skipped (manual-only: unbounded allocation; run with RUN_UNBOUNDED=1 ./repro.sh U80)"
+fi
+printf '((1aab_:0.1,1j46_A:0.2):0.3,(1k99_A:0.4,2lef_A:0.5):0.6);\n' > t4.nwk
+want U81 && { run U81 "$MUSCLE" -pprog_tree "$DATA/fa/BB11001" -guidetreein t4.nwk -paircount 1 -output o.afa
+              run U81b "$MUSCLE" -super5 "$DATA/fa/BB11005" -paircount 1 -output o.afa; }
+awk '/^>/{n++} n<=2' "$DATA/ref_alns/BB11001" > two.afa
+awk '/^>/{n++} n<=1' "$DATA/ref_alns/BB11001" > one.afa
+want U82 && { run U82 "$MUSCLE" -m3refine two.afa; run U82b "$MUSCLE" -m3refine one.afa; }
 echo
 echo "outputs kept in $T"
