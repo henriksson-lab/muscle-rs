@@ -205,3 +205,47 @@ replicate upstream bugs; expensive checks go behind the opt-in
   goes to stderr. Two `eprint!` calls in `app.rs::main` (the banner and
   the relayed command stderr) still panic on a full stderr. They were left
   for a follow-up because another change was editing `app.rs` at the time.
+
+## Round 2 (CLI, library API, small commands)
+
+- **D41 (round 2). Text that upstream only logs never goes to stdout.**
+  Commands that collected their `Log()` / `ProgressLog()` text and printed
+  it on stdout (`-build_prof3`, `-profprof3`, `-msaselfscore3`, `-m3refine`,
+  `-super4`, `-super6`, `-upgma5`, `-upgma5_msa`, `-transalnref`,
+  `-perturbhmm`, `-profseq`, `-guide_tree_join_order`, `-m3ensemble`,
+  `-super7`, `-align -replicates` / `-minsuper`, …) now emit it as it
+  happens, to the log and/or stderr as upstream does. `-bench` and
+  `-bench_blosums` print what upstream's code prints on stdout (upstream
+  itself dies first, U24). The wall-clock "[n / N]" progress lines that
+  `Bench::Run` rewrites in place are left out. The two `eprint!` calls left
+  over from D40 now ignore write errors too.
+- **D42 (round 2). More small commands die on empty, zero-length or
+  unaligned input** (extends D4). `-strip_anchors`, `-make_a2m_refseq`,
+  `-cmp_msa` and `-qscore_oldcode` now load like upstream's
+  `MSA::FromFASTAFile` (duplicate labels kept, upstream case handling), but
+  the loader dies with "Empty FASTA" / "MSA not aligned". Upstream asserts,
+  reads out of bounds (U33), or, for `-cmp_msa`, writes an empty page and
+  exits 0. *Revisit:* allow the empty page for `-cmp_msa`.
+- **D43 (round 2). `-transaln` aligns the added sequences without gaps.**
+  Gaps in the `-transaln` input are removed before alignment. An unaligned
+  `-ref`, or a sequence without letters, dies. Upstream never gets this far
+  (D15).
+- **D44 (round 2). Options parse like upstream `MyCmdLine`.** A repeated
+  option keeps its last value, and the argument after a value option is
+  always its value, even when it starts with `-` (`-output -x`,
+  `-gapopen -inf`, `-label1 -foo`). An integer that overflows 32 (or 64) bits
+  dies with "Integer too large"; upstream wraps silently (U39).
+- **D45 (round 2). `-trimtoref` / `-trimtoref_efa` use the reference's
+  sequence count** (U38), so they work when test and reference differ in
+  size. If there are no common labels, or a sequence differs between test
+  and reference, they die with a message.
+- **D46 (round 2). In library mode, die() never ends the process.**
+  `Muscle::build` switches die() to unwinding before it loads its input, and
+  `main_with_args` switches it back when it returns. A second, concurrent
+  die() (two worker threads) unwinds too. Worker pools re-raise the worker's
+  own panic, so the caller gets the original message. Each call also resets
+  the pair-HMM init flag and any loaded Mega profiles (on top of D22).
+  *Not changed:* the default Rust panic hook still prints the die() message
+  to stderr before `Muscle::build` returns it as `MuscleError`. A quiet
+  hook would be process-wide and would also silence the host's own panics.
+  `main_with_args` still exits on fatal errors, as documented.

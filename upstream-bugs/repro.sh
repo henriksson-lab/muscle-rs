@@ -112,5 +112,18 @@ want U54 && { run U54 "$MUSCLE" -pprogt list4.txt -guidetreein pt4.nwk -output o
 want U55 && { run U55 "$MUSCLE" -profseq "$DATA/ref_alns/BB11001" -input2 "$DATA/fa/BB11002"; }
 want U56 && { run U56 "$MUSCLE" -m3ensemble "$DATA/fa/BB11001" -output o.efa; }
 want U57 && { run U57 "$MUSCLE" -upgma5 "$HERE/inputs/upgma5_missing.tsv" -output o.nwk; run U57b "$MUSCLE" -upgma5 upgma5_big.tsv -eadist -output o.nwk; }
+printf '>a\n-----\n>b\nAC-GT\n' > a2m_allgap.afa
+awk '/^>/{p=($1==">1ajs_A")} p' "$DATA/fa/BB11005" > one_1ajs.fa
+awk '/^>/{n++} n<=3' "$DATA/ref_alns/BB11005" > sub3.afa
+want U32 && { "$MUSCLE" -fa2efa efa_paths.txt -output e.efa >/dev/null 2>&1
+              run U32 "$MUSCLE" -letterconf e.efa -ref empty.fa -output o.afa; run U32b "$MUSCLE" -addletterconfseq e.efa -ref empty.fa -output o.afa
+              asan U32 "$MUSCLE_ASAN" -letterconf e.efa -ref empty.fa -output o.afa; asan U32c "$MUSCLE_ASAN" -colscore_efa e.efa -ref empty.fa; }
+want U33 && { run U33 "$MUSCLE" -make_a2m_refseq a2m_allgap.afa -output o.a2m; asan U33 "$MUSCLE_ASAN" -make_a2m_refseq a2m_allgap.afa -output o.a2m; }
+want U34 && { run U34 "$MUSCLE" -transaln three.fa -ref empty.fa -output o.afa; asan U34 "$MUSCLE_ASAN" -transaln three.fa -ref empty.fa -output o.afa; }
+want U35 && { run U35 "$MUSCLE" -cmp_msa "$DATA/ref_alns/BB11001" -ref "$DATA/ref_alns/BB11001"; }
+want U36 && { run U36 "$MUSCLE" -transalnref "$DATA/ref_alns/BB11005" -input2 one_1ajs.fa -label 1ajs_A -output o.afa; }
+want U37 && { run U37 "$MUSCLE" -letterconf_html "$DATA/ref_alns/BB11001" -ref "$DATA/ref_alns/BB11001"; grep -a -A1 Fatal U37.plain.err | tail -1 | sed 's/^/    /'; }
+want U38 && { run U38 "$MUSCLE" -trimtoref "$DATA/ref_alns/BB11005" -ref sub3.afa -output o.afa; }
+want U39 && { run U39 "$MUSCLE" -align "$DATA/fa/BB11001" -consiters 4294967297 -threads 1 -output o.afa; tr '\r' '\n' < U39.plain.err | grep -a -m1 "100.0% Consistency" | sed 's/^/    /'; }
 echo
 echo "outputs kept in $T"

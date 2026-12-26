@@ -137,6 +137,45 @@ clear.
 - Cause: when the path is empty, `logaln.cpp:294` computes
   `ColHi = strlen("") - 1`, which underflows.
 
+
+### U32 — Empty `-ref` for `-letterconf`, `-addletterconfseq`, `-colscore_efa`: null dereference
+- `muscle -letterconf e.efa -ref empty.fa -output o.afa` (also
+  `-addletterconfseq`), where `e.efa` is any ensemble.
+- Result: segfault (exit 139). ASan: SEGV in `Ensemble::GetLetterConfsVec`
+  (null `std::vector<unsigned>`).
+- `muscle -colscore_efa e.efa -ref empty.fa`: UBSan reports a reference to a
+  null `std::string` (the reference's first label).
+- Cause: an empty FASTA gives an MSA with 0 sequences, and the code takes
+  sequence 0 unchecked. muscle-rs dies with "Empty FASTA".
+
+### U33 — `-make_a2m_refseq` with an all-gap reference row reads an empty vector
+- `muscle -make_a2m_refseq a.afa -output o.a2m`, with
+  `>a\n-----\n>b\nAC-GT\n`.
+- Result: bus error (exit 138). ASan: container-overflow in
+  `cmd_make_a2m_refseq` (`make_a2m_refseq.cpp:38`, `RefPosToCol[0]` of an
+  empty vector).
+- muscle-rs dies with "Reference sequence >a has no letters".
+
+### U34 — `-transaln` with an empty `-ref` divides by zero and dereferences null
+- `muscle -transaln three.fa -ref empty.fa -output o.afa`
+- Result: segfault (exit 139). `InputSeqIndex % RefSeqCount` with
+  `RefSeqCount = 0` (`transaln.cpp:778`), then ASan: SEGV in
+  `MultiSequence::GetSequence`. muscle-rs dies with "No sequences in …".
+
+### U35 — `-cmp_msa` without `-output` writes to a null `FILE*`
+- `muscle -cmp_msa ref_alns/BB11001 -ref ref_alns/BB11001`
+- Result: segfault (exit 139). `CreateStdioFile("")` returns null and the
+  HTML is `fprintf`ed to it (as U07 for `-core_blocks`). muscle-rs computes
+  the scores and writes nothing.
+
+### U36 — `-transalnref` without `-log` writes to a null `FILE*`
+- `muscle -transalnref ref_alns/BB11005 -input2 one.fa -label 1ajs_A -output o.afa`,
+  where `one.fa` holds the `1ajs_A` sequence from `fa/BB11005`.
+- Result: segfault (exit 139). `WriteAlnPretty(g_fLog, …)`
+  (`transalnref.cpp:109`) runs with `g_fLog` null when there is no `-log`.
+  With `-log` it works. muscle-rs writes the pretty alignment to the log only
+  when there is one.
+
 ---
 
 ### U40 — `-disperse` on a one-MSA ensemble indexes an empty vector
@@ -331,6 +370,28 @@ clear.
   `upgma5.cpp(512) assert failed: d >= 0 && d <= 1` (a clean `asserta`, listed
   for completeness).
 - muscle-rs dies with the same assert text in both cases.
+
+
+### U37 — `-letterconf_html` says "Must set -ref" when `-output` is missing
+- `muscle -letterconf_html ref_alns/BB11001 -ref ref_alns/BB11001`
+- Result: `Must set -ref`, although `-ref` is set.
+- Cause: `letterconfhtml.cpp:195-197` tests `opt(output)` under the "-ref"
+  message (copy-paste slip). muscle-rs tests `-ref` and then dies with
+  "Must set -output".
+
+### U38 — `-trimtoref` / `-trimtoref_efa` assert unless test and ref have the same number of sequences
+- `muscle -trimtoref ref_alns/BB11005 -ref sub3.afa -output o.afa`, where
+  `sub3.afa` holds the first three rows of `ref_alns/BB11005`.
+- Result: `trimtoref.cpp(56) assert failed: SIZE(RefLabels) == RefSeqCount`.
+- Cause: `TrimToRef` sets `RefSeqCount = Test.GetSeqCount()`
+  (`trimtoref.cpp:46`). muscle-rs uses the reference's count.
+
+### U39 — Integer options wrap around silently
+- `muscle -align fa/BB11001 -consiters 4294967297 -threads 1 -output o.afa`
+- Result: runs one consistency iteration (`Consistency (1/1)`); likewise
+  `-threads 4294967297` means 1 thread.
+- Cause: `StrToUint` (`myutils.cpp:1278`) computes `n*10 + d` in `unsigned`
+  without an overflow check. muscle-rs dies with "Integer too large".
 
 ---
 
