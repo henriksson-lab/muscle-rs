@@ -249,3 +249,28 @@ replicate upstream bugs; expensive checks go behind the opt-in
   to stderr before `Muscle::build` returns it as `MuscleError`. A quiet
   hook would be process-wide and would also silence the host's own panics.
   `main_with_args` still exits on fatal errors, as documented.
+- **D47 (round 3). `-threads` works like upstream `GetRequestedThreadCount`
+  everywhere.** The value comes from the parsed options (last one wins;
+  `-threads` or `--threads`, also inside a `file:`), not from a scan of
+  argv, so `-label -threads` takes `-threads` as the label. The default is the number of CPU cores, capped at the core count,
+  and "CPU has N cores, running N threads" is printed once per run. The
+  library builder's `threads()` sets the same value. `-uclustpd`,
+  `-uclustpd2` and `-super6` now use it too (they used 1 when `-threads`
+  was not given). These three pick new cluster seeds in batches of the
+  thread count, so their output depends on the thread count exactly as
+  upstream's does. Our reference C++ build is single-threaded (OpenMP
+  stubbed, so it always runs 1 thread): compare it with `-threads 1`.
+  `-protdists`, `-searchpd` and `-m3select` also cap `-threads` at the
+  core count now, as upstream does; their output does not depend on it.
+- **D48 (round 3). Hyphen aliases go through the upstream option parser.**
+  Rust-only spellings such as `--strip-gappy-cols` or `-max-gap-fract` are
+  rewritten to the underscore name first. After that, a run behaves exactly
+  as if the underscore name had been typed: same errors, `-version`, log
+  header, `[cmd]` line, and "not used" warnings. The `[cmd]` line and the log
+  show the underscore name.
+- **D49 (round 3). Log timestamps use C `ctime_r` (local time) on Unix**,
+  which prints the same text as upstream's `asctime(localtime())`. Other
+  platforms print UTC in the same format.
+- **D50 (round 3). `-consseq` on empty input writes an empty output and
+  exits 0.** This is unchanged; README now lists it as the exception to
+  "empty input is rejected". Upstream never gets that far (U13).

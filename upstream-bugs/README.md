@@ -341,9 +341,12 @@ clear.
 - Result: `Assertion failed: (uColCount > 0), function ToFASTAFile, fasta.cpp, line 127.`
 - This is a plain `assert`, so with `NDEBUG` the code runs on with 0 columns.
 
-### U41 — Blank line in a `-sweep` / `-spatter` / `-bench` accession list
+### U41 — Blank line in a `-sweep` / `-spatter` / `-bench` / `-batch` name list
 - `muscle -sweep inputs/accs_blank.txt -refdir ref_alns -gridspec "gapopen,-,-2,-1,2/center,-,0,0.5,2"`,
   where the list is `BB11001`, an empty line, `BB11009`.
+- `muscle -batch inputs/accs_blank.txt -indir bd -outdir out -threads 1`,
+  where `bd` holds copies of `fa/BB11001` and `fa/BB11009`: same assert
+  (`cmd_batch.cpp` loads `InputDir + ""`).
 - Only reachable once U24 is fixed (unpatched upstream dies with U24 first).
   With U24 fixed: `upgma5.cpp:197 Assertion (Lmin != UINT_MAX)` (exit 134).
 - Cause: `Bench::Load` builds the path `RefDir + ""` and `LoadMFA` opens the

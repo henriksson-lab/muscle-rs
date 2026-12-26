@@ -99,7 +99,9 @@ want U31 && { run U31 "$MUSCLE" -align "$DATA/fa/BB11005" -perm abc -threads 1 -
 want U30 && { run U30 "$MUSCLE" -squeeze_inserts empty.fa -output o.afa; }
 want U40 && { run U40 "$MUSCLE" -disperse "$HERE/inputs/disperse_one.efa"; asan U40 "$MUSCLE_ASAN" -disperse "$HERE/inputs/disperse_one.efa"; }
 # U41 needs a build with U24 fixed (set MUSCLE_U24FIX); plain upstream hits U24 first.
-want U41 && { run U41 "${MUSCLE_U24FIX:-$MUSCLE}" -sweep "$HERE/inputs/accs_blank.txt" -refdir "$DATA/ref_alns" -gridspec "gapopen,-,-2,-1,2/center,-,0,0.5,2"; }
+want U41 && { run U41 "${MUSCLE_U24FIX:-$MUSCLE}" -sweep "$HERE/inputs/accs_blank.txt" -refdir "$DATA/ref_alns" -gridspec "gapopen,-,-2,-1,2/center,-,0,0.5,2";
+  mkdir -p bd bout; cp "$DATA/fa/BB11001" "$DATA/fa/BB11009" bd/;
+  run U41b "${MUSCLE_U24FIX:-$MUSCLE}" -batch "$HERE/inputs/accs_blank.txt" -indir bd -outdir bout -threads 1; }
 printf '%s\n' "$DATA/ref_alns/BB11001" "$DATA/ref_alns/BB11002" > list2.txt
 printf '%s\n' "$DATA/ref_alns/BB11001" "$DATA/ref_alns/BB11002" "$DATA/ref_alns/BB11005" "$DATA/ref_alns/BB11007" > list4.txt
 printf '((BB11001,BB11002),(BB11005,BB11007));\n' > pt4.nwk
