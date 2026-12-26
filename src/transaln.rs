@@ -723,18 +723,28 @@ where
     multi_sequence_load_mfa_l8(&mut ref_msa, ref_file_name, false);
     let ref_seq_count = ref_msa.seqs.len() as uint;
 
+    if ref_seq_count == 0 {
+        die(&format!("No sequences in {ref_file_name}"));
+    }
+
+    // Upstream calls AlignPairFlat without setting the global input, so
+    // -transaln always dies in GetGlobalInputSeqByLabel(). Register both
+    // sets under private keys: input and reference normally share labels,
+    // which a label-keyed global input cannot hold.
+    let fresh_key = |i: uint| format!("\u{1}transaln_fresh_{i}");
+    let ref_key = |i: uint| format!("\u{1}transaln_ref_{i}");
     let mut global_input = MultiSequence::default();
-    for seq in &input_seqs.seqs {
+    for (i, seq) in input_seqs.seqs.iter().enumerate() {
         let ungapped = sequence_copy_delete_gaps(&sequence_get_seq_as_string(seq));
         let mut global_seq = Sequence::default();
-        sequence_from_string(&mut global_seq, &seq.label, &ungapped);
+        sequence_from_string(&mut global_seq, &fresh_key(i as uint), &ungapped);
         global_input.seqs.push(global_seq);
         global_input.owners.push(false);
     }
-    for seq in &ref_msa.seqs {
+    for (i, seq) in ref_msa.seqs.iter().enumerate() {
         let ungapped = sequence_copy_delete_gaps(&sequence_get_seq_as_string(seq));
         let mut global_seq = Sequence::default();
-        sequence_from_string(&mut global_seq, &seq.label, &ungapped);
+        sequence_from_string(&mut global_seq, &ref_key(i as uint), &ungapped);
         global_input.seqs.push(global_seq);
         global_input.owners.push(false);
     }
@@ -746,10 +756,12 @@ where
         let ref_seq_index = input_seq_index % ref_seq_count;
         fresh_index_to_msa_index.push(ref_seq_index);
 
-        let input_label = input_seqs.seqs[input_seq_index as usize].label.clone();
-        let ref_label = ref_msa.seqs[ref_seq_index as usize].label.clone();
         let mut pw_path = String::new();
-        align_pair_flat(&input_label, &ref_label, &mut pw_path);
+        align_pair_flat(
+            &fresh_key(input_seq_index),
+            &ref_key(ref_seq_index),
+            &mut pw_path,
+        );
         pw_paths.push(pw_path);
     }
 
@@ -767,6 +779,7 @@ where
         .as_ref()
         .expect("TransAln extended MSA not built")
         .clone();
-    msa_to_fasta_file_l103(&extended_msa, output_file_name);
+    // C++ writes with MultiSequence::WriteMFA (SeqToFasta, 80 columns).
+    multi_sequence_write_mfa(&extended_msa, output_file_name);
     (ta, extended_msa)
 }

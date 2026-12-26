@@ -62,9 +62,23 @@ pub fn cmd_consseq(msa_file_name: &str, output_file_name: &str, label: Option<&s
     let label = label.unwrap_or("CONSENSUS");
     let mut msa = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut msa, msa_file_name, false);
-    let cons_seq = get_consensus_sequence(&msa);
+    // Upstream never sets the alphabet here, so GetConsChar's
+    // `asserta(g_AlphaSize == 4 || g_AlphaSize == 20)` always fails; set it
+    // from the input like -align does. Empty input (upstream aborts in
+    // GetColCount) gives an empty consensus, i.e. an empty output file.
+    let cons_seq = if msa.seqs.is_empty() {
+        String::new()
+    } else {
+        if !multi_sequence_is_aligned(&msa) {
+            die(&format!("{msa_file_name} is not aligned"));
+        }
+        set_alpha_l209(if multi_sequence_guess_is_nucleo(&msa) {
+            ALPHA::ALPHA_Nucleo
+        } else {
+            ALPHA::ALPHA_Amino
+        });
+        get_consensus_sequence(&msa)
+    };
     let out = seq_to_fasta_l2561(&cons_seq, label);
-    if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, out).expect("failed to write consensus FASTA");
-    }
+    write_output_file(output_file_name, &out);
 }

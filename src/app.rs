@@ -8,7 +8,10 @@ use crate::*;
     version,
     disable_help_flag = false,
     disable_version_flag = false,
-    trailing_var_arg = false
+    trailing_var_arg = false,
+    // C++ takes the next argv as an option's value, so `-gapopen -3` and
+    // `-max_gap_fract -1` are valid.
+    allow_negative_numbers = true
 )]
 pub struct MuscleCli {
     #[arg(long)]

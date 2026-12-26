@@ -95,7 +95,7 @@ pub fn cmd_make_a2m_refseq(
                     c = c.to_ascii_uppercase();
                 } else if fasta_allow_digits && c.is_ascii_digit() {
                 } else {
-                    panic!("Bad char 0x{:02x}", c as u32);
+                    die(&format!("Bad char 0x{:02x}", c as u32));
                 }
             } else if is_insert {
                 assert!(!is_match);

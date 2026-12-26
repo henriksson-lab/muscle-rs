@@ -38,7 +38,7 @@ pub fn output_dom_str(
 ) -> (String, String) {
     let lines = dom_str_to_lines
         .get(dom_str)
-        .unwrap_or_else(|| panic!("OutputDomStr({dom_str})"));
+        .unwrap_or_else(|| die(&format!("OutputDomStr({dom_str})")));
     let mut fa = String::new();
     let mut tsv = String::new();
     let seq_count_this_dom_str = lines.len();
@@ -58,7 +58,7 @@ pub fn output_dom_str(
 
         let seq_index = *up_to_seq_index
             .get(&up)
-            .unwrap_or_else(|| panic!("OutputDomStr label not found {up}"));
+            .unwrap_or_else(|| die(&format!("OutputDomStr label not found {up}")));
         let seq = sequence_get_seq_as_string(&seqs.seqs[seq_index as usize]);
         fa.push_str(&seq_to_fasta_l2561(&seq, &up));
         tsv.push_str(&format!("{dom_str}\t{line}\n"));
@@ -100,7 +100,7 @@ pub fn do_dom_strs(
     for dom_str in &dom_strs {
         let lines = dom_str_to_lines
             .get(dom_str)
-            .unwrap_or_else(|| panic!("DoDomStrs({pf}) missing {dom_str}"));
+            .unwrap_or_else(|| die(&format!("DoDomStrs({pf}) missing {dom_str}")));
         size += lines.len();
     }
     if size < 10 {
@@ -153,7 +153,7 @@ pub fn do_dom_str(
 ) -> Option<(String, String)> {
     let lines = dom_str_to_lines
         .get(dom_str)
-        .unwrap_or_else(|| panic!("DoDomStr({dom_str})"));
+        .unwrap_or_else(|| die(&format!("DoDomStr({dom_str})")));
     let seq_count_this_dom_str = lines.len() as uint;
 
     if seq_count_this_dom_str < min_size {

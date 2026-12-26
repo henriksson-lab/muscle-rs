@@ -65,7 +65,7 @@ pub fn get_p_fix(pf: &str, new_ok: bool) -> uint {
         return *pfix;
     }
     if !new_ok {
-        panic!("GetPFix({pf}) not found");
+        die(&format!("GetPFix({pf}) not found"));
     }
 
     let pfix = state.unique_pfs.len() as uint;
@@ -84,7 +84,7 @@ pub fn get_upix(up: &str, new_ok: bool) -> uint {
         return *upix;
     }
     if !new_ok {
-        panic!("GetUpix({up}) not found");
+        die(&format!("GetUpix({up}) not found"));
     }
 
     let upix = state.unique_ups.len() as uint;
@@ -204,14 +204,14 @@ pub fn set_aln_regions(aln: &MultiSequence) {
         let upix = *state
             .up_to_upix
             .get(&up)
-            .unwrap_or_else(|| panic!("GetUpix({up}) not found"));
+            .unwrap_or_else(|| die(&format!("GetUpix({up}) not found")));
         let up2 = &state.unique_ups[upix as usize];
         assert_eq!(up2, &up);
 
         let _sp = state
             .up_to_sp
             .get(&up)
-            .unwrap_or_else(|| panic!("Swissprot label not found for {up}"))
+            .unwrap_or_else(|| die(&format!("Swissprot label not found for {up}")))
             .clone();
 
         assert!((upix as usize) < state.upix_to_regionixs.len());
@@ -245,7 +245,7 @@ pub fn set_aln_regions(aln: &MultiSequence) {
             let pfix = *state
                 .pf_to_pfix
                 .get(&pf)
-                .unwrap_or_else(|| panic!("GetPFix({pf}) not found"));
+                .unwrap_or_else(|| die(&format!("GetPFix({pf}) not found")));
 
             if !state.aln_pfix_to_char.contains_key(&pfix) {
                 let i = state.aln_pfixs.len() as uint;
@@ -416,7 +416,7 @@ pub fn set_aln_labels(aln: &mut MultiSequence) {
         let sp = state
             .up_to_sp
             .get(&up)
-            .unwrap_or_else(|| panic!("Swissprot label not found for {up}"))
+            .unwrap_or_else(|| die(&format!("Swissprot label not found for {up}")))
             .clone();
         state.aln_ups.push(up);
         state.aln_sps.push(sp);
@@ -494,7 +494,7 @@ pub fn set_pos_to_p_fix_vec(aln: &MultiSequence) -> uint {
             let pfix = *state
                 .pf_to_pfix
                 .get(pf)
-                .unwrap_or_else(|| panic!("GetPFix({pf}) not found"));
+                .unwrap_or_else(|| die(&format!("GetPFix({pf}) not found")));
             assert!(lo > 0);
             assert!(lo < hi);
             assert!(hi <= l);
@@ -544,7 +544,7 @@ pub fn set_col_to_p_fix_vec(aln: &MultiSequence) -> Vec<String> {
             let c = state
                 .aln_pfix_to_char
                 .get(pfix)
-                .unwrap_or_else(|| panic!("PFix char not found: {pfix}"));
+                .unwrap_or_else(|| die(&format!("PFix char not found: {pfix}")));
             row.push(*c);
         }
         state.col_to_pfix_vec[seq_index] = col_to_pfix;
@@ -687,7 +687,7 @@ pub fn get_annot_coverage(up_region_ixs: &[uint]) -> f64 {
         let upix2 = *state
             .up_to_upix
             .get(up)
-            .unwrap_or_else(|| panic!("GetUpix({up}) not found"));
+            .unwrap_or_else(|| die(&format!("GetUpix({up}) not found")));
         let _sp = &state.sps[*regionix as usize];
         let _pf = &state.pfs[*regionix as usize];
         let _lo = state.los[*regionix as usize];

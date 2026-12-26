@@ -111,10 +111,10 @@ pub fn q_scorer2_run_l100(test: &MultiSequence, ref_ms: &MultiSequence) -> f64 {
 
         let test_seq_index1 = *test_label_to_seq_index
             .get(label1)
-            .unwrap_or_else(|| panic!("test label not found: {label1}"));
+            .unwrap_or_else(|| die(&format!("test label not found: {label1}")));
         let test_seq_index2 = *test_label_to_seq_index
             .get(label2)
-            .unwrap_or_else(|| panic!("test label not found: {label2}"));
+            .unwrap_or_else(|| die(&format!("test label not found: {label2}")));
 
         let test_row1 = sequence_get_seq_as_string(&test.seqs[test_seq_index1 as usize]);
         let test_row2 = sequence_get_seq_as_string(&test.seqs[test_seq_index2 as usize]);
