@@ -132,13 +132,13 @@ pub fn msa_get_char(msa: &MultiSequence, seq_index: uint, index: uint) -> char {
     if (seq_index as usize) >= msa.seqs.len()
         || (index as usize) >= multi_sequence_get_col_count(msa) as usize
     {
-        panic!(
+        die(&format!(
             "MSA::GetChar({}/{},{}/{})",
             seq_index,
             msa.seqs.len(),
             index,
             multi_sequence_get_col_count(msa)
-        );
+        ));
     }
     msa.seqs[seq_index as usize].char_vec[index as usize]
 }
@@ -150,13 +150,13 @@ pub fn msa_get_letter(msa: &MultiSequence, seq_index: uint, index: uint) -> uint
     let state = ALPHA_STATE.lock().unwrap();
     let letter = state.char_to_letter[c as usize];
     if letter >= 20 {
-        panic!(
+        die(&format!(
             "MSA::GetLetter({}/{}, {}/{})='{c}'/{letter}",
             seq_index,
             msa.seqs.len(),
             index,
             multi_sequence_get_col_count(msa)
-        );
+        ));
     }
     letter
 }
@@ -165,10 +165,10 @@ pub fn msa_get_letter(msa: &MultiSequence, seq_index: uint, index: uint) -> uint
 #[track_caller]
 pub fn msa_set_seq_name(msa: &mut MultiSequence, seq_index: uint, name: &str) {
     if (seq_index as usize) >= msa.seqs.len() {
-        panic!(
+        die(&format!(
             "MSA::SetSeqName({seq_index}, {name}), count={}",
             msa.seqs.len()
-        );
+        ));
     }
     msa.seqs[seq_index as usize].label = name.to_string();
 }
@@ -183,7 +183,10 @@ pub fn msa_get_seq_label(msa: &MultiSequence, seq_index: uint) -> String {
 #[track_caller]
 pub fn msa_get_seq_name(msa: &MultiSequence, seq_index: uint) -> String {
     if (seq_index as usize) >= msa.seqs.len() {
-        panic!("MSA::GetSeqName({seq_index}), count={}", msa.seqs.len());
+        die(&format!(
+            "MSA::GetSeqName({seq_index}), count={}",
+            msa.seqs.len()
+        ));
     }
     msa.seqs[seq_index as usize].label.clone()
 }
@@ -199,7 +202,7 @@ pub fn msa_is_gap(msa: &MultiSequence, seq_index: uint, index: uint) -> bool {
 #[track_caller]
 pub fn msa_set_char(msa: &mut MultiSequence, seq_index: uint, index: uint, c: char) {
     if (seq_index as usize) >= msa.seqs.len() {
-        panic!("MSA::SetChar({seq_index},{index})");
+        die(&format!("MSA::SetChar({seq_index},{index})"));
     }
     let target_len = index as usize + 1;
     for seq in &mut msa.seqs {
@@ -238,7 +241,7 @@ pub fn msa_get_seq(msa: &MultiSequence, seq_index: uint) -> Seq {
         if !msa_is_gap(msa, seq_index, n) {
             let mut c = msa_get_char(msa, seq_index, n);
             if !c.is_ascii_alphabetic() {
-                panic!("Invalid character '{c}' in sequence");
+                die(&format!("Invalid character '{c}' in sequence"));
             }
             c = c.to_ascii_uppercase();
             seq.chars.push(c);
@@ -374,7 +377,7 @@ pub fn msa_get_seq_index_l367(msa: &MultiSequence, label: &str, fail_on_error: b
         }
     }
     if fail_on_error {
-        panic!("Not found >{label}");
+        die(&format!("Not found >{label}"));
     }
     uint::MAX
 }
@@ -470,7 +473,7 @@ pub fn msa_get_label_to_seq_index(
     for seq_index in 0..msa.seqs.len() {
         let label = msa_get_seq_name(msa, seq_index as uint);
         if label_to_seq_index.contains_key(&label) {
-            panic!("Dupe  label >{label}");
+            die(&format!("Dupe  label >{label}"));
         }
         labels.push(label.clone());
         label_to_seq_index.insert(label, seq_index as uint);
@@ -570,7 +573,7 @@ pub fn msa_is_empty_col(msa: &MultiSequence, col_index: uint) -> bool {
 /// Placeholder: aligned-col to original-col mapping (not yet implemented in this port).
 #[track_caller]
 pub fn msa_aligned_col_index_to_col_index() {
-    panic!("MSA::AlignedColIndexToColIndex not implemented");
+    die("MSA::AlignedColIndexToColIndex not implemented");
 }
 
 /// Compare two sequences across alignments after stripping gaps and ignoring case.
@@ -680,7 +683,7 @@ pub fn msa_column_has_gap(msa: &MultiSequence, col_index: uint) -> bool {
 pub fn msa_set_id_count(msa: &mut MultiSequence, id_count: uint) {
     if msa.id_count > 0 {
         if id_count > msa.id_count {
-            panic!("MSA::SetIdCount: cannot increase count");
+            die("MSA::SetIdCount: cannot increase count");
         }
         return;
     }
@@ -694,7 +697,7 @@ pub fn msa_set_seq_id(msa: &mut MultiSequence, seq_index: uint, id: uint) {
     assert!(id == uint::MAX || id < msa.id_count);
     if msa.seq_index_to_id.is_empty() {
         if msa.id_count == 0 {
-            panic!("MSA::SetSeqId, SetIdCount has not been called");
+            die("MSA::SetSeqId, SetIdCount has not been called");
         }
         msa.id_to_seq_index = vec![uint::MAX; msa.id_count as usize];
         msa.seq_index_to_id = vec![uint::MAX; msa.seqs.len()];
@@ -765,7 +768,7 @@ pub fn msa_subset_by_ids(msa_in: &MultiSequence, ids: &[uint]) -> MultiSequence 
 #[track_caller]
 pub fn msa_append_seq(msa: &mut MultiSequence, seq_chars: &[char], label: &str) {
     if !msa.seqs.is_empty() && seq_chars.len() != multi_sequence_get_col_count(msa) as usize {
-        panic!("Internal error MSA::AppendSeq");
+        die("Internal error MSA::AppendSeq");
     }
     msa.seqs.push(Sequence {
         label: label.to_string(),
@@ -781,10 +784,10 @@ pub fn msa_expand_cache(msa: &mut MultiSequence, seq_count: uint, col_count: uin
         || !msa.seq_index_to_id.is_empty()
         || (seq_count as usize) < msa.seqs.len()
     {
-        panic!("Internal error MSA::ExpandCache");
+        die("Internal error MSA::ExpandCache");
     }
     if !msa.seqs.is_empty() && col_count != multi_sequence_get_col_count(msa) {
-        panic!("Internal error MSA::ExpandCache, ColCount changed");
+        die("Internal error MSA::ExpandCache, ColCount changed");
     }
     while (msa.seqs.len() as uint) < seq_count {
         msa.seqs.push(Sequence {
@@ -878,7 +881,7 @@ pub fn msa_col_is_upper(msa: &MultiSequence, col_index: uint, max_gap_fract: f64
         return false;
     }
     if upper_count > 0 && lower_count > 0 {
-        panic!("Column {col_index} has mixed case letters");
+        die(&format!("Column {col_index} has mixed case letters"));
     }
     if seq_count > 0 && (gap_count as f64) / (seq_count as f64) > max_gap_fract {
         return false;
@@ -914,7 +917,7 @@ pub fn msa_col_is_aligned(msa: &MultiSequence, col_index: uint) -> bool {
         return false;
     }
     if upper_count > 0 && lower_count > 0 {
-        panic!("Column {col_index} has mixed case letters");
+        die(&format!("Column {col_index} has mixed case letters"));
     }
     if upper_count < 2 {
         return false;

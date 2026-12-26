@@ -29,6 +29,15 @@ pub fn sequence_delete_sequence(_seq: Sequence) {
     *SEQUENCE_DELETE_COUNT.lock().unwrap() += 1;
 }
 
+/// Process-global `-accs` flag (C++ `opt(accs)`): truncate each FASTA label
+/// to its leading accession (see `get_acc_from_label`).
+static SEQUENCE_ACCS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Sets the `-accs` flag consulted by `sequence_from_file_buffer`.
+pub fn set_sequence_accs(enabled: bool) {
+    SEQUENCE_ACCS.store(enabled, std::sync::atomic::Ordering::SeqCst);
+}
+
 /// Read the next FASTA record from `infile` into `seq`, optionally stripping gaps.
 #[track_caller]
 pub fn sequence_from_file_buffer(
@@ -42,29 +51,38 @@ pub fn sequence_from_file_buffer(
 
     seq.label.clear();
 
+    // Skip blank lines. C++ FileBuffer::GetLine has no length limit.
+    // Intentional divergence: '\r' is dropped (C++ keeps it in the label).
+    let mut label = Vec::new();
     loop {
         if infile.pos >= infile.data.len() && infile.pushed_back.is_none() {
-            if seq.label.is_empty() {
-                return false;
-            }
-            panic!("Unexpected EOF while reading FASTA label");
+            return false;
         }
-        let Some(line) = text_file_get_line(infile, 4096) else {
-            if seq.label.is_empty() {
-                return false;
+        label.clear();
+        while let Some(c) = text_file_get_char(infile) {
+            if c == b'\n' {
+                break;
             }
-            panic!("Unexpected EOF while reading FASTA label");
-        };
-        seq.label = line;
-        if !seq.label.is_empty() {
+            if c != b'\r' {
+                label.push(c);
+            }
+        }
+        if !label.is_empty() {
             break;
         }
     }
+    seq.label = String::from_utf8_lossy(&label).into_owned();
 
     if !seq.label.starts_with('>') {
-        panic!("Expected '>' in FASTA, got '{}'", seq.label);
+        die(&format!("Expected '>' in FASTA, got '{}'", seq.label));
     }
     seq.label = seq.label[1..].to_string();
+
+    if SEQUENCE_ACCS.load(std::sync::atomic::Ordering::SeqCst) {
+        set_cmd_opt_used("accs");
+        seq.label = get_acc_from_label(&seq.label);
+    }
+
     seq.char_vec.clear();
 
     while let Some(mut ch) = text_file_get_char(infile) {
@@ -72,11 +90,18 @@ pub fn sequence_from_file_buffer(
             infile.pushed_back = Some(ch);
             break;
         }
-        if (ch as char).is_ascii_whitespace() {
+        if is_c_space(ch) {
             continue;
         }
         if strip_gaps && (ch == b'-' || ch == b'.') {
             continue;
+        }
+        if ch >= 0x80 {
+            // C++ indexes score tables with (signed) char: UB. Reject here.
+            die(&format!(
+                "Invalid non-ASCII byte 0x{ch:02x} in sequence >{}",
+                seq.label
+            ));
         }
         if strip_gaps {
             ch = ch.to_ascii_uppercase();

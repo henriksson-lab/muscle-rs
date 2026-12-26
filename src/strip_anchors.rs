@@ -59,7 +59,7 @@ pub fn cmd_strip_anchors(input_file_name: &str, output_file_name: &str) -> uint 
     }
 
     if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, out).expect("failed to write strip anchors output");
+        write_output_file(output_file_name, out);
     }
     anchor_count
 }

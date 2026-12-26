@@ -87,7 +87,7 @@ pub fn cmd_resample(
     }
 
     if !output_wildcard {
-        std::fs::write(output_pattern, combined_out).expect("failed to write resample output");
+        write_output_file(output_pattern, combined_out);
     }
     reps
 }

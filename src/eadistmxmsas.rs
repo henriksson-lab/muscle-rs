@@ -49,6 +49,6 @@ where
             out.push_str(&format!("{labeli}\t{labelj}\t{score:.4}\n"));
         }
     }
-    std::fs::write(output_file_name, out).expect("failed to write EA MSA distance matrix");
+    write_output_file(output_file_name, out);
     pp
 }

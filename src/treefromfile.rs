@@ -22,87 +22,90 @@ pub fn tree_ntt_str(ntt: NEWICKTOKENTYPE) -> &'static str {
 /// Read the next Newick token from `file` (handles strings, quotes, comments, punctuation).
 #[track_caller]
 pub fn tree_get_token(file: &mut TextFile, bytes: uint) -> (NEWICKTOKENTYPE, String) {
-    text_file_skip_white(file);
+    // C++ recurses after each `[comment]`; loop instead.
+    'token: loop {
+        text_file_skip_white(file);
 
-    let mut c = text_file_get_char_x(file);
-    match c {
-        b'(' => return (NEWICKTOKENTYPE::NTT_Lparen, "(".to_string()),
-        b')' => return (NEWICKTOKENTYPE::NTT_Rparen, ")".to_string()),
-        b':' => return (NEWICKTOKENTYPE::NTT_Colon, ":".to_string()),
-        b';' => return (NEWICKTOKENTYPE::NTT_Semicolon, ";".to_string()),
-        b',' => return (NEWICKTOKENTYPE::NTT_Comma, ",".to_string()),
-        _ => {}
-    }
-
-    let tt = match c {
-        b'\'' => {
-            c = text_file_get_char_x(file);
-            NEWICKTOKENTYPE::NTT_SingleQuotedString
+        let mut c = text_file_get_char_x(file);
+        match c {
+            b'(' => return (NEWICKTOKENTYPE::NTT_Lparen, "(".to_string()),
+            b')' => return (NEWICKTOKENTYPE::NTT_Rparen, ")".to_string()),
+            b':' => return (NEWICKTOKENTYPE::NTT_Colon, ":".to_string()),
+            b';' => return (NEWICKTOKENTYPE::NTT_Semicolon, ";".to_string()),
+            b',' => return (NEWICKTOKENTYPE::NTT_Comma, ",".to_string()),
+            _ => {}
         }
-        b'"' => {
-            c = text_file_get_char_x(file);
-            NEWICKTOKENTYPE::NTT_DoubleQuotedString
-        }
-        b'[' => NEWICKTOKENTYPE::NTT_Comment,
-        _ => NEWICKTOKENTYPE::NTT_String,
-    };
 
-    let mut token = Vec::new();
-    loop {
-        if tt != NEWICKTOKENTYPE::NTT_Comment {
-            if token.len() < bytes as usize - 2 {
-                token.push(c);
-            } else {
-                panic!(
-                    "Tree::GetToken: input buffer too small, token so far='{}'",
-                    String::from_utf8_lossy(&token)
-                );
+        let tt = match c {
+            b'\'' => {
+                c = text_file_get_char_x(file);
+                NEWICKTOKENTYPE::NTT_SingleQuotedString
             }
-        }
-
-        let Some(next) = text_file_get_char(file) else {
-            return (tt, String::from_utf8_lossy(&token).into_owned());
+            b'"' => {
+                c = text_file_get_char_x(file);
+                NEWICKTOKENTYPE::NTT_DoubleQuotedString
+            }
+            b'[' => NEWICKTOKENTYPE::NTT_Comment,
+            _ => NEWICKTOKENTYPE::NTT_String,
         };
-        c = next;
 
-        match tt {
-            NEWICKTOKENTYPE::NTT_String => {
-                if b"():;,".contains(&c) {
-                    file.pushed_back = Some(c);
-                    return (
-                        NEWICKTOKENTYPE::NTT_String,
-                        String::from_utf8_lossy(&token).into_owned(),
-                    );
-                }
-                if (c as char).is_ascii_whitespace() {
-                    return (
-                        NEWICKTOKENTYPE::NTT_String,
-                        String::from_utf8_lossy(&token).into_owned(),
-                    );
+        let mut token = Vec::new();
+        loop {
+            if tt != NEWICKTOKENTYPE::NTT_Comment {
+                if token.len() < bytes as usize - 2 {
+                    token.push(c);
+                } else {
+                    die(&format!(
+                        "Tree::GetToken: input buffer too small, token so far='{}'",
+                        String::from_utf8_lossy(&token)
+                    ));
                 }
             }
-            NEWICKTOKENTYPE::NTT_SingleQuotedString => {
-                if c == b'\'' {
-                    return (
-                        NEWICKTOKENTYPE::NTT_String,
-                        String::from_utf8_lossy(&token).into_owned(),
-                    );
+
+            let Some(next) = text_file_get_char(file) else {
+                return (tt, String::from_utf8_lossy(&token).into_owned());
+            };
+            c = next;
+
+            match tt {
+                NEWICKTOKENTYPE::NTT_String => {
+                    if b"():;,".contains(&c) {
+                        file.pushed_back = Some(c);
+                        return (
+                            NEWICKTOKENTYPE::NTT_String,
+                            String::from_utf8_lossy(&token).into_owned(),
+                        );
+                    }
+                    if is_c_space(c) {
+                        return (
+                            NEWICKTOKENTYPE::NTT_String,
+                            String::from_utf8_lossy(&token).into_owned(),
+                        );
+                    }
                 }
-            }
-            NEWICKTOKENTYPE::NTT_DoubleQuotedString => {
-                if c == b'"' {
-                    return (
-                        NEWICKTOKENTYPE::NTT_String,
-                        String::from_utf8_lossy(&token).into_owned(),
-                    );
+                NEWICKTOKENTYPE::NTT_SingleQuotedString => {
+                    if c == b'\'' {
+                        return (
+                            NEWICKTOKENTYPE::NTT_String,
+                            String::from_utf8_lossy(&token).into_owned(),
+                        );
+                    }
                 }
-            }
-            NEWICKTOKENTYPE::NTT_Comment => {
-                if c == b']' {
-                    return tree_get_token(file, bytes);
+                NEWICKTOKENTYPE::NTT_DoubleQuotedString => {
+                    if c == b'"' {
+                        return (
+                            NEWICKTOKENTYPE::NTT_String,
+                            String::from_utf8_lossy(&token).into_owned(),
+                        );
+                    }
                 }
+                NEWICKTOKENTYPE::NTT_Comment => {
+                    if c == b']' {
+                        continue 'token;
+                    }
+                }
+                _ => die(&format!("Tree::GetToken, invalid TT={:?}", tt)),
             }
-            _ => panic!("Tree::GetToken, invalid TT={:?}", tt),
         }
     }
 }
@@ -124,12 +127,20 @@ pub fn tree_from_file_l150(tree: &mut Tree, file: &mut TextFile) {
     let (ntt, token) = tree_get_token(file, 16);
 
     if ntt == NEWICKTOKENTYPE::NTT_Semicolon {
+        if root_edge_length.is_some() {
+            log(&format!(
+                " *** Warning *** edge length on root group in Newick file {}\n",
+                file.name
+            ));
+        }
         tree_validate(tree);
         return;
     }
 
     if ntt != NEWICKTOKENTYPE::NTT_Comma {
-        panic!("Tree::FromFile, expected ';' or ',', got '{token}'");
+        die(&format!(
+            "Tree::FromFile, expected ';' or ',', got '{token}'"
+        ));
     }
 
     let third_node = tree_unroot_from_file(tree);
@@ -137,50 +148,92 @@ pub fn tree_from_file_l150(tree: &mut Tree, file: &mut TextFile) {
     if let Some(edge_length) = third_edge_length {
         tree_set_edge_length(tree, 0, third_node, edge_length);
     }
-    let _ = root_edge_length;
     tree_validate(tree);
 }
 
 /// Parse one Newick group (leaf or `(left,right)`) into `node_index`; returns its edge length if present.
+///
+/// C++ `Tree::GetGroupFromFile` recurses once per nesting level (with a
+/// 1 KB token buffer per frame), which overflows the stack on deep trees.
+/// This is the same parse with an explicit stack.
 #[track_caller]
 pub fn tree_get_group_from_file(
     tree: &mut Tree,
     file: &mut TextFile,
     node_index: uint,
 ) -> Option<f64> {
-    let (mut ntt, mut token) = tree_get_token(file, 1024);
-
-    if ntt == NEWICKTOKENTYPE::NTT_String {
-        tree_set_leaf_name(tree, node_index, &token);
-    } else if ntt == NEWICKTOKENTYPE::NTT_Lparen {
-        let left = tree_append_branch(tree, node_index);
-        let right = left + 1;
-
-        if let Some(edge_length) = tree_get_group_from_file(tree, file, left) {
-            tree_set_edge_length(tree, node_index, left, edge_length);
-        }
-
-        (ntt, token) = tree_get_token(file, 1024);
-        if ntt != NEWICKTOKENTYPE::NTT_Comma {
-            panic!("Tree::GetGroupFromFile, expected ',', got '{token}'");
-        }
-
-        if let Some(edge_length) = tree_get_group_from_file(tree, file, right) {
-            tree_set_edge_length(tree, node_index, right, edge_length);
-        }
-
-        (ntt, token) = tree_get_token(file, 1024);
-        if ntt == NEWICKTOKENTYPE::NTT_Rparen {
-        } else if ntt == NEWICKTOKENTYPE::NTT_Comma {
-            file.pushed_back = Some(b',');
-            return None;
-        } else {
-            panic!("Tree::GetGroupFromFile, expected ')' or ',', got '{token}'");
-        }
-    } else {
-        panic!("Tree::GetGroupFromFile, expected '(' or leaf name, got '{token}'");
+    // A '(' group whose left (`right_pending == false`) or right sub-group
+    // is being parsed.
+    struct Frame {
+        node_index: uint,
+        left: uint,
+        right_pending: bool,
     }
+    let mut stack: Vec<Frame> = Vec::new();
+    let mut node_index = node_index;
+    'group: loop {
+        let (ntt, token) = tree_get_token(file, 1024);
 
+        // Group is either leaf name or (left, right).
+        let mut ret = if ntt == NEWICKTOKENTYPE::NTT_String {
+            tree_set_leaf_name(tree, node_index, &token);
+            tree_get_edge_length_from_file(file)
+        } else if ntt == NEWICKTOKENTYPE::NTT_Lparen {
+            let left = tree_append_branch(tree, node_index);
+            stack.push(Frame {
+                node_index,
+                left,
+                right_pending: false,
+            });
+            node_index = left;
+            continue 'group;
+        } else {
+            die(&format!(
+                "Tree::GetGroupFromFile, expected '(' or leaf name, got '{token}'"
+            ));
+        };
+
+        // A sub-group is complete: hand its edge length to the parent.
+        loop {
+            let Some(frame) = stack.last_mut() else {
+                return ret;
+            };
+            if !frame.right_pending {
+                if let Some(edge_length) = ret {
+                    tree_set_edge_length(tree, frame.node_index, frame.left, edge_length);
+                }
+                let (ntt, token) = tree_get_token(file, 1024);
+                if ntt != NEWICKTOKENTYPE::NTT_Comma {
+                    die(&format!(
+                        "Tree::GetGroupFromFile, expected ',', got '{token}'"
+                    ));
+                }
+                frame.right_pending = true;
+                node_index = frame.left + 1;
+                continue 'group;
+            }
+            let frame = stack.pop().unwrap();
+            if let Some(edge_length) = ret {
+                tree_set_edge_length(tree, frame.node_index, frame.left + 1, edge_length);
+            }
+            let (ntt, token) = tree_get_token(file, 1024);
+            ret = if ntt == NEWICKTOKENTYPE::NTT_Rparen {
+                tree_get_edge_length_from_file(file)
+            } else if ntt == NEWICKTOKENTYPE::NTT_Comma {
+                file.pushed_back = Some(b',');
+                None
+            } else {
+                die(&format!(
+                    "Tree::GetGroupFromFile, expected ')' or ',', got '{token}'"
+                ));
+            };
+        }
+    }
+}
+
+/// Tail of C++ `GetGroupFromFile`: a group may be followed by `:length`.
+#[track_caller]
+fn tree_get_edge_length_from_file(file: &mut TextFile) -> Option<f64> {
     if text_file_skip_white_x(file) {
         return None;
     }
@@ -188,9 +241,12 @@ pub fn tree_get_group_from_file(
     if c == b':' {
         let (edge_ntt, edge_token) = tree_get_token(file, 1024);
         if edge_ntt != NEWICKTOKENTYPE::NTT_String {
-            panic!("Tree::GetGroupFromFile, expected edge length, got '{edge_token}'");
+            die(&format!(
+                "Tree::GetGroupFromFile, expected edge length, got '{edge_token}'"
+            ));
         }
-        return Some(edge_token.parse::<f64>().unwrap_or(0.0));
+        // C++ atof(): longest numeric prefix, 0 if none.
+        return Some(c_atof(&edge_token));
     }
     file.pushed_back = Some(c);
     None

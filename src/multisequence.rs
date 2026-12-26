@@ -5,7 +5,9 @@ use crate::*;
 /// Load a multi-FASTA file into `ms`, optionally stripping gap characters.
 #[track_caller]
 pub fn multi_sequence_load_mfa_l8(ms: &mut MultiSequence, filename: &str, strip_gaps: bool) {
-    let mut infile = text_file_text_file_l5(filename, false);
+    let data = text_file_read_input(filename)
+        .unwrap_or_else(|e| die(&format!("Cannot open {filename}, {}", errno_msg(&e))));
+    let mut infile = text_file_text_file_l63(&data, filename);
     multi_sequence_load_mfa_l99(ms, &mut infile, strip_gaps);
     text_file_destructor_text_file(&mut infile);
 }
@@ -101,6 +103,7 @@ pub fn multi_sequence_load_mfa_l99(
             }
         }
         if dupe {
+            log(&format!("Duplicate label >{}", seq.label));
             seq.label = label.clone();
             dupe_count += 1;
         }
@@ -108,7 +111,9 @@ pub fn multi_sequence_load_mfa_l99(
         ms.seqs.push(seq);
         ms.owners.push(true);
     }
-    let _ = dupe_count;
+    if dupe_count > 0 && !ms.dupe_labels_ok {
+        warning(&format!("{dupe_count} duplicate labels"));
+    }
 }
 
 /// Return the column count of an aligned `MultiSequence`; panic if not aligned.
@@ -139,7 +144,7 @@ pub fn multi_sequence_get_seq_index(ms: &MultiSequence, label: &str, fail_on_err
         }
     }
     if fail_on_error {
-        panic!("Label not found >{label}");
+        die(&format!("Label not found >{label}"));
     }
     uint::MAX
 }

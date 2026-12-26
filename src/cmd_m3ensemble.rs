@@ -119,6 +119,6 @@ pub fn cmd_m3ensemble(
         ));
         out.push_str(&msa_to_fasta_file_l112(&final_msa));
     }
-    std::fs::write(output_file_name, &out).expect("failed to write M3 ensemble output");
+    write_output_file(output_file_name, &out);
     out
 }
