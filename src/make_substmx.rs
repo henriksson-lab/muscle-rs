@@ -233,39 +233,7 @@ pub fn cmd_make_substmx(
     }
 
     log.push_str("\nPctId distribution\n");
-    let format_g4 = |d: f64| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let exp = d.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 4 {
-            let raw = format!("{d:.3e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (3 - exp).max(0) as usize;
-            format!("{d:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g4 = |d: f64| -> String { c_fmt_g(d, 4) };
     for pct_id in (0..=100).rev() {
         let n = state.pct_id_counts[pct_id];
         let freq = f64::from(n) / f64::from(state.aln_count);

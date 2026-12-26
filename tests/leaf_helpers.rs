@@ -106,10 +106,12 @@ fn flat_buffer_sizes_match_cpp_formulas() {
     let post = vec![0.0, 0.02, 0.5, 0.009, 0.01, 0.3];
     let mut sparse = MySparseMx::default();
     my_sparse_mx_from_post(&mut sparse, &post, 2, 3);
-    assert_eq!(sparse.lx, 2);
-    assert_eq!(sparse.ly, 3);
+    assert_eq!(my_sparse_mx_get_lx(&sparse), 2);
+    assert_eq!(my_sparse_mx_get_ly(&sparse), 3);
     assert_eq!(sparse.vec_size, 4);
-    assert_eq!(&sparse.offsets[..=2], &[0, 2, 4]);
+    assert_eq!(my_sparse_mx_get_offset(&sparse, 0), 0);
+    assert_eq!(my_sparse_mx_get_offset(&sparse, 1), 2);
+    assert_eq!(my_sparse_mx_get_size(&sparse, 1), 2);
     assert_eq!(my_sparse_mx_get_offset(&sparse, 1), 2);
     assert_eq!(my_sparse_mx_get_size(&sparse, 0), 2);
     assert_eq!(my_sparse_mx_get_prob(&sparse, 0, 0), 0.0);
@@ -5946,6 +5948,7 @@ fn hmm_path_feature_and_seq_gap_helpers_match_cpp_logic() {
     let mut cmd_update_count = 0;
     let (cmd_mpc, cmd_files, cmd_log) = cmd_align(
         cmd_input.to_str().unwrap(),
+        false,
         cmd_output.to_str().unwrap(),
         None,
         Some(5),
@@ -5979,6 +5982,7 @@ fn hmm_path_feature_and_seq_gap_helpers_match_cpp_logic() {
     let mut rep_calls = Vec::new();
     let (_rep_mpc, rep_files, rep_log) = cmd_align(
         cmd_input.to_str().unwrap(),
+        false,
         rep_output.to_str().unwrap(),
         None,
         None,
@@ -6005,6 +6009,7 @@ fn hmm_path_feature_and_seq_gap_helpers_match_cpp_logic() {
 
     let (_super_mpc, super_files, super_log) = cmd_align(
         cmd_input.to_str().unwrap(),
+        false,
         "ignored.fa",
         Some(2),
         None,
@@ -7466,10 +7471,7 @@ fn sequence_mapping_and_msa_format_helpers_match_cpp_logic() {
         .map(String::as_str)
         .or_else(|| resample_panic.downcast_ref::<&str>().copied())
         .unwrap();
-    assert_eq!(
-        resample_panic,
-        "All columns low qual (max fract 0.000123, min conf 1.23)"
-    );
+    assert!(resample_panic.ends_with("All columns low qual (max fract 0.000123, min conf 1.23)"));
     assert_eq!(
         std::fs::read_to_string(&resample_out).unwrap(),
         "<resampled.1\n>a\nCC\n>b\n--\n<resampled.2\n>a\nAA\n>b\nTT\n"
@@ -8721,10 +8723,15 @@ fn multi_sequence_string_and_length_helpers_match_cpp_logic() {
     let mut cons_calls = Vec::new();
     mpc_flat_cons_iter(&mut mpc, 0, |mpc, pair_index| {
         cons_calls.push(pair_index);
-        mpc_flat_get_updated_sparse_post(mpc, pair_index).lx = pair_index + 10;
+        my_sparse_mx_from_post(
+            mpc_flat_get_updated_sparse_post(mpc, pair_index),
+            &[],
+            pair_index + 10,
+            0,
+        );
     });
     assert_eq!(cons_calls, vec![0, 1, 2, 3, 4, 5]);
-    assert_eq!(mpc.sparse_posts1[0].as_ref().unwrap().lx, 10);
+    assert_eq!(my_sparse_mx_get_lx(mpc.sparse_posts1[0].as_ref().unwrap()), 10);
 
     let mut small_mpc = MPCFlat::default();
     let mut two_seq = MultiSequence::default();
@@ -8745,7 +8752,7 @@ fn multi_sequence_string_and_length_helpers_match_cpp_logic() {
     let mut consistency_calls = Vec::new();
     mpc_flat_consistency(&mut mpc, |mpc, pair_index| {
         consistency_calls.push(pair_index);
-        mpc_flat_get_updated_sparse_post(mpc, pair_index).ly += 1;
+        mpc_flat_get_updated_sparse_post(mpc, pair_index).vec_size += 1;
     });
     assert_eq!(consistency_calls, vec![0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5]);
     mpc_flat_init_dist_mx(&mut mpc);
@@ -10877,8 +10884,8 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
             dist_calls.push((label1.to_string(), label2.to_string()));
             *path = "BB".to_string();
             let mut sparse = MySparseMx::default();
-            sparse.lx = dist_calls.len() as uint;
-            sparse.ly = (dist_calls.len() as uint) + 10;
+            let n = dist_calls.len() as uint;
+            my_sparse_mx_from_post(&mut sparse, &vec![0.0; (n * (n + 10)) as usize], n, n + 10);
             if label1 == "seq_a" && label2 == "seq_b" {
                 (0.75, Some(sparse))
             } else {
@@ -10897,7 +10904,7 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
     assert_eq!(
         sparse_posts
             .iter()
-            .map(|sparse| (sparse.lx, sparse.ly))
+            .map(|sparse| (my_sparse_mx_get_lx(sparse), my_sparse_mx_get_ly(sparse)))
             .collect::<Vec<_>>(),
         vec![(1, 11), (2, 12), (3, 13)]
     );
@@ -10921,8 +10928,8 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
             literal_dist_calls.push((label1.to_string(), label2.to_string()));
             *path = "BB".to_string();
             let mut sparse = MySparseMx::default();
-            sparse.lx = literal_dist_calls.len() as uint;
-            sparse.ly = literal_dist_calls.len() as uint + 20;
+            let n = literal_dist_calls.len() as uint;
+            my_sparse_mx_from_post(&mut sparse, &vec![0.0; (n * (n + 20)) as usize], n, n + 20);
             if label1 == "seq_a" && label2 == "seq_b" {
                 (0.75, Some(sparse))
             } else if label1 == "seq_b" && label2 == "seq_c" {
@@ -10943,7 +10950,7 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
     assert_eq!(
         literal_sparse_posts
             .iter()
-            .map(|sparse| (sparse.lx, sparse.ly))
+            .map(|sparse| (my_sparse_mx_get_lx(sparse), my_sparse_mx_get_ly(sparse)))
             .collect::<Vec<_>>(),
         vec![(1, 21), (2, 22), (3, 23)]
     );
@@ -18238,8 +18245,11 @@ fn mega_accessors_and_masm_profile_calculations_match_cpp_logic() {
     assert_eq!(path_scorer_masm_mega_get_score_dd(&ps_mm, 0, 0), -3.0);
     assert_eq!(path_scorer_masm_mega_get_score_im(&ps_mm, 0, 0), -5.0);
     assert_eq!(path_scorer_masm_mega_get_score_ii(&ps_mm, 0, 0), -2.0);
+    // The scorer borrows its inputs; re-init after changing them.
     scorer_masm.cols[0].gap_open = 8.0;
     aa_profile[1] = vec![0, 2];
+    let mut ps_mm = PathScorerMASMMega::default();
+    path_scorer_masm_mega_init(&mut ps_mm, &scorer_masm, &aa_profile);
     assert_eq!(path_scorer_masm_mega_get_score_md(&ps_mm, 0, 0), -8.0);
     assert_eq!(path_scorer_masm_mega_get_match_score(&ps_mm, 0, 1), 3.5);
 

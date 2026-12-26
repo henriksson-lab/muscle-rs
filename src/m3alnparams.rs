@@ -88,40 +88,7 @@ pub fn m3_aln_params_perturb1_l17(ap: &mut M3AlnParams, param: &mut f32, max_del
 pub fn m3_aln_params_print(ap: &M3AlnParams) -> String {
     let state = ALPHA_STATE.lock().unwrap();
     let mut out = String::new();
-    let format_g = |d: f32, precision: usize| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let d64 = f64::from(d);
-        let exp = d64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= precision as i32 {
-            let raw = format!("{d64:.p$e}", p = precision - 1);
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (precision as i32 - 1 - exp).max(0) as usize;
-            format!("{d64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g = |d: f32, precision: usize| -> String { c_fmt_g(f64::from(d), precision) };
     out.push('\n');
     out.push_str(&format!(
         "m_GapOpen={} m_Center={}",

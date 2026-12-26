@@ -60,6 +60,10 @@ where
 
     let query_seq_count = query.seqs.len() as uint;
     let db_seq_count = db.seqs.len() as uint;
+    // C++ leaves every EA at DBL_MAX and fails asserta(EA != DBL_MAX).
+    if query_seq_count == 0 {
+        die(&format!("No sequences in {query_file_name}"));
+    }
     let mut eas = vec![f64::MAX; db_seq_count as usize];
 
     let thread_count = get_requested_thread_count().max(1);
@@ -126,33 +130,7 @@ where
             .unwrap_or(std::cmp::Ordering::Equal)
     });
 
-    let format_g3 = |d: f64| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let exp = d.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mantissa = mantissa.trim_end_matches('0').trim_end_matches('.');
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g3 = |d: f64| -> String { c_fmt_g(d, 3) };
 
     let mut tsv_out = String::new();
     let mut fa_out = String::new();

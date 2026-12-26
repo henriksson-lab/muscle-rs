@@ -61,8 +61,8 @@ fn account_cpp_allocation(bytes: usize) {
     let mut last_sum_alloc = LAST_SUM_ALLOC.lock().unwrap();
     *sum_alloc += bytes as f64;
     if *sum_alloc - *last_sum_alloc > 1e9 {
-        let ram = get_phys_mem_bytes_l990();
-        let alloced = get_mem_use_bytes_l1008();
+        let ram = get_phys_mem_bytes();
+        let alloced = get_mem_use_bytes();
         if alloced > ram * 0.9 {
             eprintln!(
                 "\n\n=========================================================\n\
@@ -97,7 +97,7 @@ pub fn myalloc_(n: usize, m: usize) -> MyAllocRaw {
 
     let ptr = unsafe { malloc(bytes).cast::<byte>() };
     let Some(ptr) = std::ptr::NonNull::new(ptr) else {
-        let alloced = get_mem_use_bytes_l1008();
+        let alloced = get_mem_use_bytes();
         die(&format!(
             "Out of memory mymalloc({}), alloced {} bytes",
             float_to_str_l1385(bytes as f64),

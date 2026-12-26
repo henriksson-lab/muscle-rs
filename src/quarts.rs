@@ -47,6 +47,38 @@ pub fn get_quarts(v: &[uint]) -> Quarts {
     q
 }
 
+/// Port of C++ sort.h QuickSortInPlace (ascending Hoare partition, middle pivot).
+pub fn quick_sort_in_place<T: PartialOrd + Copy>(values: &mut [T]) {
+    fn recurse<T: PartialOrd + Copy>(values: &mut [T], left: isize, right: isize) {
+        let mut i = left;
+        let mut j = right;
+        let mid = (left + right) / 2;
+        let pivot = values[mid as usize];
+        while i <= j {
+            while values[i as usize] < pivot {
+                i += 1;
+            }
+            while values[j as usize] > pivot {
+                j -= 1;
+            }
+            if i <= j {
+                values.swap(i as usize, j as usize);
+                i += 1;
+                j -= 1;
+            }
+        }
+        if left < j {
+            recurse(values, left, j);
+        }
+        if i < right {
+            recurse(values, i, right);
+        }
+    }
+    if values.len() > 1 {
+        recurse(values, 0, values.len() as isize - 1);
+    }
+}
+
 /// Compute min, quartiles, max, total, mean and standard deviation for a
 /// vector of floats.
 #[track_caller]
@@ -57,7 +89,8 @@ pub fn get_quarts_float(v: &[f32]) -> QuartsFloat {
         return q;
     }
     let mut vs = v.to_vec();
-    vs.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    // C++ QuickSortInPlace: order of NaN / -0.0 must match, and NaN must not panic.
+    quick_sort_in_place(&mut vs);
     for x in &vs {
         q.total += *x;
     }

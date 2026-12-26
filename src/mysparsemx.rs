@@ -10,16 +10,29 @@ pub const POSTERIOR_CUTOFF: f32 = 0.01_f32;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MySparseMx {
-    pub lx: uint,
-    pub ly: uint,
+    // lx/ly/value_vec/offsets are crate-private: the relax/conspair kernels
+    // rely on the invariant that every stored column index is < ly, which
+    // only the my_sparse_mx_* constructors below establish.
+    pub(crate) lx: uint,
+    pub(crate) ly: uint,
     pub vec_size: uint,
     pub max_vec_size: uint,
-    pub value_vec: Vec<(f32, uint)>,
+    pub(crate) value_vec: Vec<(f32, uint)>,
     pub max_lx: uint,
-    pub offsets: Vec<uint>,
+    pub(crate) offsets: Vec<uint>,
     pub x: Option<Vec<byte>>,
     pub y: Option<Vec<byte>>,
 } // original: MySparseMx (muscle/src/mysparsemx.h)
+
+/// Row count (LX).
+pub fn my_sparse_mx_get_lx(mx: &MySparseMx) -> uint {
+    mx.lx
+}
+
+/// Column count (LY).
+pub fn my_sparse_mx_get_ly(mx: &MySparseMx) -> uint {
+    mx.ly
+}
 
 /// Grows the value vector capacity to at least `size`, with 256-entry slack.
 #[track_caller]
@@ -132,7 +145,7 @@ pub fn my_sparse_mx_from_post(mx: &mut MySparseMx, post: &[f32], lx: uint, ly: u
     for i in 0..lx {
         mx.offsets[i as usize] = offset;
         for j in 0..ly {
-            let p = post[(i * ly + j) as usize];
+            let p = post[i as usize * ly as usize + j as usize];
             if p >= MIN_SPARSE_PROB {
                 entries.push((p, j));
                 offset += 1;
@@ -159,40 +172,7 @@ pub fn my_sparse_mx_log_stats(mx: &MySparseMx, msg: &str) -> String {
 #[track_caller]
 pub fn my_sparse_mx_log_me(mx: &MySparseMx) -> String {
     let mut out = String::new();
-    let format_g3 = |d: f32| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let d64 = f64::from(d);
-        let exp = d64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d64:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     out.push('\n');
     out.push_str(&format!(
         "MySparseMx({:p}) LX={}, LY={}\n",
@@ -239,7 +219,7 @@ pub fn my_sparse_mx_log_me(mx: &MySparseMx) -> String {
 /// Materializes the sparse matrix as a dense `lx * ly` posterior vector with zeros for missing entries.
 #[inline(always)]
 pub fn my_sparse_mx_to_post(mx: &MySparseMx) -> Vec<f32> {
-    let mut post = vec![0.0_f32; (mx.lx * mx.ly) as usize];
+    let mut post = vec![0.0_f32; mx.lx as usize * mx.ly as usize];
     let ly = mx.ly as usize;
     for row in 0..mx.lx as usize {
         let offset = mx.offsets[row] as usize;

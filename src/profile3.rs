@@ -278,34 +278,7 @@ pub fn profile3_to_tsv_l256(prof: &Profile3) -> String {
 }
 
 fn profile3_format_g5(value: f32) -> String {
-    if value == 0.0 {
-        return "0".to_string();
-    }
-    if !value.is_finite() {
-        return value.to_string();
-    }
-
-    const PRECISION: i32 = 5;
-    let exp = value.abs().log10().floor() as i32;
-    let mut s = if exp < -4 || exp >= PRECISION {
-        let raw = format!("{:.*e}", (PRECISION - 1) as usize, value);
-        let (mantissa, exponent) = raw.split_once('e').unwrap();
-        let mantissa = mantissa.trim_end_matches('0').trim_end_matches('.');
-        let exp_value = exponent.parse::<i32>().unwrap();
-        let sign = if exp_value >= 0 { '+' } else { '-' };
-        format!("{mantissa}e{sign}{:02}", exp_value.abs())
-    } else {
-        let decimals = (PRECISION - exp - 1).max(0) as usize;
-        format!("{value:.decimals$}")
-    };
-
-    if !s.contains('e') && !s.contains('E') {
-        s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-    }
-    if s == "-0" {
-        s = "0".to_string();
-    }
-    s
+    c_fmt_g(f64::from(value), 5)
 }
 
 fn profile3_write_pp_tsv(out: &mut String, pp: &ProfPos3) {
@@ -356,39 +329,7 @@ pub fn profile3_log_diffs(prof: &Profile3, prof2: &Profile3) -> (uint, String) {
     }
 
     let state = ALPHA_STATE.lock().unwrap().clone();
-    let format_g4 = |d: f32| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let exp = d.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 4 {
-            let raw = format!("{d:.3e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (3 - exp).max(0) as usize;
-            format!("{d:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g4 = |d: f32| -> String { c_fmt_g(f64::from(d), 4) };
     let mut diff_count = 0_u32;
     for col_index in 0..col_count {
         let pp = profile3_get_pp(prof, col_index as uint);

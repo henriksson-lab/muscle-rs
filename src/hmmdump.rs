@@ -14,40 +14,7 @@ pub fn pair_hmm_write_params_report_l4(file_name: &str) {
 /// Renders the current pair-HMM probabilities and scores as a C-style report string.
 #[track_caller]
 pub fn pair_hmm_write_params_report_l13() -> String {
-    let fmt5 = |x: f32| -> String {
-        if x == 0.0 {
-            return "0".to_string();
-        }
-        if !x.is_finite() {
-            return x.to_string();
-        }
-        let x64 = f64::from(x);
-        let exp = x64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 5 {
-            let raw = format!("{x64:.4e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (4 - exp).max(0) as usize;
-            format!("{x64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let fmt5 = |x: f32| -> String { c_fmt_g(f64::from(x), 5) };
     let start_score = *PAIR_HMM_START_SCORE.lock().unwrap();
     let trans_score = *PAIR_HMM_TRANS_SCORE.lock().unwrap();
     let ins_score = *PAIR_HMM_INS_SCORE.lock().unwrap();

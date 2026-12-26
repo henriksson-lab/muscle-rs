@@ -6,14 +6,14 @@ use crate::*;
 #[track_caller]
 pub fn cmd_maxcc(input_file_name: &str, output_file_name: &str) -> (MultiSequence, uint, f64) {
     if output_file_name.is_empty() {
-        panic!("Must set -output");
+        die("Must set -output");
     }
 
     let mut e = Ensemble::default();
     ensemble_from_file(&mut e, input_file_name);
     let msa_count = e.msas.len() as uint;
     if msa_count == 0 {
-        panic!("Ensemble is empty");
+        die("Ensemble is empty");
     }
 
     let mut best_msa_index = 0_u32;

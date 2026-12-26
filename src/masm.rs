@@ -209,47 +209,13 @@ pub fn masm_to_file_l150(masm: &MASM, file_name: &str) {
     }
     let mut file = TextFile::default();
     masm_to_file_l159(masm, &mut file);
-    std::fs::write(file_name, &file.data)
-        .unwrap_or_else(|e| panic!("CreateStdioFile({file_name}): {e}"));
+    write_output_file(file_name, &file.data);
 }
 
 /// Write a MASM header and all columns to an open text file.
 #[track_caller]
 pub fn masm_to_file_l159(masm: &MASM, file: &mut TextFile) {
-    let format_g4 = |d: f32| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let d64 = f64::from(d);
-        let exp = d64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 4 {
-            let raw = format!("{d64:.3e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (3 - exp).max(0) as usize;
-            format!("{d64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g4 = |d: f32| -> String { c_fmt_g(f64::from(d), 4) };
     text_file_put_format(
         file,
         &format!(
@@ -279,40 +245,7 @@ pub fn masm_to_file_l159(masm: &MASM, file: &mut TextFile) {
 /// Return a human-readable dump of a MASM for logging.
 #[track_caller]
 pub fn masm_log_me(masm: &MASM) -> String {
-    let format_g3 = |d: f32| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let d64 = f64::from(d);
-        let exp = d64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d64:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     let mut out = format!(
         "MASM {} seqs, {} cols, {} features, open {}, ext {}, label {}\n",
         masm.seq_count,
@@ -450,7 +383,7 @@ pub fn masm_make_s_mx_sequence(masm: &MASM, q: &Sequence) -> Mx {
 #[track_caller]
 pub fn masm_from_file(masm: &mut MASM, file_name: &str) {
     if file_name.is_empty() {
-        panic!("Missing MASM input file");
+        die("Missing MASM input file");
     }
     *masm = MASM::default();
     let mut file = text_file_text_file_l5(file_name, false);

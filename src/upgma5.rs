@@ -29,38 +29,7 @@ pub fn avg(x: f32, y: f32) -> f32 {
 }
 
 fn upgma5_format_g(d: f32, precision: usize) -> String {
-    if d == 0.0 {
-        return "0".to_string();
-    }
-    if !d.is_finite() {
-        return d.to_string();
-    }
-    let d64 = f64::from(d);
-    let exp = d64.abs().log10().floor() as i32;
-    let mut s = if exp < -4 || exp >= precision as i32 {
-        let raw = format!("{d64:.prec$e}", prec = precision - 1);
-        let (mantissa, exponent) = raw.split_once('e').unwrap();
-        let mut mantissa = mantissa
-            .trim_end_matches('0')
-            .trim_end_matches('.')
-            .to_string();
-        if mantissa == "-0" {
-            mantissa = "0".to_string();
-        }
-        let exp_value = exponent.parse::<i32>().unwrap();
-        let sign = if exp_value >= 0 { '+' } else { '-' };
-        format!("{mantissa}e{sign}{:02}", exp_value.abs())
-    } else {
-        let decimals = (precision as i32 - 1 - exp).max(0) as usize;
-        format!("{d64:.decimals$}")
-    };
-    if !s.contains('e') && !s.contains('E') {
-        s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-    }
-    if s == "-0" {
-        s = "0".to_string();
-    }
-    s
+    c_fmt_g(f64::from(d), precision)
 }
 
 /// Render the current distance matrix, nearest-neighbor table, and join history for logging.
@@ -75,40 +44,7 @@ pub fn upgma5_log_me(u: &UPGMA5) -> String {
         assert!(v < (u.leaf_count * (u.leaf_count - 1)) / 2);
         v
     };
-    let format_g2 = |d: f32| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let d64 = f64::from(d);
-        let exp = d64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 2 {
-            let raw = format!("{d64:.1e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (1 - exp).max(0) as usize;
-            format!("{d64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g2 = |d: f32| -> String { c_fmt_g(f64::from(d), 2) };
 
     let mut out = String::new();
     out.push_str("Dist matrix\n");
@@ -188,7 +124,16 @@ pub fn upgma5_run_l87(u: &mut UPGMA5, linkage: &str, tree: &mut Tree) {
     for i in 0..u.leaf_count as usize {
         assert_eq!(u.dist_mx[i].len() as uint, u.leaf_count);
     }
-    assert!(u.leaf_count >= 2);
+    if u.leaf_count == 0 {
+        die("UPGMA5, empty distance matrix");
+    }
+    if u.leaf_count == 1 {
+        // C++ runs zero joins and Tree::Create(1, uRoot=-1) wraps the root
+        // index to 0: a one-node tree.
+        tree_create(tree, 1, 0, &[], &[], &[], &[], &[0], &u.labels);
+        tree.root_node_index = 0;
+        return;
+    }
 
     let triangle_subscript = |leaf_count: uint, index1: uint, index2: uint| -> uint {
         let v = if index1 >= index2 {
@@ -502,11 +447,19 @@ pub fn upgma5_fix_ea_dist_mx(u: &mut UPGMA5) {
 #[track_caller]
 pub fn upgma5_scale_dist_mx(u: &mut UPGMA5, input_is_similarity: bool) {
     const SCALE: f32 = 10.0;
+    // C++ reads m_DistMx[0][1] unconditionally (out of bounds for one leaf);
+    // with fewer than two leaves there is nothing to scale.
+    if u.leaf_count < 2 {
+        return;
+    }
     let mut min_dist = u.dist_mx[0][1];
     let mut max_dist = u.dist_mx[0][1];
     for i in 0..u.leaf_count as usize {
         for j in 0..i {
             let d = u.dist_mx[i][j];
+            if d.is_nan() {
+                die("UPGMA5::ScaleDistMx, distance matrix contains NaN");
+            }
             assert_eq!(u.dist_mx[j][i], d);
             min_dist = min_dist.min(d);
             max_dist = max_dist.max(d);
@@ -523,7 +476,11 @@ pub fn upgma5_scale_dist_mx(u: &mut UPGMA5, input_is_similarity: bool) {
     for i in 0..u.leaf_count as usize {
         for j in 0..i {
             let d = u.dist_mx[i][j];
-            let new_dist = if input_is_similarity {
+            // C++ divides by MaxDist - MinDist == 0 here (NaN distances, then
+            // an assert in Run); all-equal distances scale to 0 instead.
+            let new_dist = if max_dist == min_dist {
+                0.0
+            } else if input_is_similarity {
                 SCALE * (max_dist - d) / (max_dist - min_dist)
             } else {
                 SCALE * (d - min_dist) / (max_dist - min_dist)

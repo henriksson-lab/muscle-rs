@@ -74,6 +74,7 @@ where
 #[track_caller]
 pub fn cmd_align<FCmdLineUpdate, FRunMpc, FRunSuper5>(
     input_file_name: &str,
+    mega: bool,
     output_pattern: &str,
     minsuper: Option<uint>,
     consistency_iter_count: Option<uint>,
@@ -92,12 +93,8 @@ where
     FRunMpc: FnMut(&mut MPCFlat, &MultiSequence) -> MultiSequence,
     FRunSuper5: FnMut(uint) -> (Vec<String>, String),
 {
-    let mut input_seqs = MultiSequence::default();
-    multi_sequence_load_mfa_l8(&mut input_seqs, input_file_name, true);
-    set_global_input_ms(&input_seqs);
-    // C++ LoadInput -> SetGlobalInputMS -> ShowSeqStats. Also dies on empty
-    // input / empty sequences (C++ crashes on those).
-    show_seq_stats(&input_seqs);
+    // C++ align.cpp: LoadInput (handles .mega / -mega as well as FASTA).
+    let mut input_seqs = load_input(input_file_name, mega);
     let input_seq_count = input_seqs.seqs.len() as uint;
 
     if let Some(minsuper) = minsuper {
@@ -190,7 +187,9 @@ where
         if tree_perm.is_some() {
             die("Cannot set both -perm and -stratified");
         }
-        assert!(rep_count > 0);
+        if rep_count == 0 {
+            die("-replicates must be > 0 with -stratified");
+        }
     }
 
     let mut combined_out = String::new();

@@ -109,42 +109,7 @@ pub fn tree_assert_are_neighbors(t: &Tree, node_index1: uint, node_index2: uint)
         let d12 = tree_get_edge_length(t, node_index1, node_index2);
         let d21 = tree_get_edge_length(t, node_index2, node_index1);
         if d12 != d21 {
-            let format_g3 = |d: f64| -> String {
-                if d == 0.0 {
-                    return "0".to_string();
-                }
-                if d.is_nan() {
-                    return if d.is_sign_negative() { "-nan" } else { "nan" }.to_string();
-                }
-                if d.is_infinite() {
-                    return if d < 0.0 { "-inf" } else { "inf" }.to_string();
-                }
-                let exp = d.abs().log10().floor() as i32;
-                let mut s = if exp < -4 || exp >= 3 {
-                    let raw = format!("{d:.2e}");
-                    let (mantissa, exponent) = raw.split_once('e').unwrap();
-                    let mut mantissa = mantissa
-                        .trim_end_matches('0')
-                        .trim_end_matches('.')
-                        .to_string();
-                    if mantissa == "-0" {
-                        mantissa = "0".to_string();
-                    }
-                    let exp_value = exponent.parse::<i32>().unwrap();
-                    let sign = if exp_value >= 0 { '+' } else { '-' };
-                    format!("{mantissa}e{sign}{:02}", exp_value.abs())
-                } else {
-                    let decimals = (2 - exp).max(0) as usize;
-                    format!("{d:.decimals$}")
-                };
-                if !s.contains('e') && !s.contains('E') {
-                    s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-                }
-                if s == "-0" {
-                    s = "0".to_string();
-                }
-                s
-            };
+            let format_g3 = |d: f64| -> String { c_fmt_g(d, 3) };
             die(&format!(
                 "Tree::AssertAreNeighbors, Edge length disagrees {node_index1}-{node_index2}={}, {node_index2}-{node_index1}={}",
                 format_g3(d12),

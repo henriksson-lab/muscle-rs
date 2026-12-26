@@ -42,7 +42,8 @@ pub fn masm_col_get_consensus_aa_char(col: &MASMCol) -> char {
     if sum_freq < 0.5 {
         return '-';
     }
-    let c = ALPHA_STATE.lock().unwrap().letter_to_char[max_letter] as char;
+    // C++ uses the constant g_LetterToCharAmino, not the current alphabet.
+    let c = AMINO_ALPHA.as_bytes()[max_letter] as char;
     if max_freq < 0.5 {
         return c.to_ascii_lowercase();
     }
@@ -92,40 +93,7 @@ pub fn masm_col_get_aa_scores(col: &MASMCol) -> &[f32] {
 #[track_caller]
 pub fn masm_col_log_me(col: &MASMCol) -> String {
     let mut out = format!("  MSAMCol[{}]", col.col_index);
-    let format_g3 = |d: f32| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let d64 = f64::from(d);
-        let exp = d64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d64:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     let feature_count = col.freqs_vec.len();
     let mega = MEGA_STATE.lock().unwrap();
     if feature_count == 1 {
@@ -179,40 +147,7 @@ pub fn masm_col_to_file(col: &MASMCol, file: &mut TextFile) {
     assert_eq!(col.scores_vec.len(), feature_count);
     text_file_put_format(file, &format!("col\t{}\n", col.col_index));
     let mega = MEGA_STATE.lock().unwrap();
-    let format_g3 = |d: f32| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let d64 = f64::from(d);
-        let exp = d64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d64:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     for feature_idx in 0..feature_count {
         assert!(feature_idx < mega.alpha_sizes.len());
         let alpha_size = mega.alpha_sizes[feature_idx] as usize;
