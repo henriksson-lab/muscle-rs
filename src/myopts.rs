@@ -187,7 +187,6 @@ pub const STR_OPT_NAMES: &[&str] = &[
     "swtestmm",
     "swsimple2",
     "core_blocks",
-    "efa2afa",
     "log",
     "output",
     "output1",

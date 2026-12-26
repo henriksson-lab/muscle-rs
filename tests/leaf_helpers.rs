@@ -8647,7 +8647,7 @@ fn multi_sequence_string_and_length_helpers_match_cpp_logic() {
         uclust.input_seqs.as_ref().unwrap(),
         &[0, 1, 2],
         1.0,
-        1,
+        Some(1),
         |uc, seq_index, centroids| {
             let mut best = (uint::MAX, f64::from(f32::MAX));
             for centroid_index in centroids {
@@ -8773,7 +8773,7 @@ fn multi_sequence_string_and_length_helpers_match_cpp_logic() {
         uclustpd_in.to_str().unwrap(),
         uclustpd_out.to_str().unwrap(),
         0.3,
-        1,
+        Some(1),
         |uc, seq_indexi, seq_indexj| {
             let labeli = u_clust_pd_get_label(uc, seq_indexi);
             let labelj = u_clust_pd_get_label(uc, seq_indexj);
@@ -8823,7 +8823,7 @@ fn multi_sequence_string_and_length_helpers_match_cpp_logic() {
         uclustpd2_out2.to_str().unwrap(),
         uclustpd2_centroids.to_str().unwrap(),
         0.3,
-        1,
+        Some(1),
         |uc, seq_indexi, seq_indexj| {
             let labeli = u_clust_pd_get_label(uc, seq_indexi);
             let labelj = u_clust_pd_get_label(uc, seq_indexj);

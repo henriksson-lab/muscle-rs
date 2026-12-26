@@ -30,6 +30,9 @@ pub(crate) fn reset_process_globals() {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = true;
     reset_cmd_opt_state();
+    set_requested_threads(None);
+    crate::myutils::reset_progress_step_range_warning();
+    crate::myalloc::reset_alloc_accounting();
     // HMM set up by an earlier run (alphabet, -perturb, -hmmin) and loaded
     // Mega profiles must not leak into this one.
     *crate::pairhmm::INIT_PROBCONS_DONE
@@ -245,6 +248,11 @@ fn run_alignment(
             argv.push("-threads".to_string());
             argv.push(threads.to_string());
         }
+    }
+    set_requested_threads(builder.threads);
+    // Same check as the CLI (-align -perm all).
+    if builder.tree_perm == Some(TREEPERM::TP_All) {
+        die("-perm all not supported, use -stratified");
     }
 
     set_global_input_ms(input_seqs);

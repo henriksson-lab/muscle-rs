@@ -80,7 +80,7 @@ pub fn cmd_uclustpd2<FGetProtDistPair, FSearchAll>(
     output2_file_name: &str,
     centroids_file_name: &str,
     max_pd: f64,
-    thread_count: uint,
+    thread_count: Option<uint>,
     mut get_prot_dist_pair: FGetProtDistPair,
     mut search_all: FSearchAll,
 ) -> (

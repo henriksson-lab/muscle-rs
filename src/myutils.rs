@@ -65,6 +65,8 @@ pub(crate) static QUIET_STATE: std::sync::atomic::AtomicBool =
 static DIE_PROCESS_EXIT_ENABLED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 static IN_DIE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Thread that set `IN_DIE` (the one that prints the fatal message).
+static DIE_OWNER: std::sync::Mutex<Option<std::thread::ThreadId>> = std::sync::Mutex::new(None);
 static PROGRESS_STEP_RANGE_WARNING_DONE: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
@@ -139,33 +141,50 @@ pub fn mylog10(x: f64) -> f64 {
     x.ln() / 10.0_f64.ln()
 }
 
-/// Returns the number of threads requested via `-threads`, clamped to the CPU core count.
+/// C++ `optset_threads` / `opt(threads)`: the parsed `-threads` value (last
+/// one wins), published by the CLI entry point and the library builder.
+static REQUESTED_THREADS: std::sync::Mutex<Option<uint>> = std::sync::Mutex::new(None);
+/// C++ `GetRequestedThreadCount` statics `N`/`Done`: computed (and the
+/// "CPU has ..." message shown) once per run.
+static REQUESTED_THREAD_COUNT_DONE: std::sync::Mutex<Option<uint>> = std::sync::Mutex::new(None);
+
+/// Restores the once-per-process progress warning of a fresh process.
+pub(crate) fn reset_progress_step_range_warning() {
+    PROGRESS_STEP_RANGE_WARNING_DONE.store(false, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Publishes the parsed `-threads` option (`None` = not set) for
+/// [`get_requested_thread_count`] and starts a fresh run (the count is
+/// recomputed and the message shown again on next use).
+#[track_caller]
+pub fn set_requested_threads(threads: Option<uint>) {
+    *REQUESTED_THREADS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = threads;
+    *REQUESTED_THREAD_COUNT_DONE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+}
+
+/// Returns the number of threads requested via `-threads` (default: the CPU
+/// core count), clamped to the CPU core count.
 #[track_caller]
 pub fn get_requested_thread_count() -> uint {
-    // C++ computes N once (static Done) and shows the message once. Cache per
-    // command line so library callers that change argv get a fresh value.
-    static CACHE: std::sync::Mutex<Option<(Vec<String>, uint)>> = std::sync::Mutex::new(None);
-    let argv = G_ARGV
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .clone();
-    let mut cache = CACHE
+    let mut done = REQUESTED_THREAD_COUNT_DONE
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some((cached_argv, n)) = cache.as_ref() {
-        if *cached_argv == argv {
-            return *n;
-        }
+    if let Some(n) = *done {
+        return n;
     }
-    let max_n = get_cpu_core_count().max(1);
+    let requested = *REQUESTED_THREADS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let core_count = get_cpu_core_count();
-    let mut n = core_count;
-    for i in 0..argv.len() {
-        if argv[i] == "-threads" && i + 1 < argv.len() {
-            n = str_to_uint_l1278(&argv[i + 1], false);
-            break;
-        }
+    let max_n = core_count.max(1);
+    if requested.is_some() {
+        set_cmd_opt_used("threads");
     }
+    let mut n = requested.unwrap_or(core_count);
     if n > max_n {
         let _ = warning(&format!("Max OMP threads {max_n}"));
         n = max_n;
@@ -176,7 +195,7 @@ pub fn get_requested_thread_count() -> uint {
     let _ = progress(&format!(
         "CPU has {core_count} cores, running {n} threads\n"
     ));
-    *cache = Some((argv, n));
+    *done = Some(n);
     n
 }
 
@@ -1126,17 +1145,31 @@ pub(crate) fn eprintln_ignore_errors(s: &str) {
 }
 
 fn log_fatal_context(msg: &str) -> String {
+    let mut owner_guard = DIE_OWNER
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if IN_DIE.swap(true, std::sync::atomic::Ordering::SeqCst) {
-        // Re-entrant or concurrent die(). The CLI exits like C++; library
-        // mode must never end the host process, so skip the log and let the
-        // caller unwind with the message.
+        let owner = *owner_guard;
+        drop(owner_guard);
+        // Re-entrant or concurrent die(). The CLI exits like C++ on
+        // re-entry; a different thread waits for the first one to print its
+        // message and exit the process. Library mode must never end the host
+        // process, so skip the log and let the caller unwind with the
+        // message.
         if DIE_PROCESS_EXIT_ENABLED.load(std::sync::atomic::Ordering::SeqCst) {
-            std::process::exit(1);
+            if owner.is_none_or(|id| id == std::thread::current().id()) {
+                std::process::exit(1);
+            }
+            loop {
+                std::thread::park();
+            }
         }
         return format!("\n---Fatal error---\n{msg}");
     }
+    *owner_guard = Some(std::thread::current().id());
+    drop(owner_guard);
     log_fatal("\n");
-    log_fatal(&format!("{:?}\n", std::time::SystemTime::now()));
+    log_fatal(&asctime_now());
     let cmd_line = get_cmd_line();
     if !cmd_line.is_empty() {
         log_fatal(&cmd_line);
@@ -2139,6 +2172,62 @@ fn progress_unchecked(s: &str) -> String {
     out
 }
 
+/// C `asctime(localtime(&now))`, e.g. `"Sat Dec 26 19:05:00 2026\n"`, as
+/// C++ prints in the -log header/footer and the fatal-error context.
+fn asctime_now() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    #[cfg(unix)]
+    {
+        unsafe extern "C" {
+            fn ctime_r(
+                t: *const std::ffi::c_long,
+                buf: *mut std::ffi::c_char,
+            ) -> *mut std::ffi::c_char;
+        }
+        let t = secs as std::ffi::c_long;
+        // ctime_r needs at least 26 bytes; leave headroom.
+        let mut buf = [0 as std::ffi::c_char; 64];
+        // SAFETY: `t` is a valid time_t (c_long on supported Unix targets)
+        // and `buf` is writable and larger than ctime_r's 26-byte minimum.
+        let p = unsafe { ctime_r(&t, buf.as_mut_ptr()) };
+        if !p.is_null() {
+            // SAFETY: on success ctime_r wrote a NUL-terminated string into `buf`.
+            let c = unsafe { std::ffi::CStr::from_ptr(buf.as_ptr()) };
+            return c.to_string_lossy().into_owned();
+        }
+    }
+    // Fallback (non-Unix, or ctime_r failure): UTC in asctime's format.
+    const DAYS: [&str; 7] = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"];
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    let days = secs.div_euclid(86400);
+    let rem = secs.rem_euclid(86400);
+    // Civil-from-days (Howard Hinnant).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!(
+        "{} {} {:2} {:02}:{:02}:{:02} {}\n",
+        DAYS[days.rem_euclid(7) as usize],
+        MONTHS[(m - 1) as usize],
+        d,
+        rem / 3600,
+        rem % 3600 / 60,
+        rem % 60,
+        y
+    )
+}
+
 /// Logs program name, version, command line and timestamp.
 #[track_caller]
 pub fn log_program_info_and_cmd_line() -> String {
@@ -2147,7 +2236,7 @@ pub fn log_program_info_and_cmd_line() -> String {
     out.push_str(" built ");
     out.push_str("unknown unknown\n");
     out.push_str("Started ");
-    out.push_str(&format!("{:?}\n", std::time::SystemTime::now()));
+    out.push_str(&asctime_now());
     out.push_str(&print_cmd_line());
     log(&out);
     out
@@ -2159,7 +2248,8 @@ pub fn log_elapsed_time_and_ram() -> String {
     let secs = get_elapsed_secs();
     let mut out = String::new();
     out.push('\n');
-    out.push_str(&format!("Finished {:?}\n", std::time::SystemTime::now()));
+    out.push_str("Finished ");
+    out.push_str(&asctime_now());
     out.push_str(&format!("Elapsed time {}\n", secs_to_hhmmss(secs)));
     out.push_str(&format!(
         "Max memory {}\n",

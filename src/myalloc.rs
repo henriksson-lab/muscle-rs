@@ -52,6 +52,17 @@ impl Drop for MyAllocRaw {
     }
 }
 
+/// Restores the allocation-accounting state of a fresh process.
+pub(crate) fn reset_alloc_accounting() {
+    ALLOC_WARNING_DONE.store(false, std::sync::atomic::Ordering::Relaxed);
+    *SUM_ALLOC
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = 0.0;
+    *LAST_SUM_ALLOC
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = 0.0;
+}
+
 fn account_cpp_allocation(bytes: usize) {
     if ALLOC_WARNING_DONE.load(std::sync::atomic::Ordering::Relaxed) {
         return;

@@ -465,8 +465,6 @@ pub struct MuscleCli {
     pub pctid: Option<f64>,
     #[arg(long = "perturb_var", value_parser = crate::myutils::parse_c_f64)]
     pub perturb_var: Option<f64>,
-    #[arg(long = "efa2afa")]
-    pub efa2afa: Option<String>,
     #[arg(long = "joinprefix")]
     pub joinprefix: Option<String>,
     #[arg(long = "joinpaths")]
@@ -529,15 +527,40 @@ fn is_cpp_option_name(name: &str) -> bool {
         || STR_OPT_NAMES.contains(&name)
 }
 
-fn has_rust_only_dashed_alias(args: &[String]) -> bool {
-    args.iter().skip(1).any(|arg| {
-        let Some(name) = arg.strip_prefix("--").or_else(|| arg.strip_prefix('-')) else {
-            return false;
+/// Rewrites Rust-only hyphenated option aliases (e.g. `--strip-gappy-cols`)
+/// to the C++ underscore spelling, walking the arguments like C++
+/// `MyCmdLine` (the argument after a value option is its value and is left
+/// unchanged), so the aliases go through the same C++-style lifecycle.
+fn normalize_rust_only_dashed_aliases(args: Vec<String>) -> Vec<String> {
+    let mut out = Vec::with_capacity(args.len());
+    let mut expect_value = false;
+    for (i, arg) in args.into_iter().enumerate() {
+        if i == 0 || expect_value {
+            expect_value = false;
+            out.push(arg);
+            continue;
+        }
+        if arg.len() < 2 || !arg.starts_with('-') {
+            out.push(arg);
+            continue;
+        }
+        let prefix_len = if arg.len() > 2 && arg.starts_with("--") {
+            2
+        } else {
+            1
         };
-        name.contains('-')
-            && !is_cpp_option_name(name)
-            && is_cpp_option_name(&name.replace('-', "_"))
-    })
+        let (prefix, name) = arg.split_at(prefix_len);
+        let mut name = name.to_string();
+        if name.contains('-') && !is_cpp_option_name(&name) {
+            let underscored = name.replace('-', "_");
+            if is_cpp_option_name(&underscored) {
+                name = underscored;
+            }
+        }
+        expect_value = name != "version" && !FLAG_OPT_NAMES.contains(&name.as_str());
+        out.push(format!("{prefix}{name}"));
+    }
+    out
 }
 
 fn selected_command_opt(cli: &MuscleCli) -> Option<(&'static str, &str)> {
@@ -965,10 +988,8 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
 }
 
 #[track_caller]
-fn mark_app_dispatch_used_opts(use_cpp_lifecycle: bool, cmd_name: &str) {
-    if use_cpp_lifecycle {
-        set_cmd_opts_used(app_dispatch_used_opts_for_command(cmd_name));
-    }
+fn mark_app_dispatch_used_opts(cmd_name: &str) {
+    set_cmd_opts_used(app_dispatch_used_opts_for_command(cmd_name));
 }
 
 /// Marks option uses performed by C++ `main.cpp` before command dispatch.
@@ -1032,12 +1053,8 @@ pub fn main_with_args(raw_args: Vec<String>) {
         }
     }
     let _die_exit_guard = DieExitGuard;
-    // C++ expands `file: NAME` before parsing anything else.
-    let raw_args = if raw_args.iter().any(|a| a == "file:") {
-        expand_file_args(&raw_args)
-    } else {
-        raw_args
-    };
+    // C++ main.cpp checks for -h/-help/--help on the raw argv, before
+    // MyCmdLine expands `file: NAME` (so `-h` inside the file is an option).
     if raw_args
         .iter()
         .skip(1)
@@ -1046,26 +1063,29 @@ pub fn main_with_args(raw_args: Vec<String>) {
         print!("{}", usage());
         return;
     }
-    let use_cpp_lifecycle = !has_rust_only_dashed_alias(&raw_args);
-    if use_cpp_lifecycle {
-        match my_cmd_line_cpp_literal_action(&raw_args) {
-            CppLifecycleAction::Continue => {}
-            CppLifecycleAction::Exit {
-                status,
-                stdout,
-                stderr,
-            } => {
-                if !stdout.is_empty() {
-                    print!("{stdout}");
-                }
-                if !stderr.is_empty() {
-                    crate::myutils::eprint_ignore_errors(&stderr);
-                }
-                if status != 0 {
-                    std::process::exit(status);
-                }
-                return;
+    let raw_args = if raw_args.iter().any(|a| a == "file:") {
+        expand_file_args(&raw_args)
+    } else {
+        raw_args
+    };
+    let raw_args = normalize_rust_only_dashed_aliases(raw_args);
+    match my_cmd_line_cpp_literal_action(&raw_args) {
+        CppLifecycleAction::Continue => {}
+        CppLifecycleAction::Exit {
+            status,
+            stdout,
+            stderr,
+        } => {
+            if !stdout.is_empty() {
+                print!("{stdout}");
             }
+            if !stderr.is_empty() {
+                crate::myutils::eprint_ignore_errors(&stderr);
+            }
+            if status != 0 {
+                std::process::exit(status);
+            }
+            return;
         }
     }
 
@@ -1125,6 +1145,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
         crate::myutils::eprint_ignore_errors(&print_banner());
     }
     set_quiet(cli.quiet);
+    set_requested_threads(cli.threads);
     // C++ `optset_perturb && opt(perturb)` is a process-global flag consulted
     // by setprobconsparams.cpp:InitProbcons. Publish it once at startup so
     // every command path picks up the same perturbation as C++.
@@ -1142,13 +1163,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
         // Mirror C++ main.cpp:34 `SetLogFileName(opt(log))`.
         set_log_file_name(path);
     }
-    if use_cpp_lifecycle {
-        mark_main_cpp_entry_opts_used(&cli);
-    }
-    if use_cpp_lifecycle {
-        log_program_info_and_cmd_line();
-        main_cpp_short_cmd_progress();
-    }
+    mark_main_cpp_entry_opts_used(&cli);
+    log_program_info_and_cmd_line();
+    main_cpp_short_cmd_progress();
     set_pending_rand_seed(cli.randseed);
     let cmd_count = [
         cli.align.is_some(),
@@ -1260,10 +1277,8 @@ pub fn main_with_args(raw_args: Vec<String>) {
     }
     if let Some((cmd_name, arg1)) = selected_command_opt(&cli) {
         set_arg1(arg1);
-        if use_cpp_lifecycle {
-            set_cmd_opt_used(cmd_name);
-            mark_app_dispatch_used_opts(use_cpp_lifecycle, cmd_name);
-        }
+        set_cmd_opt_used(cmd_name);
+        mark_app_dispatch_used_opts(cmd_name);
     }
     let out = if let Some(input_file_name) = &cli.msastats {
         progress_log_out(cmd_msastats(input_file_name, cli.max_gap_fract))
@@ -1790,7 +1805,8 @@ pub fn main_with_args(raw_args: Vec<String>) {
         let _ = cmd_protdists_threaded(
             input_file_name,
             cli.output.as_deref().unwrap_or(""),
-            cli.threads,
+            // C++ GetRequestedThreadCount() inside the command.
+            None,
         );
         String::new()
     } else if let Some(input_file_name) = &cli.searchpd {
@@ -1806,7 +1822,8 @@ pub fn main_with_args(raw_args: Vec<String>) {
                 die("Must set -maxpd");
             }),
             cli.tsvout.as_deref().unwrap_or(""),
-            cli.threads,
+            // C++ GetRequestedThreadCount() inside the command.
+            None,
         );
         // The returned text is the -tsvout file contents.
         String::new()
@@ -2220,7 +2237,8 @@ pub fn main_with_args(raw_args: Vec<String>) {
             input_file_name,
             cli.output.as_deref().unwrap_or(""),
             cli.replicates,
-            cli.threads,
+            // C++ GetRequestedThreadCount() inside the command.
+            None,
         )
     } else if let Some(input_file_name) = &cli.m3refine {
         let (_msa, _labels, _weights, _tree, _ap, _refined, log) = cmd_m3refine(
@@ -2258,7 +2276,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
             input_file_name,
             cli.tsvout.as_deref().unwrap_or(""),
             max_pd,
-            cli.threads.unwrap_or(1),
+            None,
             |uc, seq_indexi, seq_indexj| {
                 u_clust_pd_get_prot_dist_pair(
                     uc,
@@ -2295,7 +2313,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
             cli.output2.as_deref().unwrap_or(""),
             cli.centroids.as_deref().unwrap_or(""),
             max_pd,
-            cli.threads.unwrap_or(1),
+            None,
             |uc, seq_indexi, seq_indexj| {
                 u_clust_pd_get_prot_dist_pair(
                     uc,
@@ -2603,7 +2621,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
                             input_seqs,
                             seq_indexes,
                             max_pd,
-                            cli.threads.unwrap_or(1),
+                            None,
                             |uc, seq_index, centroids| {
                                 u_clust_pd_search(
                                     uc,
@@ -3367,7 +3385,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
     if !out.is_empty() {
         print!("{out}");
     }
-    if use_cpp_lifecycle && cmd_count == 1 {
+    if cmd_count == 1 {
         check_used_opts(false);
         log_elapsed_time_and_ram();
     }
