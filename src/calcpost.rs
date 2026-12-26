@@ -9,7 +9,7 @@ pub fn calc_post(label_x: &str, label_y: &str) -> Vec<f32> {
     let lx = get_seq_length_by_global_label(label_x);
     let ly = get_seq_length_by_global_label(label_y);
     if f64::from(lx) * f64::from(ly) * 5.0 + 100.0 > f64::from(i32::MAX) {
-        panic!("HMM overflow, sequence lengths {lx}, {ly} (max ~21k)");
+        die(&format!("HMM overflow, sequence lengths {lx}, {ly} (max ~21k)"));
     }
 
     let mut fwd = alloc_fb(lx, ly);

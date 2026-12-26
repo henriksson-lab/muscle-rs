@@ -7,7 +7,7 @@ use crate::*;
 #[track_caller]
 pub fn calc_fwd_flat_l12(x: &[byte], lx: uint, y: &[byte], ly: uint, flat: &mut [f32]) {
     if f64::from(lx) * f64::from(ly) * 5.0 + 100.0 > f64::from(i32::MAX) {
-        panic!("HMM overflow, sequence lengths {lx}, {ly} (max ~21k)");
+        die(&format!("HMM overflow, sequence lengths {lx}, {ly} (max ~21k)"));
     }
     assert!(lx > 0 && ly > 0);
     assert!(x.len() >= lx as usize);

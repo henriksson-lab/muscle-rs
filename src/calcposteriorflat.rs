@@ -6,7 +6,7 @@ use crate::*;
 /// normalizing by total probability and clamping out-of-range scores.
 #[track_caller]
 pub fn calc_post_flat(flat_fwd: &[f32], flat_bwd: &[f32], lx: uint, ly: uint, post: &mut [f32]) {
-    assert!(post.len() >= (lx * ly) as usize);
+    assert!(post.len() >= lx as usize * ly as usize);
     assert!(flat_fwd.len() >= get_fb_size(lx, ly) as usize);
     assert!(flat_bwd.len() >= get_fb_size(lx, ly) as usize);
     let total = calc_total_prob_flat(flat_fwd, flat_bwd, lx, ly);
@@ -136,7 +136,9 @@ pub fn mpc_flat_calc_posterior_result_for_pair_with_scratch(
     let lx = seq_x.char_vec.len() as uint;
     let ly = seq_y.char_vec.len() as uint;
     if f64::from(lx) * f64::from(ly) * 5.0 + 100.0 > f64::from(i32::MAX) {
-        panic!("HMM overflow, sequence lengths {lx}, {ly} (max ~21k)");
+        progress_log(&format!("\nSequence length {} >{}\n", lx, seq_x.label));
+        progress_log(&format!("Sequence length {} >{}\n", ly, seq_y.label));
+        die(&format!("HMM overflow, sequence lengths {lx}, {ly} (max ~21k)"));
     }
 
     let x: Vec<byte> = seq_x.char_vec.iter().map(|&c| c as byte).collect();
