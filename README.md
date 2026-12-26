@@ -194,7 +194,9 @@ intent is clear. The verified upstream bugs, with reproducers, are listed in
   on sequences shorter than the word length, `-shrub` with fewer than 2
   shrubs, `-core_blocks` without `-output`, `-labels2randomchaintree` with
   fewer than 2 labels, negative, NaN or infinite values in a `-hmmin` file,
-  `-upgma5` distance matrices with missing pairs.
+  `-upgma5` distance matrices with missing pairs, an empty or non-finite
+  `-gridspec` / `-spatterspec`, malformed `.masm` files, and a `-swmasm`
+  MASM whose features don't match the `-query` mega file.
 - Working where upstream always fails: `-perm abc|acb|bca` and
   permutation-based ensembles (upstream `Tree::Ladderize` corrupts edge
   lengths; output equals upstream with that one-line fix), `-super7`, `-sw`,
@@ -206,7 +208,8 @@ intent is clear. The verified upstream bugs, with reproducers, are listed in
   `-pprog`, `-pprogt`, `-eadistmx_msas`, `-profseq`, `-m3ensemble`,
   `-bench` / `-bench_blosums` (upstream dies in `GetGSIByLabel`),
   `-trimtoref` / `-trimtoref_efa` when test and reference have different
-  sequence counts.
+  sequence counts, `-muscle3 -treeiters 0` on one sequence (upstream frees
+  it twice).
 - Deeply nested Newick trees are parsed without stack overflow.
 
 **Other differences:**
