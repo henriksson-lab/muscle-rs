@@ -96,7 +96,7 @@ where
         }
     }
     if !tsv_out_file_name.is_empty() {
-        std::fs::write(tsv_out_file_name, &out).expect("failed to write searchpd TSV");
+        write_output_file(tsv_out_file_name, &out);
     }
     out
 }
@@ -118,7 +118,7 @@ pub fn cmd_searchpd_threaded(
     let query_seq_count = query.seqs.len() as uint;
     if query_seq_count == 0 {
         if !tsv_out_file_name.is_empty() {
-            std::fs::write(tsv_out_file_name, "").expect("failed to write searchpd TSV");
+            write_output_file(tsv_out_file_name, "");
         }
         return String::new();
     }
@@ -191,7 +191,7 @@ pub fn cmd_searchpd_threaded(
 
     let out = results.concat();
     if !tsv_out_file_name.is_empty() {
-        std::fs::write(tsv_out_file_name, &out).expect("failed to write searchpd TSV");
+        write_output_file(tsv_out_file_name, &out);
     }
     out
 }
@@ -290,7 +290,7 @@ where
     }
 
     if !tsv_out_file_name.is_empty() {
-        std::fs::write(tsv_out_file_name, &out).expect("failed to write searchpd TSV");
+        write_output_file(tsv_out_file_name, &out);
     }
     out
 }

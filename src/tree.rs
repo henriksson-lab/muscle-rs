@@ -75,10 +75,10 @@ pub fn tree_init_cache(t: &mut Tree, cache_count: uint) {
 /// Panics unless `node_index1` and `node_index2` are connected.
 pub fn tree_assert_are_neighbors(t: &Tree, node_index1: uint, node_index2: uint) {
     if node_index1 >= t.node_count || node_index2 >= t.node_count {
-        panic!(
+        die(&format!(
             "AssertAreNeighbors({node_index1},{node_index2}), are {} nodes",
             t.node_count
-        );
+        ));
     }
 
     let i1 = node_index1 as usize;
@@ -87,30 +87,34 @@ pub fn tree_assert_are_neighbors(t: &Tree, node_index1: uint, node_index2: uint)
         && t.neighbor2[i1] != node_index2
         && t.neighbor3[i1] != node_index2
     {
-        panic!("AssertAreNeighbors({node_index1},{node_index2}) failed");
+        die(&format!(
+            "AssertAreNeighbors({node_index1},{node_index2}) failed"
+        ));
     }
     if t.neighbor1[i2] != node_index1
         && t.neighbor2[i2] != node_index1
         && t.neighbor3[i2] != node_index1
     {
-        panic!("AssertAreNeighbors({node_index1},{node_index2}) failed");
+        die(&format!(
+            "AssertAreNeighbors({node_index1},{node_index2}) failed"
+        ));
     }
 
     let has12 = tree_has_edge_length(t, node_index1, node_index2);
     let has21 = tree_has_edge_length(t, node_index2, node_index1);
     if has12 != has21 {
-        panic!("Tree::AssertAreNeighbors, HasEdgeLength not symmetric");
+        die("Tree::AssertAreNeighbors, HasEdgeLength not symmetric");
     }
     if has12 {
         let d12 = tree_get_edge_length(t, node_index1, node_index2);
         let d21 = tree_get_edge_length(t, node_index2, node_index1);
         if d12 != d21 {
             let format_g3 = |d: f64| -> String { c_fmt_g(d, 3) };
-            panic!(
+            die(&format!(
                 "Tree::AssertAreNeighbors, Edge length disagrees {node_index1}-{node_index2}={}, {node_index2}-{node_index1}={}",
                 format_g3(d12),
                 format_g3(d21)
-            );
+            ));
         }
     }
 }
@@ -118,7 +122,10 @@ pub fn tree_assert_are_neighbors(t: &Tree, node_index1: uint, node_index2: uint)
 /// Sanity-checks the neighbour/edge invariants for a single tree node.
 pub fn tree_validate_node(t: &Tree, node_index: uint) {
     if node_index >= t.node_count {
-        panic!("ValidateNode({node_index}), {} nodes", t.node_count);
+        die(&format!(
+            "ValidateNode({node_index}), {} nodes",
+            t.node_count
+        ));
     }
 
     let i = node_index as usize;
@@ -127,13 +134,15 @@ pub fn tree_validate_node(t: &Tree, node_index: uint) {
         + (t.neighbor3[i] != NULL_NEIGHBOR) as uint;
     if neighbor_count == 2 {
         if !t.rooted {
-            panic!("Tree::ValidateNode: Node {node_index} has two neighbors, tree is not rooted");
+            die(&format!(
+                "Tree::ValidateNode: Node {node_index} has two neighbors, tree is not rooted"
+            ));
         }
         if node_index != t.root_node_index {
-            panic!(
+            die(&format!(
                 "Tree::ValidateNode: Node {node_index} has two neighbors, but not root node={}",
                 t.root_node_index
-            );
+            ));
         }
     }
 
@@ -141,10 +150,10 @@ pub fn tree_validate_node(t: &Tree, node_index: uint) {
     let n2 = t.neighbor2[i];
     let n3 = t.neighbor3[i];
     if n2 == NULL_NEIGHBOR && n3 != NULL_NEIGHBOR {
-        panic!("Tree::ValidateNode, n2=null, n3!=null");
+        die("Tree::ValidateNode, n2=null, n3!=null");
     }
     if n3 == NULL_NEIGHBOR && n2 != NULL_NEIGHBOR {
-        panic!("Tree::ValidateNode, n3=null, n2!=null");
+        die("Tree::ValidateNode, n3=null, n2!=null");
     }
 
     if n1 != NULL_NEIGHBOR {
@@ -158,25 +167,33 @@ pub fn tree_validate_node(t: &Tree, node_index: uint) {
     }
 
     if n1 != NULL_NEIGHBOR && (n1 == n2 || n1 == n3) {
-        panic!("Tree::ValidateNode, duplicate neighbors in node {node_index}");
+        die(&format!(
+            "Tree::ValidateNode, duplicate neighbors in node {node_index}"
+        ));
     }
     if n2 != NULL_NEIGHBOR && (n2 == n1 || n2 == n3) {
-        panic!("Tree::ValidateNode, duplicate neighbors in node {node_index}");
+        die(&format!(
+            "Tree::ValidateNode, duplicate neighbors in node {node_index}"
+        ));
     }
     if n3 != NULL_NEIGHBOR && (n3 == n1 || n3 == n2) {
-        panic!("Tree::ValidateNode, duplicate neighbors in node {node_index}");
+        die(&format!(
+            "Tree::ValidateNode, duplicate neighbors in node {node_index}"
+        ));
     }
 
     if t.rooted {
         let parent = t.neighbor1[i];
         if parent == NULL_NEIGHBOR {
             if node_index != t.root_node_index {
-                panic!("Tree::ValiateNode({node_index}), no parent");
+                die(&format!("Tree::ValiateNode({node_index}), no parent"));
             }
         } else if t.neighbor2[parent as usize] != node_index
             && t.neighbor3[parent as usize] != node_index
         {
-            panic!("Tree::ValidateNode({node_index}), parent / child mismatch");
+            die(&format!(
+                "Tree::ValidateNode({node_index}), parent / child mismatch"
+            ));
         }
     }
 }
@@ -209,7 +226,7 @@ pub fn tree_get_sibling(t: &Tree, node: uint) -> uint {
     if parent_right == node {
         return parent_left;
     }
-    panic!("Tree::GetSibling: node is not a child of its parent");
+    die("Tree::GetSibling: node is not a child of its parent");
 }
 
 /// Returns true if there is an edge directly connecting the two nodes.
@@ -223,7 +240,9 @@ pub fn tree_is_edge(t: &Tree, node_index1: uint, node_index2: uint) -> bool {
 pub fn tree_get_edge_length(t: &Tree, node_index1: uint, node_index2: uint) -> f64 {
     assert!(node_index1 < t.node_count && node_index2 < t.node_count);
     if !tree_has_edge_length(t, node_index1, node_index2) {
-        panic!("Missing edge length in tree {node_index1}-{node_index2}");
+        die(&format!(
+            "Missing edge length in tree {node_index1}-{node_index2}"
+        ));
     }
 
     let i = node_index1 as usize;
@@ -341,7 +360,7 @@ pub fn tree_get_leaf_id(t: &Tree, node_index: uint) -> uint {
 /// children and returns the index of the first new leaf.
 pub fn tree_append_branch(t: &mut Tree, existing_leaf_index: uint) -> uint {
     if t.node_count == 0 {
-        panic!("Tree::AppendBranch: tree has not been created");
+        die("Tree::AppendBranch: tree has not been created");
     }
     assert!(existing_leaf_index < t.node_count);
     let existing = existing_leaf_index as usize;
@@ -349,7 +368,7 @@ pub fn tree_append_branch(t: &mut Tree, existing_leaf_index: uint) -> uint {
         + (t.neighbor2[existing] != NULL_NEIGHBOR) as uint
         + (t.neighbor3[existing] != NULL_NEIGHBOR) as uint;
     if !(t.node_count == 1 || neighbor_count == 1) {
-        panic!("AppendBranch({existing_leaf_index}): not leaf");
+        die(&format!("AppendBranch({existing_leaf_index}): not leaf"));
     }
 
     if t.node_count >= t.cache_count - 2 {
@@ -511,7 +530,7 @@ pub fn tree_set_edge_length(t: &mut Tree, node_index1: uint, node_index2: uint, 
 /// pseudo-root index.
 pub fn tree_unroot_from_file(t: &mut Tree) -> uint {
     if !t.rooted {
-        panic!("Tree::Unroot, not rooted");
+        die("Tree::Unroot, not rooted");
     }
     assert!(t.root_node_index == 0);
     assert!(t.neighbor1[0] == NULL_NEIGHBOR);
@@ -867,13 +886,13 @@ pub fn tree_get_lca(t: &Tree, node1: uint, node2: uint) -> uint {
             }
         }
     }
-    panic!("Tree::GetLCA: no common ancestor");
+    die("Tree::GetLCA: no common ancestor");
 }
 
 /// Returns the path of node indices from `node` up to the root.
 pub fn tree_get_path_to_root(t: &Tree, mut node: uint) -> Vec<uint> {
     if !t.rooted {
-        panic!("GetPathToRoot(), not rooted");
+        die("GetPathToRoot(), not rooted");
     }
     let node_count = t.node_count;
     let mut path = Vec::new();
@@ -906,7 +925,7 @@ pub fn tree_get_distance(t: &Tree, node: uint, anc_node: uint) -> f64 {
             distance += t.edge_length1[path_node as usize];
         }
     }
-    panic!("GetDistance, not ancestor");
+    die("GetDistance, not ancestor");
 }
 
 /// Returns the labels of all leaves rooted at `node`.
@@ -981,7 +1000,7 @@ pub fn tree_append_leaves(t: &Tree, node: uint, leaves: &mut Vec<uint>) {
 /// deepest descendant leaf.
 pub fn tree_get_node_height(t: &mut Tree, node_index: uint) -> f64 {
     if !t.rooted {
-        panic!("Tree::GetNodeHeight: undefined unless rooted tree");
+        die("Tree::GetNodeHeight: undefined unless rooted tree");
     }
 
     let i = node_index as usize;
@@ -1041,7 +1060,7 @@ pub fn tree_get_neighbor(t: &Tree, node_index: uint, neighbor_subscript: uint) -
         0 => t.neighbor1[i],
         1 => t.neighbor2[i],
         2 => t.neighbor3[i],
-        _ => panic!("Tree::GetNeighbor, sub={neighbor_subscript}"),
+        _ => die(&format!("Tree::GetNeighbor, sub={neighbor_subscript}")),
     }
 }
 
@@ -1060,7 +1079,7 @@ pub fn tree_leaf_index_to_node_index(t: &Tree, leaf_index: uint) -> uint {
             leaf_count += 1;
         }
     }
-    panic!("LeafIndexToNodeIndex: out of range");
+    die("LeafIndexToNodeIndex: out of range");
 }
 
 /// Returns the node index whose label equals `label`, or `UINT_MAX`.
@@ -1077,7 +1096,7 @@ pub fn tree_get_node_index_l1204(t: &Tree, name: &str) -> uint {
             }
         }
     }
-    panic!("Tree::GetLeafNodeIndex, name not found");
+    die("Tree::GetLeafNodeIndex, name not found");
 }
 
 /// Deep-copies `src` into `dst`.
@@ -1151,7 +1170,7 @@ pub fn tree_from_vectors(t: &mut Tree, labels: &[String], parents: &[uint], leng
         } else if rights[p] == uint::MAX {
             rights[p] = node as uint;
         } else {
-            panic!("Tree::FromVectors(), invalid vector topology");
+            die("Tree::FromVectors(), invalid vector topology");
         }
     }
     assert!(root != uint::MAX);

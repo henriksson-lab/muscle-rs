@@ -154,9 +154,7 @@ pub fn u_clust_pd_centroids_to_fasta(uc: &UClustPD, file_name: &str) {
             &seq.label,
         ));
     }
-    if let Err(e) = std::fs::write(file_name, out) {
-        die_cannot_create(file_name, &e);
-    }
+    write_output_file(file_name, out);
 }
 
 /// Run iterative protein-distance clustering: pick seeds, assign members, repeat until done.
@@ -310,9 +308,7 @@ pub fn u_clust_pd_to_tsv_l260(uc: &UClustPD, file_name: &str) {
     if file_name.is_empty() {
         return;
     }
-    if let Err(e) = std::fs::write(file_name, u_clust_pd_to_tsv_l269(uc)) {
-        die_cannot_create(file_name, &e);
-    }
+    write_output_file(file_name, u_clust_pd_to_tsv_l269(uc));
 }
 
 /// Format cluster membership as a tab-separated `<centroid_index>\t<label>` table.

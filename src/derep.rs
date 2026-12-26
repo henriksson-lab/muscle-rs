@@ -247,6 +247,6 @@ pub fn cmd_derep(input_file_name: &str, output_file_name: &str) {
         ));
     }
     if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, out).expect("failed to write derep output");
+        write_output_file(output_file_name, out);
     }
 }

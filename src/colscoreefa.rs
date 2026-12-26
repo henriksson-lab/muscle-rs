@@ -73,7 +73,7 @@ pub fn cmd_colscore_efa(
         out.push_str(&format!("bin\t{bin}\t{count}\t{correct_count}\t{p:.4}\n"));
     }
     if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, &out).expect("failed to write colscore_efa output");
+        write_output_file(output_file_name, &out);
     }
     out
 }

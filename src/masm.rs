@@ -209,9 +209,7 @@ pub fn masm_to_file_l150(masm: &MASM, file_name: &str) {
     }
     let mut file = TextFile::default();
     masm_to_file_l159(masm, &mut file);
-    if let Err(e) = std::fs::write(file_name, &file.data) {
-        die_cannot_create(file_name, &e);
-    }
+    write_output_file(file_name, &file.data);
 }
 
 /// Write a MASM header and all columns to an open text file.

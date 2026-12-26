@@ -17,8 +17,13 @@ pub fn text_file_text_file_l5(file_name: &str, write: bool) -> TextFile {
         text_file_init(&mut file, &[], file_name);
         return file;
     }
-    let data = std::fs::read(file_name)
-        .unwrap_or_else(|err| panic!("Cannot open '{}' errno={}", file_name, err));
+    let data = text_file_read_input(file_name).unwrap_or_else(|e| {
+        die(&format!(
+            "Cannot open '{}' errno={}\n",
+            file_name,
+            e.raw_os_error().unwrap_or(0)
+        ))
+    });
     let mut file = TextFile::default();
     text_file_init(&mut file, &data, file_name);
     file
@@ -32,11 +37,27 @@ pub fn text_file_text_file_l27(file_name: &str, write: bool) -> TextFile {
         text_file_init(&mut file, &[], file_name);
         return file;
     }
-    let data = std::fs::read(file_name)
-        .unwrap_or_else(|err| panic!("Cannot open '{}' errno={}", file_name, err));
+    let data = text_file_read_input(file_name).unwrap_or_else(|e| {
+        die(&format!(
+            "Cannot open '{}' errno={}\n",
+            file_name,
+            e.raw_os_error().unwrap_or(0)
+        ))
+    });
     let mut file = TextFile::default();
     text_file_init(&mut file, &data, file_name);
     file
+}
+
+/// Reads a whole input file; `-` means stdin (C++ `TextFile` opens stdin).
+pub fn text_file_read_input(file_name: &str) -> std::io::Result<Vec<u8>> {
+    if file_name == "-" {
+        let mut data = Vec::new();
+        std::io::Read::read_to_end(&mut std::io::stdin(), &mut data)?;
+        Ok(data)
+    } else {
+        std::fs::read(file_name)
+    }
 }
 
 /// Initialises a `TextFile`'s buffer, name and parser cursor.
@@ -72,7 +93,7 @@ pub fn text_file_destructor_text_file(file: &mut TextFile) {
 #[track_caller]
 pub fn text_file_get_line(file: &mut TextFile, bytes: uint) -> Option<String> {
     if bytes == 0 {
-        panic!("TextFile::GetLine, buffer zero size");
+        die("TextFile::GetLine, buffer zero size");
     }
     let mut line = Vec::new();
     loop {
@@ -86,10 +107,10 @@ pub fn text_file_get_line(file: &mut TextFile, bytes: uint) -> Option<String> {
         if line.len() < bytes as usize - 1 {
             line.push(c);
         } else {
-            panic!(
+            die(&format!(
                 "TextFile::GetLine: input buffer too small, line {}",
                 file.line_nr
-            );
+            ));
         }
     }
 }
@@ -97,7 +118,7 @@ pub fn text_file_get_line(file: &mut TextFile, bytes: uint) -> Option<String> {
 /// Reads a line and trims whitespace (not yet implemented).
 #[track_caller]
 pub fn text_file_get_trim_line(_file: &mut TextFile, _bytes: uint) -> Option<String> {
-    panic!("GetTrimLine");
+    die("GetTrimLine");
 }
 
 /// Resets the read cursor to the beginning of the buffer.
@@ -139,9 +160,9 @@ pub fn text_file_put_format(file: &mut TextFile, s: &str) {
 #[track_caller]
 pub fn text_file_get_line_x(file: &mut TextFile, bytes: uint) -> String {
     if bytes == 0 {
-        panic!("GetLineX");
+        die("GetLineX");
     }
-    text_file_get_line(file, bytes).unwrap_or_else(|| panic!("end-of-file in GetLineX"))
+    text_file_get_line(file, bytes).unwrap_or_else(|| die("end-of-file in GetLineX"))
 }
 
 /// Reads the next whitespace-separated token, treating chars in
@@ -151,16 +172,16 @@ pub fn text_file_get_token(file: &mut TextFile, bytes: uint, char_tokens: &str) 
     let mut c;
     loop {
         c = text_file_get_char(file)?;
-        if !(c as char).is_ascii_whitespace() {
+        if !is_c_space(c) {
             break;
         }
     }
     if char_tokens.as_bytes().contains(&c) {
         if bytes < 2 {
-            panic!(
+            die(&format!(
                 "TextFile::GetToken: input buffer too small, line {}",
                 file.line_nr
-            );
+            ));
         }
         return Some((c as char).to_string());
     }
@@ -170,10 +191,10 @@ pub fn text_file_get_token(file: &mut TextFile, bytes: uint, char_tokens: &str) 
         if token.len() < bytes as usize - 1 {
             token.push(c);
         } else {
-            panic!(
+            die(&format!(
                 "TextFile::GetToken: input buffer too small, line {}",
                 file.line_nr
-            );
+            ));
         }
         match text_file_get_char(file) {
             None => return Some(String::from_utf8_lossy(&token).into_owned()),
@@ -183,7 +204,7 @@ pub fn text_file_get_token(file: &mut TextFile, bytes: uint, char_tokens: &str) 
                     file.pushed_back = Some(c);
                     return Some(String::from_utf8_lossy(&token).into_owned());
                 }
-                if (c as char).is_ascii_whitespace() {
+                if is_c_space(c) {
                     return Some(String::from_utf8_lossy(&token).into_owned());
                 }
             }
@@ -194,8 +215,7 @@ pub fn text_file_get_token(file: &mut TextFile, bytes: uint, char_tokens: &str) 
 /// Like `text_file_get_token`, but panics at EOF.
 #[track_caller]
 pub fn text_file_get_token_x(file: &mut TextFile, bytes: uint, char_tokens: &str) -> String {
-    text_file_get_token(file, bytes, char_tokens)
-        .unwrap_or_else(|| panic!("End-of-file in GetTokenX"))
+    text_file_get_token(file, bytes, char_tokens).unwrap_or_else(|| die("End-of-file in GetTokenX"))
 }
 
 /// Skips whitespace up to and including the next newline.
@@ -208,7 +228,7 @@ pub fn text_file_skip(file: &mut TextFile) {
         if c == b'\n' {
             return;
         }
-        assert!((c as char).is_ascii_whitespace());
+        assert!(is_c_space(c));
     }
 }
 
@@ -279,15 +299,15 @@ pub fn text_file_get_char(file: &mut TextFile) -> Option<u8> {
 /// Like `text_file_get_char`, but panics at EOF.
 #[track_caller]
 pub fn text_file_get_char_x(file: &mut TextFile) -> u8 {
-    text_file_get_char(file).unwrap_or_else(|| panic!("End-of-file in GetCharX"))
+    text_file_get_char(file).unwrap_or_else(|| die("End-of-file in GetCharX"))
 }
 
 /// Returns the next non-whitespace byte; panics at EOF.
 #[track_caller]
 pub fn text_file_get_nonblank_char(file: &mut TextFile) -> u8 {
     loop {
-        let c = text_file_get_char(file).unwrap_or_else(|| panic!("End-of-file in GetCharX"));
-        if !(c as char).is_ascii_whitespace() {
+        let c = text_file_get_char(file).unwrap_or_else(|| die("End-of-file in GetCharX"));
+        if !is_c_space(c) {
             return c;
         }
     }
@@ -300,7 +320,7 @@ pub fn text_file_skip_line(file: &mut TextFile) {
         return;
     }
     loop {
-        let c = text_file_get_char(file).unwrap_or_else(|| panic!("End-of-file in SkipLine"));
+        let c = text_file_get_char(file).unwrap_or_else(|| die("End-of-file in SkipLine"));
         if c == b'\n' {
             break;
         }
@@ -311,7 +331,7 @@ pub fn text_file_skip_line(file: &mut TextFile) {
 #[track_caller]
 pub fn text_file_skip_white(file: &mut TextFile) {
     if text_file_skip_white_x(file) {
-        panic!("End-of-file skipping white space");
+        die("End-of-file skipping white space");
     }
 }
 
@@ -323,7 +343,7 @@ pub fn text_file_skip_white_x(file: &mut TextFile) -> bool {
         let Some(c) = text_file_get_char(file) else {
             return true;
         };
-        if !(c as char).is_ascii_whitespace() {
+        if !is_c_space(c) {
             file.pushed_back = Some(c);
             break;
         }

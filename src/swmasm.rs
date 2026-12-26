@@ -56,9 +56,7 @@ where
         tab.push_str(&format!("{}\t{}\t{}\n", label_m, label_q, score_s));
     }
     if !output_file_name.is_empty() {
-        if let Err(e) = std::fs::write(output_file_name, &tab) {
-            die_cannot_create(output_file_name, &e);
-        }
+        write_output_file(output_file_name, &tab);
     }
     out
 }

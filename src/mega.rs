@@ -231,14 +231,8 @@ pub fn mega_calc_marginal_freqs(freqs_mx: &[Vec<f32>]) -> Vec<f32> {
 /// Read `file_name` as C++ ReadLineStdioFile(string) does: split on '\n',
 /// drop every '\r', keep a final unterminated line. Bytes, not UTF-8.
 fn mega_read_lines(file_name: &str) -> Vec<String> {
-    let bytes = std::fs::read(file_name).unwrap_or_else(|e| {
-        die(&format!(
-            "Cannot open {}, errno={} {}",
-            file_name,
-            e.raw_os_error().unwrap_or(0),
-            io_error_strerror(&e)
-        ))
-    });
+    let bytes = std::fs::read(file_name)
+        .unwrap_or_else(|e| die(&format!("Cannot open {}, {}", file_name, errno_msg(&e))));
     let mut lines: Vec<String> = bytes
         .split(|&b| b == b'\n')
         .map(|line| {

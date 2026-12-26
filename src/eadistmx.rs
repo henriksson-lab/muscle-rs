@@ -186,7 +186,7 @@ where
     let (dist_mx, rows) = calc_ea_dist_mx(&sequences, None, |label1, label2, path| {
         align_pair(label1, label2, path)
     });
-    std::fs::write(output_file_name, rows).expect("failed to write EA distance matrix");
+    write_output_file(output_file_name, rows);
     dist_mx
 }
 
@@ -217,6 +217,6 @@ where
         pair_schedule,
         |label1, label2, path| align_pair(label1, label2, path),
     );
-    std::fs::write(output_file_name, rows).expect("failed to write EA distance matrix");
+    write_output_file(output_file_name, rows);
     dist_mx
 }

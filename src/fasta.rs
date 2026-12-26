@@ -28,7 +28,7 @@ pub fn msa_from_fasta_file_preserve_case(file_name: &str) -> MultiSequence {
 #[track_caller]
 pub fn msa_from_strings(strings: &[String]) -> MultiSequence {
     if strings.is_empty() {
-        panic!("MSA::FromStrings, no data");
+        die("MSA::FromStrings, no data");
     }
     let mut labels = Vec::new();
     let mut seqs = Vec::new();
@@ -43,7 +43,7 @@ pub fn msa_from_strings(strings: &[String]) -> MultiSequence {
             curr_seq.clear();
         } else {
             for c in s.chars() {
-                if !c.is_whitespace() {
+                if !(c.is_ascii() && is_c_space(c as u8)) {
                     curr_seq.push(c);
                 }
             }
@@ -58,10 +58,14 @@ pub fn msa_from_strings(strings: &[String]) -> MultiSequence {
 pub fn msa_from_strings2(labels: &[String], seqs: &[String]) -> MultiSequence {
     let seq_count = labels.len();
     if seqs.len() != seq_count {
-        panic!("Invalid FASTA, {} labels {} seqs", labels.len(), seqs.len());
+        die(&format!(
+            "Invalid FASTA, {} labels {} seqs",
+            labels.len(),
+            seqs.len()
+        ));
     }
     if seq_count == 0 {
-        panic!("Empty FASTA");
+        die("Empty FASTA");
     }
     let col_count = seqs[0].len();
     let mut msa = MultiSequence::default();
@@ -70,7 +74,7 @@ pub fn msa_from_strings2(labels: &[String], seqs: &[String]) -> MultiSequence {
         let seq = &seqs[seq_index];
         let n = seq.len();
         if n != col_count {
-            panic!("MSA not aligned, seq lengths {col_count}, {n}");
+            die(&format!("MSA not aligned, seq lengths {col_count}, {n}"));
         }
         msa.seqs.push(Sequence {
             label: label.clone(),
@@ -97,7 +101,7 @@ pub fn msa_to_fasta_file_l103(msa: &MultiSequence, file_name: &str) {
     if file_name.is_empty() {
         return;
     }
-    std::fs::write(file_name, msa_to_fasta_file_l124(msa)).expect("failed to write MSA FASTA");
+    write_output_file(file_name, msa_to_fasta_file_l124(msa));
 }
 
 /// Writes `msa` to `file_name` using the C++ `MultiSequence::WriteMFA` layout
@@ -117,7 +121,7 @@ pub fn multi_sequence_write_mfa(msa: &MultiSequence, file_name: &str) {
     } else {
         msa_to_fasta_file_l112(msa)
     };
-    std::fs::write(file_name, body).expect("failed to write MultiSequence FASTA");
+    write_output_file(file_name, body);
 }
 
 /// Formats `msa` as a FASTA string using 80-character lines (variant of `ToFASTAFile`).

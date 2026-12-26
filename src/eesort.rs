@@ -148,14 +148,10 @@ where
     }
 
     if !tsv_out_file_name.is_empty() {
-        if let Err(e) = std::fs::write(tsv_out_file_name, &tsv_out) {
-            die_cannot_create(tsv_out_file_name, &e);
-        }
+        write_output_file(tsv_out_file_name, &tsv_out);
     }
     if !output_file_name.is_empty() {
-        if let Err(e) = std::fs::write(output_file_name, &fa_out) {
-            die_cannot_create(output_file_name, &e);
-        }
+        write_output_file(output_file_name, &fa_out);
     }
     (eas, order, tsv_out, fa_out)
 }

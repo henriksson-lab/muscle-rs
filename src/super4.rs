@@ -305,6 +305,15 @@ pub fn super4_get_consensus_seqs(s4: &mut Super4) {
     }
 }
 
+/// Process-global `-calnout` path (C++ `opt(calnout)`): when set, the
+/// consensus sequences are aligned and written there.
+pub(crate) static SUPER4_CALNOUT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Sets the `-calnout` file name used by `super4_coarse_align`.
+pub fn set_super4_calnout(file_name: Option<String>) {
+    *SUPER4_CALNOUT.lock().unwrap() = file_name;
+}
+
 /// Seed the progressive aligner with the per-cluster MSAs and labels.
 #[track_caller]
 pub fn super4_init_pp(s4: &mut Super4) {
@@ -377,6 +386,13 @@ where
         run_mpc(mpc, cluster_mfa)
     }));
     super4_get_consensus_seqs(s4);
+    let calnout = SUPER4_CALNOUT.lock().unwrap().clone();
+    if let Some(calnout) = calnout {
+        // C++ Super4::GetConsensusSeqs: m_MPC.Run(&m_ConsensusSeqs) + WriteMFA.
+        set_cmd_opt_used("calnout");
+        let msa = run_mpc(&mut s4.mpc, &s4.consensus_seqs);
+        multi_sequence_write_mfa(&msa, &calnout);
+    }
     super4_calc_consensus_seqs_dist_mx(s4, |consensus_seqs| calc_ea_dist_mx(consensus_seqs));
     super4_make_guide_tree(s4, |u, guide_tree| {
         make_guide_tree(guide_tree, &u.labels, &u.dist_mx)

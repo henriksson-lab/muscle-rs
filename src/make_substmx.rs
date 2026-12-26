@@ -293,7 +293,7 @@ pub fn cmd_make_substmx(
             }
             out.push('\n');
         }
-        std::fs::write(output_file_name, out).expect("failed to write substitution matrix");
+        write_output_file(output_file_name, out);
     }
     crate::log(&log);
     log

@@ -53,7 +53,13 @@ pub(crate) static HMM_PARAMS_ANCHOR_LETTER: std::sync::Mutex<Option<u8>> =
 #[track_caller]
 pub fn set_hmm_params_anchor_letter(anchor_letter: Option<&str>) {
     let value = anchor_letter.map(|s| {
-        assert_eq!(s.len(), 1);
+        // C++ asserts a single char and then indexes a 256x256 table with a
+        // signed char (OOB for non-ASCII); require one ASCII character.
+        if s.len() != 1 || !s.is_ascii() {
+            die(&format!(
+                "-anchor_letter must be a single ASCII character, got '{s}'"
+            ));
+        }
         s.as_bytes()[0]
     });
     *HMM_PARAMS_ANCHOR_LETTER.lock().unwrap() = value;
@@ -288,7 +294,7 @@ pub fn hmm_params_to_file(params: &HMMParams, file_name: &str) -> Option<String>
     } else if params.alpha == NT_ALPHA {
         out.push_str("HMM\tnt\n");
     } else {
-        panic!("HMMParams::ToFile alpha='{}'", params.alpha);
+        die(&format!("HMMParams::ToFile alpha='{}'", params.alpha));
     }
 
     let format_g5 = |d: f32| -> String { c_fmt_g(f64::from(d), 5) };
@@ -319,7 +325,7 @@ pub fn hmm_params_to_file(params: &HMMParams, file_name: &str) -> Option<String>
         }
     }
 
-    std::fs::write(file_name, out.as_bytes()).expect("failed to write HMM params file");
+    write_output_file(file_name, out.as_bytes());
     Some(out)
 }
 
@@ -327,20 +333,19 @@ pub fn hmm_params_to_file(params: &HMMParams, file_name: &str) -> Option<String>
 #[track_caller]
 pub fn hmm_params_get_next_prob(params: &mut HMMParams, name: &str) -> f32 {
     let line = hmm_params_get_next_line(params)
-        .unwrap_or_else(|| panic!("GetNextProb({name}) end-of-data"));
-    let fields: Vec<&str> = line.split('\t').collect();
+        .unwrap_or_else(|| die(&format!("GetNextProb({name}) end-of-data")));
+    // C++ Split(): a trailing empty field is dropped.
+    let fields = split(&line, '\t');
     if fields.len() != 2 {
-        panic!("GetNextProb({name}) expected 2 fields got '{line}'");
+        die(&format!(
+            "GetNextProb({name}) expected 2 fields got '{line}'"
+        ));
     }
     if fields[0] != name {
-        panic!("ReadGetNextProbTrans({name}) got '{line}'");
+        die(&format!("ReadGetNextProbTrans({name}) got '{line}'"));
     }
-    fields[1].parse::<f32>().unwrap_or_else(|_| {
-        panic!(
-            "Invalid floating point value in HMM parameter line '{}'",
-            line
-        )
-    })
+    // C++: (float) StrToFloat(Fields[1]).
+    str_to_float_l1209(&fields[1], false) as f32
 }
 
 /// Consumes and returns the next buffered line, or `None` at end of input.
@@ -357,9 +362,7 @@ pub fn hmm_params_get_next_line(params: &mut HMMParams) -> Option<String> {
 /// Loads HMM parameters by reading and parsing the named text file.
 #[track_caller]
 pub fn hmm_params_from_file(file_name: &str) -> HMMParams {
-    let text = std::fs::read_to_string(file_name)
-        .unwrap_or_else(|e| panic!("Cannot open {file_name}, errno={:?} {e}", e.raw_os_error()));
-    let lines = text.lines().map(|s| s.to_string()).collect::<Vec<_>>();
+    let lines = read_strings_from_file(file_name);
     hmm_params_from_strings(&lines)
 }
 
@@ -373,15 +376,16 @@ pub fn hmm_params_from_strings(lines: &[String]) -> HMMParams {
         ..HMMParams::default()
     };
 
-    let alpha_line = hmm_params_get_next_line(&mut params).expect("Invalid HMM file");
-    let fields: Vec<&str> = alpha_line.split('\t').collect();
+    let alpha_line =
+        hmm_params_get_next_line(&mut params).unwrap_or_else(|| die("Invalid HMM file"));
+    let fields = split(&alpha_line, '\t');
     if fields.len() != 2 || fields[0] != "HMM" {
-        panic!("Invalid HMM file");
+        die("Invalid HMM file");
     }
-    params.alpha = match fields[1] {
+    params.alpha = match fields[1].as_str() {
         "aa" => AMINO_ALPHA.to_string(),
         "nt" => NT_ALPHA.to_string(),
-        other => panic!("Invalid HMM alphabet '{other}'"),
+        other => die(&format!("Invalid HMM alphabet '{other}'")),
     };
 
     params.trans.clear();
@@ -579,6 +583,7 @@ pub fn hmm_params_to_pair_hmm(params: &HMMParams) {
             }
         }
         if let Some(anchor_letter) = *HMM_PARAMS_ANCHOR_LETTER.lock().unwrap() {
+            set_cmd_opt_used("anchor_letter");
             match_score[anchor_letter as usize][anchor_letter as usize] = -0.1;
         }
     }

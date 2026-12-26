@@ -35,7 +35,7 @@ pub fn get_gsi_by_label(label: &str) -> uint {
     *state
         .label_to_idx
         .get(label)
-        .unwrap_or_else(|| panic!("GetGSIByLabel({label})"))
+        .unwrap_or_else(|| die(&format!("GetGSIByLabel({label})")))
 }
 
 /// Returns the FASTA label for the global sequence at index `gsi`.
@@ -111,7 +111,7 @@ pub fn set_global_input_ms(ms: &MultiSequence) {
         let seq = &ms.seqs[gsi as usize];
         let label = seq.label.clone();
         if state.label_to_idx.contains_key(&label) {
-            panic!("Error duplicate label in input >{label}");
+            die(&format!("Error duplicate label in input >{label}"));
         }
         state.label_to_idx.insert(label.clone(), gsi);
         state.label_to_seq.insert(label, seq.clone());
@@ -170,7 +170,7 @@ pub fn get_global_input_seq_by_label(label: &str) -> Sequence {
     let seq = state
         .label_to_seq
         .get(label)
-        .unwrap_or_else(|| panic!("GetGlobalInputSeqByLabel({label})"));
+        .unwrap_or_else(|| die(&format!("GetGlobalInputSeqByLabel({label})")));
     assert!(seq.label == label);
     seq.clone()
 }

@@ -14,13 +14,6 @@ pub fn make_replicate_file_name(pattern: &str, tp: TREEPERM, perturb_seed: uint)
     file_name
 }
 
-/// Writes `text` to `file_name`, dying with C++ CreateStdioFile's message on failure.
-fn write_output_file(file_name: &str, text: &str) {
-    if let Err(e) = std::fs::write(file_name, text) {
-        die_cannot_create(file_name, &e);
-    }
-}
-
 /// Runs a single MPC alignment replicate (with optional probability perturbation) and returns the MSA in MFA format.
 #[track_caller]
 pub fn align<FCmdLineUpdate, FRunMpc>(
@@ -104,12 +97,6 @@ where
     let mut input_seqs = load_input(input_file_name, mega);
     let input_seq_count = input_seqs.seqs.len() as uint;
 
-    // Match C++ align.cpp: an empty input is logged and the command exits
-    // without producing an output file. Rust used to panic in mpc_flat_run.
-    if input_seq_count == 0 {
-        return (MPCFlat::default(), Vec::new(), String::new());
-    }
-
     if let Some(minsuper) = minsuper {
         if input_seq_count >= minsuper {
             multi_sequence_clear(&mut input_seqs);
@@ -188,7 +175,7 @@ where
             |hp| cmd_line_update(hp),
             |mpc, input_seqs| run_mpc(mpc, input_seqs),
         );
-        write_output_file(&output_file_name, &out);
+        write_output_file(&output_file_name, out);
         output_file_names.push(output_file_name);
         return (m, output_file_names, log);
     }
@@ -239,7 +226,7 @@ where
         );
         if output_wildcard {
             let output_file_name = make_replicate_file_name(output_pattern, tp, perturb_seed);
-            write_output_file(&output_file_name, &out);
+            write_output_file(&output_file_name, out);
             output_file_names.push(output_file_name);
         } else {
             combined_out.push_str(&out);
@@ -247,7 +234,7 @@ where
     }
 
     if !output_wildcard {
-        write_output_file(output_pattern, &combined_out);
+        write_output_file(output_pattern, combined_out);
         output_file_names.push(output_pattern.to_string());
     }
     (m, output_file_names, log)

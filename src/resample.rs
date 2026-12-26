@@ -57,9 +57,7 @@ pub fn cmd_resample(
             let output_file_name = make_replicate_file_name_n(output_pattern, rep_index + 1);
             // C++ RepAln.ToFASTAFile(fOut): 80-column FASTA.
             let text = msa_to_fasta_file_l112(&rep_aln);
-            if let Err(e) = std::fs::write(&output_file_name, text) {
-                die_cannot_create(&output_file_name, &e);
-            }
+            write_output_file(&output_file_name, text);
             reps.push((output_file_name, rep_aln));
         } else {
             combined_out.push_str(&format!("<resampled.{}\n", rep_index + 1));
@@ -69,9 +67,7 @@ pub fn cmd_resample(
     }
 
     if !output_wildcard {
-        if let Err(e) = std::fs::write(output_pattern, combined_out) {
-            die_cannot_create(output_pattern, &e);
-        }
+        write_output_file(output_pattern, combined_out);
     }
     reps
 }

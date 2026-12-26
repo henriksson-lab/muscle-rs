@@ -815,7 +815,7 @@ pub fn cmd_newbench_selectpfams(
         );
     }
     if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, &out).expect("failed to write selected PFAM rows");
+        write_output_file(output_file_name, &out);
     }
     let pct = if up_count == 0 {
         0.0

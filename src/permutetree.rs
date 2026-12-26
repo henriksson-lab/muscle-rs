@@ -13,7 +13,7 @@ pub fn strings_to_file(file_name: &str, v: &[String]) {
         data.push_str(s);
         data.push('\n');
     }
-    std::fs::write(file_name, data.as_bytes()).unwrap();
+    write_output_file(file_name, data.as_bytes());
 }
 
 /// C++ Tree::GetLeafCount: (N+1)/2 when rooted, (N+2)/2 when unrooted.

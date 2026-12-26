@@ -335,7 +335,7 @@ pub fn ea_cluster_write_mf_as(ec: &EACluster, file_name_pattern: &str) -> Vec<St
                 &seq.label,
             ));
         }
-        std::fs::write(&file_name, out).unwrap();
+        write_output_file(&file_name, out);
         file_names.push(file_name);
     }
     file_names

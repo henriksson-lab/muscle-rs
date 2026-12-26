@@ -81,7 +81,7 @@ where
         ));
     }
     if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, &out).expect("failed to write protein distances");
+        write_output_file(output_file_name, &out);
     }
     out
 }
@@ -103,7 +103,7 @@ pub fn cmd_protdists_threaded(
     let pair_count = pairs.len() as uint;
     if pair_count == 0 {
         if !output_file_name.is_empty() {
-            std::fs::write(output_file_name, "").expect("failed to write protein distances");
+            write_output_file(output_file_name, "");
         }
         return String::new();
     }
@@ -176,7 +176,7 @@ pub fn cmd_protdists_threaded(
 
     let out = results.concat();
     if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, &out).expect("failed to write protein distances");
+        write_output_file(output_file_name, &out);
     }
     out
 }

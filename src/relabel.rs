@@ -54,7 +54,7 @@ pub fn cmd_relabel(
     }
 
     if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, &out).expect("failed to write relabel output");
+        write_output_file(output_file_name, &out);
     }
     out
 }
