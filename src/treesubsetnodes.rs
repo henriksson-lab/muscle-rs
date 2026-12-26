@@ -5,18 +5,31 @@ use crate::*;
 /// Read a tab-separated `<int>\t<label>` file into parallel ID and label vectors.
 #[track_caller]
 pub fn ints_from_file(file_name: &str) -> (Vec<uint>, Vec<String>) {
-    let text = std::fs::read_to_string(file_name)
-        .unwrap_or_else(|e| panic!("OpenStdioFile({file_name}) failed: {e}"));
+    let bytes = std::fs::read(file_name).unwrap_or_else(|e| {
+        die(&format!(
+            "Cannot open {}, errno={} {}",
+            file_name,
+            e.raw_os_error().unwrap_or(0),
+            io_error_strerror(&e)
+        ))
+    });
+    // C++ ReadLineStdioFile(string): split on '\n', drop every '\r'.
+    let bytes: Vec<u8> = bytes.into_iter().filter(|&b| b != b'\r').collect();
+    let text = String::from_utf8_lossy(&bytes);
     let mut ints = Vec::new();
     let mut labels = Vec::new();
+    progress(&format!("Reading {file_name}..."));
     for line in text.lines() {
         let fields = split(line, '\t');
-        assert!(fields.len() == 2);
+        if fields.len() != 2 {
+            die(&format!("Expected 2 tab-separated fields in '{line}'"));
+        }
         let i = str_to_uint_l1278(&fields[0], false);
         let label = fields[1].clone();
         ints.push(i);
         labels.push(label);
     }
+    progress("done.\n");
     (ints, labels)
 }
 
@@ -28,12 +41,12 @@ pub fn make_subset_nodes(
     subset_labels: &[String],
 ) -> Tree {
     if !input_tree.rooted {
-        panic!("Tree must be rooted");
+        die("Tree must be rooted");
     }
 
     let subset_node_count = subset_nodes.len();
     if subset_node_count < 2 {
-        panic!("Need at least two nodes");
+        die("Need at least two nodes");
     }
     assert!(subset_labels.len() == subset_node_count);
 
@@ -43,6 +56,9 @@ pub fn make_subset_nodes(
     let mut subset_set = std::collections::BTreeSet::<uint>::new();
     for i in 0..subset_node_count {
         let subset_node = subset_nodes[i];
+        if subset_node >= node_count {
+            die(&format!("Node {subset_node} out of range, tree has {node_count} nodes"));
+        }
         subset_set.insert(subset_node);
         old_node_to_new_label.insert(subset_node, subset_labels[i].clone());
     }
@@ -55,6 +71,7 @@ pub fn make_subset_nodes(
         for &node in path.iter().take(n).skip(1) {
             assert!(node < node_count);
             if subset_set.contains(&node) {
+                progress_log(&format!("Node {node} is parent of {subset_node}\n"));
                 parent_set.insert(node);
             }
         }
@@ -69,10 +86,12 @@ pub fn make_subset_nodes(
     }
     let new_tip_count = new_tips.len();
     if new_tip_count == 1 {
-        panic!("One tip in subset tree");
+        die("One tip in subset tree");
     }
 
-    assert!(new_tip_count + parent_count == subset_node_count);
+    if new_tip_count + parent_count != subset_node_count {
+        die("Duplicate node in subset nodes file");
+    }
 
     let mut node_to_path_count = vec![0_u32; node_count as usize];
     for &tip in &new_tips {

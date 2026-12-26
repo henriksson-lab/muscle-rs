@@ -98,6 +98,9 @@ where
 {
     let mut input = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut input, input_file_name, true);
+    if input.seqs.is_empty() {
+        die(&format!("No sequences in {input_file_name}"));
+    }
 
     let is_nucleo = multi_sequence_guess_is_nucleo(&input);
     set_alpha_l209(if is_nucleo {

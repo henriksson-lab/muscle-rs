@@ -58,7 +58,9 @@ where
         tab.push_str(&format!("{}\t{}\t{}\n", label_m, label_q, score_s));
     }
     if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, &tab).expect("failed to write SWMASM output");
+        if let Err(e) = std::fs::write(output_file_name, &tab) {
+            die_cannot_create(output_file_name, &e);
+        }
     }
     out
 }

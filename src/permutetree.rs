@@ -16,12 +16,21 @@ pub fn strings_to_file(file_name: &str, v: &[String]) {
     std::fs::write(file_name, data.as_bytes()).unwrap();
 }
 
+/// C++ Tree::GetLeafCount: (N+1)/2 when rooted, (N+2)/2 when unrooted.
+fn tree_leaf_count(t: &Tree) -> uint {
+    if t.rooted {
+        (t.node_count + 1) / 2
+    } else {
+        (t.node_count + 2) / 2
+    }
+}
+
 /// Splits `input_tree` into two subtrees, choosing a split node closest to the requested leaf fraction.
 #[track_caller]
 pub fn divide_tree_fraction(input_tree: &Tree, fract: f64, tree1: &mut Tree, tree2: &mut Tree) {
     assert!(fract > 0.0 && fract < 1.0);
 
-    let input_leaf_count = (input_tree.node_count + 1) / 2;
+    let input_leaf_count = tree_leaf_count(input_tree);
     assert!(input_leaf_count >= 3);
 
     assert!(input_tree.rooted);
@@ -67,7 +76,7 @@ pub fn permute_tree(
     labels_b.clear();
     labels_c.clear();
 
-    let input_leaf_count = (input_tree.node_count + 1) / 2;
+    let input_leaf_count = tree_leaf_count(input_tree);
     if input_leaf_count < 6 {
         tree_copy(tree_abc, input_tree);
         tree_copy(tree_acb, input_tree);
@@ -111,7 +120,7 @@ pub fn perm_tree(input_tree: &mut Tree, tp: TREEPERM) {
     if tp == TREEPERM::TP_None {
         return;
     }
-    let leaf_count = (input_tree.node_count + 1) / 2;
+    let leaf_count = tree_leaf_count(input_tree);
     if leaf_count < 10 {
         return;
     }

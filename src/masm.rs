@@ -209,8 +209,9 @@ pub fn masm_to_file_l150(masm: &MASM, file_name: &str) {
     }
     let mut file = TextFile::default();
     masm_to_file_l159(masm, &mut file);
-    std::fs::write(file_name, &file.data)
-        .unwrap_or_else(|e| panic!("CreateStdioFile({file_name}): {e}"));
+    if let Err(e) = std::fs::write(file_name, &file.data) {
+        die_cannot_create(file_name, &e);
+    }
 }
 
 /// Write a MASM header and all columns to an open text file.
@@ -388,7 +389,7 @@ pub fn masm_make_s_mx_sequence(masm: &MASM, q: &Sequence) -> Mx {
 #[track_caller]
 pub fn masm_from_file(masm: &mut MASM, file_name: &str) {
     if file_name.is_empty() {
-        panic!("Missing MASM input file");
+        die("Missing MASM input file");
     }
     *masm = MASM::default();
     let mut file = text_file_text_file_l5(file_name, false);

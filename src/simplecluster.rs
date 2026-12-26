@@ -96,7 +96,7 @@ pub fn simple_cluster_calc_new_dist(sc: &SimpleCluster, i1: uint, i2: uint, j: u
         let b = 0.05_f32;
         b * (d1 + d2) / 2.0 + (1.0 - b) * d1.min(d2)
     } else {
-        panic!("SimpleCluster::m_Linkage={}", sc.linkage);
+        die(&format!("SimpleCluster::m_Linkage={}", sc.linkage));
     }
 }
 

@@ -856,7 +856,7 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
         "strip_gappy_rows" => &["output", "max_gap_fract"],
         "trimtoref" => &["ref", "output"],
         "trimtoref_efa" => &["ref", "output"],
-        "usorter" => &["input"],
+        "usorter" => &["db"],
         "transaln" => &["ref", "output"],
         "transalnref" => &["input2", "label", "output"],
         "hmmdump" => &["nt", "s_is", "s_il", "m_is", "m_il", "is_is", "il_il"],
@@ -2845,7 +2845,8 @@ pub fn main_with_args(raw_args: Vec<String>) {
         );
         String::new()
     } else if let Some(query_file_name) = &cli.usorter {
-        cmd_usorter(query_file_name, cli.input.as_deref().unwrap_or(""))
+        // C++ usorter.cpp: DB file is opt(db).
+        cmd_usorter(query_file_name, cli.db.as_deref().unwrap_or(""))
     } else if let Some(input_file_name) = &cli.transaln {
         let (_ta, _extended) = cmd_transaln(
             input_file_name,
@@ -2894,7 +2895,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
     } else if cli.build_guide_tree.is_some() {
         cmd_build_guide_tree()
     } else if cli.test.is_some() {
-        cmd_test_l4()
+        // C++ cmd_test is enumpaths.cpp (paths go to the log only).
+        let _ = cmd_test_l117();
+        String::new()
     } else if cli.test_mega.is_some() {
         cmd_test_mega()
     } else if let Some(iter_count) = &cli.test_sw_aa {

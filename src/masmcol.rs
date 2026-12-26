@@ -42,7 +42,8 @@ pub fn masm_col_get_consensus_aa_char(col: &MASMCol) -> char {
     if sum_freq < 0.5 {
         return '-';
     }
-    let c = ALPHA_STATE.lock().unwrap().letter_to_char[max_letter] as char;
+    // C++ uses the constant g_LetterToCharAmino, not the current alphabet.
+    let c = AMINO_ALPHA.as_bytes()[max_letter] as char;
     if max_freq < 0.5 {
         return c.to_ascii_lowercase();
     }

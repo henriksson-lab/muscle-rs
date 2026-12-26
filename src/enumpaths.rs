@@ -160,7 +160,10 @@ pub fn on_path_local(pos_a: uint, pos_b: uint, path: &str) -> String {
 pub fn cmd_test_l117() -> String {
     let mut out = String::new();
     for (pos_a, pos_b, path) in enum_paths_local_l63(3, 3) {
-        out.push_str(&on_path_local(pos_a, pos_b, &path));
+        let line = on_path_local(pos_a, pos_b, &path);
+        // C++ OnPathLocal writes each path with Log().
+        log(&line);
+        out.push_str(&line);
     }
     out
 }

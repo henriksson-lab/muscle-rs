@@ -60,6 +60,10 @@ where
 
     let query_seq_count = query.seqs.len() as uint;
     let db_seq_count = db.seqs.len() as uint;
+    // C++ leaves every EA at DBL_MAX and fails asserta(EA != DBL_MAX).
+    if query_seq_count == 0 {
+        die(&format!("No sequences in {query_file_name}"));
+    }
     let mut eas = vec![f64::MAX; db_seq_count as usize];
 
     let thread_count = get_requested_thread_count().max(1);
@@ -146,10 +150,14 @@ where
     }
 
     if !tsv_out_file_name.is_empty() {
-        std::fs::write(tsv_out_file_name, &tsv_out).expect("failed to write eesort TSV");
+        if let Err(e) = std::fs::write(tsv_out_file_name, &tsv_out) {
+            die_cannot_create(tsv_out_file_name, &e);
+        }
     }
     if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, &fa_out).expect("failed to write eesort FASTA");
+        if let Err(e) = std::fs::write(output_file_name, &fa_out) {
+            die_cannot_create(output_file_name, &e);
+        }
     }
     (eas, order, tsv_out, fa_out)
 }

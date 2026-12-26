@@ -154,7 +154,9 @@ pub fn u_clust_pd_centroids_to_fasta(uc: &UClustPD, file_name: &str) {
             &seq.label,
         ));
     }
-    std::fs::write(file_name, out).expect("failed to write UClustPD centroids FASTA");
+    if let Err(e) = std::fs::write(file_name, out) {
+        die_cannot_create(file_name, &e);
+    }
 }
 
 /// Run iterative protein-distance clustering: pick seeds, assign members, repeat until done.
@@ -310,7 +312,9 @@ pub fn u_clust_pd_to_tsv_l260(uc: &UClustPD, file_name: &str) {
     if file_name.is_empty() {
         return;
     }
-    std::fs::write(file_name, u_clust_pd_to_tsv_l269(uc)).expect("failed to write UClustPD TSV");
+    if let Err(e) = std::fs::write(file_name, u_clust_pd_to_tsv_l269(uc)) {
+        die_cannot_create(file_name, &e);
+    }
 }
 
 /// Format cluster membership as a tab-separated `<centroid_index>\t<label>` table.
@@ -463,6 +467,10 @@ where
 {
     let mut input = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut input, input_file_name, true);
+    // C++ divides by zero in GuessIsNucleo on an empty file.
+    if input.seqs.is_empty() {
+        die(&format!("No sequences in {input_file_name}"));
+    }
 
     let is_nucleo = multi_sequence_guess_is_nucleo(&input);
     set_alpha_l209(if is_nucleo {

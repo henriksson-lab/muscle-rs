@@ -279,6 +279,11 @@ pub fn write_a_row(
 #[track_caller]
 pub fn write_aln_pretty(a: &[byte], b: &[byte], path: &str) -> String {
     const BLOCK_SIZE: uint = 80;
+    // Empty path (no local hit): nothing to show. C++ computes ColHi = -1
+    // and reads out of bounds.
+    if path.is_empty() {
+        return String::new();
+    }
     let col_lo = 0;
     let col_hi = path.len() as uint - 1;
     assert!(col_hi >= col_lo);
