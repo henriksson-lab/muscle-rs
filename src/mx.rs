@@ -69,6 +69,10 @@ pub struct CppMxRaw {
     pub base: CppMxBase,
     type_size: uint,
     buffer: Option<MyAllocRaw>,
+    // Real dimensions of `buffer` (private: `base` is public and may be
+    // changed by callers, so it cannot be trusted for memory safety).
+    buffer_rows: uint,
+    buffer_cols: uint,
 }
 
 impl CppMxRaw {
@@ -79,6 +83,8 @@ impl CppMxRaw {
             base: CppMxBase::default(),
             type_size,
             buffer: None,
+            buffer_rows: 0,
+            buffer_cols: 0,
         }
     }
 
@@ -103,11 +109,12 @@ impl CppMxRaw {
         let Some(buffer) = &self.buffer else {
             panic!("CppMxRaw row pointer requested before allocation");
         };
-        // `base` is public, so check against the real allocation too.
-        let ptr_size = std::mem::size_of::<*mut byte>();
-        assert!((row as usize + 1) * ptr_size <= buffer.len());
-        // SAFETY: in bounds (checked above); the row-pointer table is at the
-        // start of the pointer-aligned allocation written by cpp_alloc_data.
+        // `base` is public, so check against the real row-pointer table too:
+        // only its first `buffer_rows` entries were initialised.
+        assert!(row < self.buffer_rows);
+        debug_assert!((row as usize + 1) * std::mem::size_of::<*mut byte>() <= buffer.len());
+        // SAFETY: row < buffer_rows (checked above), and cpp_alloc_data wrote
+        // buffer_rows pointers at the start of this pointer-aligned buffer.
         unsafe {
             buffer
                 .as_ptr()
@@ -121,6 +128,7 @@ impl CppMxRaw {
     pub fn cell_ptr(&mut self, row: uint, col: uint) -> *mut byte {
         assert!(row < self.base.row_count);
         assert!(col < self.base.col_count);
+        assert!(col < self.buffer_cols);
         let row_ptr = self.row_ptr_value(row);
         // wrapping_add: computing the pointer is safe; dereferencing it is
         // the caller's (unsafe) responsibility.
@@ -197,12 +205,16 @@ impl CppMxBaseVirtual for CppMxRaw {
             }
         }
         self.buffer = Some(buffer);
+        self.buffer_rows = row_count;
+        self.buffer_cols = col_count;
         self.base.allocated_row_count = row_count;
         self.base.allocated_col_count = col_count;
     }
 
     fn cpp_free_data(&mut self) {
         self.buffer = None;
+        self.buffer_rows = 0;
+        self.buffer_cols = 0;
         self.base.row_count = 0;
         self.base.col_count = 0;
         self.base.allocated_row_count = 0;
@@ -437,4 +449,30 @@ pub fn mx_base_log_counts() -> String {
     ));
     log(&out);
     out
+}
+
+#[cfg(test)]
+mod cpp_mx_raw_tests {
+    use super::*;
+
+    #[test]
+    #[should_panic]
+    fn row_ptr_value_rejects_tampered_allocated_row_count() {
+        let mut mx = CppMxRaw::new(4);
+        mx.cpp_alloc_data(2, 100);
+        // The buffer is big enough to hold 50 pointers, but only 2 were
+        // written; a tampered public count must not expose the rest.
+        mx.base.allocated_row_count = 50;
+        let _ = mx.row_ptr_value(10);
+    }
+
+    #[test]
+    #[should_panic]
+    fn cell_ptr_rejects_tampered_col_count() {
+        let mut mx = CppMxRaw::new(4);
+        mx.cpp_alloc_data(2, 3);
+        mx.base.row_count = 2;
+        mx.base.col_count = 1000;
+        let _ = mx.cell_ptr(1, 500);
+    }
 }

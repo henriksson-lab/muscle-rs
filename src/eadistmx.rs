@@ -41,11 +41,19 @@ where
         let label1 = &seq1.label;
         let label2 = &seq2.label;
 
-        let _mean_ea = if pair_index == 0 {
+        let mean_ea = if pair_index == 0 {
             0.0
         } else {
             sum_ea / pair_index as f32
         };
+        let _ = progress_step(
+            pair_index,
+            pair_count,
+            &format!(
+                "{seq_count} consensus seqs, mean EE {}",
+                c_fmt_g(1.0 - f64::from(mean_ea), 2)
+            ),
+        );
 
         let mut path = String::new();
         let (ea, sparse_post) = align_pair(label1, label2, &mut path);
@@ -120,7 +128,10 @@ where
         let _ = progress_step(
             *pair_counter,
             pair_count,
-            &format!("{seq_count} consensus seqs, mean EE {:.2}", 1.0 - mean_ea),
+            &format!(
+                "{seq_count} consensus seqs, mean EE {}",
+                c_fmt_g(1.0 - f64::from(mean_ea), 2)
+            ),
         );
         *pair_counter += 1;
 

@@ -1075,28 +1075,73 @@ pub fn log(s: &str) {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     if let Some(file) = log_file.as_mut() {
-        file.write_all(s.as_bytes()).unwrap();
-        file.flush().unwrap();
+        // Like C++ vfprintf/fflush: write errors (disk full, EFBIG, ...) are
+        // ignored. Panicking here would also re-enter the log via the panic
+        // hook while this lock is held.
+        let _ = file.write_all(s.as_bytes());
+        let _ = file.flush();
     }
+}
+
+/// `log()` for the fatal-error path: never blocks indefinitely on the log
+/// mutex (it may be held by a thread that is itself stuck or panicking).
+/// Retries briefly so a concurrent ordinary log line does not lose the
+/// fatal context, then gives up on the log file.
+fn log_fatal(s: &str) {
+    use std::io::Write;
+    for _ in 0..200 {
+        let mut guard = match G_LOG_FILE.try_lock() {
+            Ok(g) => g,
+            Err(std::sync::TryLockError::Poisoned(p)) => p.into_inner(),
+            Err(std::sync::TryLockError::WouldBlock) => {
+                std::thread::sleep(std::time::Duration::from_millis(1));
+                continue;
+            }
+        };
+        if let Some(file) = guard.as_mut() {
+            let _ = file.write_all(s.as_bytes());
+            let _ = file.flush();
+        }
+        return;
+    }
+}
+
+/// Writes `s` to stderr, ignoring errors like C++ fprintf(stderr, ...):
+/// a full or broken stderr must not panic (in particular not inside die()
+/// or the panic hook).
+pub(crate) fn eprint_ignore_errors(s: &str) {
+    use std::io::Write;
+    let mut err = std::io::stderr().lock();
+    let _ = err.write_all(s.as_bytes());
+    let _ = err.flush();
+}
+
+/// `eprint_ignore_errors` plus a trailing newline.
+pub(crate) fn eprintln_ignore_errors(s: &str) {
+    use std::io::Write;
+    let mut err = std::io::stderr().lock();
+    let _ = err.write_all(s.as_bytes());
+    let _ = err.write_all(b"\n");
+    let _ = err.flush();
 }
 
 fn log_fatal_context(msg: &str) -> String {
     if IN_DIE.swap(true, std::sync::atomic::Ordering::SeqCst) {
         std::process::exit(1);
     }
-    log("\n");
-    log(&format!("{:?}\n", std::time::SystemTime::now()));
+    log_fatal("\n");
+    log_fatal(&format!("{:?}\n", std::time::SystemTime::now()));
     let cmd_line = get_cmd_line();
     if !cmd_line.is_empty() {
-        log(&cmd_line);
+        log_fatal(&cmd_line);
     }
-    log("\n");
-    log(&format!(
+    log_fatal("\n");
+    log_fatal(&format!(
         "Elapsed time: {}\n",
         secs_to_hhmmss(get_elapsed_secs())
     ));
     let text = format!("\n---Fatal error---\n{msg}");
-    log(&format!("{text}\n"));
+    log_fatal(&format!("{text}\n"));
     text
 }
 
@@ -1111,11 +1156,30 @@ pub fn set_die_process_exit_enabled(enabled: bool) {
 pub fn die(msg: &str) -> ! {
     let text = log_fatal_context(msg);
     if DIE_PROCESS_EXIT_ENABLED.load(std::sync::atomic::Ordering::SeqCst) {
-        eprintln!("{text}");
+        eprintln_ignore_errors(&text);
         std::process::exit(1);
     }
     IN_DIE.store(false, std::sync::atomic::Ordering::SeqCst);
     panic!("{text}");
+}
+
+/// The Rust runtime ignores SIGPIPE, so writing to a closed pipe returns
+/// EPIPE and `eprint!`/`print!` panic. C++ MUSCLE keeps the default action
+/// and is terminated quietly by the signal; restore that for the CLI.
+fn restore_default_sigpipe() {
+    #[cfg(unix)]
+    {
+        const SIGPIPE: i32 = 13;
+        const SIG_DFL: usize = 0;
+        unsafe extern "C" {
+            fn signal(signum: i32, handler: usize) -> usize;
+        }
+        // SAFETY: installing SIG_DFL for SIGPIPE has no memory-safety
+        // implications; SIGPIPE is 13 on all supported Unix targets.
+        unsafe {
+            signal(SIGPIPE, SIG_DFL);
+        }
+    }
 }
 
 /// Installs a process-wide panic hook for the CLI binary.
@@ -1125,6 +1189,7 @@ pub fn die(msg: &str) -> ! {
 /// `---Fatal error---` style (exit status 1, like C++ `Die`) instead of a raw
 /// Rust panic dump. Set `RUST_BACKTRACE=1` to get the default report as well.
 pub fn install_cli_panic_hook() {
+    restore_default_sigpipe();
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         if std::env::var_os("RUST_BACKTRACE").is_some() {
@@ -1144,10 +1209,10 @@ pub fn install_cli_panic_hook() {
             .unwrap_or_default();
         // A die() message already carries the fatal-error header.
         if msg.contains("---Fatal error---") {
-            eprintln!("{msg}");
+            eprintln_ignore_errors(&msg);
         } else {
             let text = log_fatal_context(&format!("Internal error: {msg}{loc}"));
-            eprintln!("{text}");
+            eprintln_ignore_errors(&text);
         }
         std::process::exit(1);
     }));
@@ -1157,7 +1222,7 @@ pub fn install_cli_panic_hook() {
 #[track_caller]
 pub fn die_cpp_literal(msg: &str) -> ! {
     let text = log_fatal_context(msg);
-    eprintln!("{text}");
+    eprintln_ignore_errors(&text);
     std::process::exit(1);
 }
 
@@ -1169,7 +1234,7 @@ pub fn warning(msg: &str) -> String {
     text.push_str("WARNING: ");
     text.push_str(msg);
     text.push_str("\n\n");
-    eprint!("{text}");
+    eprint_ignore_errors(&text);
     log(&format!("\nWARNING: {msg}\n"));
     text
 }
@@ -2057,7 +2122,7 @@ fn progress_unchecked(s: &str) -> String {
             state.curr_line_length += 1;
         }
     }
-    eprint!("{out}");
+    eprint_ignore_errors(&out);
     out
 }
 
@@ -2352,7 +2417,7 @@ pub fn progress_callback(i: uint, n: uint) -> String {
     let _ = progress(&format!(" {pct}"));
     let _ = progress(&format!(" {pcb_text}\r"));
     if i == uint::MAX || i + 1 == n {
-        eprintln!();
+        eprint_ignore_errors("\n");
     }
     out
 }
@@ -2430,7 +2495,7 @@ fn progress_step_unchecked(i: uint, n: uint, msg: &str) -> Option<String> {
     };
     let _ = progress_unchecked(&format!(" {level}\r"));
     if is_last {
-        eprintln!();
+        eprint_ignore_errors("\n");
         log(&format!("{} {}\n", get_progress_prefix_str(), level));
     }
     Some(level)
@@ -2996,7 +3061,7 @@ pub fn check_used_opts(log_all: bool) -> Vec<String> {
 #[track_caller]
 pub fn cmd_line_err(msg: &str) -> ! {
     let text = cmd_line_err_text(msg);
-    eprint!("{text}");
+    eprint_ignore_errors(&text);
     panic!("{text}")
 }
 
@@ -3009,7 +3074,7 @@ pub fn cmd_line_err_text(msg: &str) -> String {
 /// C++-literal command-line error process exit.
 #[track_caller]
 pub fn cmd_line_err_cpp_literal(msg: &str) -> ! {
-    eprint!("{}", cmd_line_err_text(msg));
+    eprint_ignore_errors(&cmd_line_err_text(msg));
     std::process::exit(1);
 }
 

@@ -36,7 +36,9 @@ pub fn mpc_flat_cons_iter_parallel_pairs(mpc: &mut MPCFlat, _iter: uint) {
     let thread_count = get_requested_thread_count().min(pair_count).max(1);
 
     if thread_count == 1 || pair_count == 1 {
+        let progress_msg = format!("Consistency ({}/{})", _iter + 1, mpc.consistency_iter_count);
         for pair_index in 0..pair_count {
+            let _ = progress_step(pair_index, pair_count, &progress_msg);
             mpc_flat_cons_pair(mpc, pair_index);
         }
     } else {
