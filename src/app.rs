@@ -442,20 +442,7 @@ pub struct MuscleCli {
 /// digits, drop trailing zeros and a trailing decimal point. Used to match the
 /// C++ `ProgressLog("%s Q=%.3g, TC=%.3g\n", ...)` output verbatim.
 fn format_percent_g3(v: f64) -> String {
-    if !v.is_finite() {
-        return format!("{v}");
-    }
-    let s = format!("{v:.3}");
-    // Drop trailing zeros after the decimal, then a trailing decimal point.
-    if !s.contains('.') {
-        return s;
-    }
-    let trimmed = s.trim_end_matches('0').trim_end_matches('.');
-    if trimmed.is_empty() {
-        "0".to_string()
-    } else {
-        trimmed.to_string()
-    }
+    c_fmt_g(v, 3)
 }
 
 fn is_cpp_option_name(name: &str) -> bool {

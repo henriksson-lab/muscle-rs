@@ -206,38 +206,7 @@ pub fn simple_cluster_get_label(sc: &SimpleCluster, node: uint) -> &str {
 pub fn simple_cluster_log_me(sc: &SimpleCluster) -> String {
     let mut s = String::new();
     let format_g3 = |d: f32| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let d64 = f64::from(d);
-        let exp = d64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d64:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
+        c_fmt_g(f64::from(d), 3)
     };
     s.push_str(&format!("{:>8.8}", "DistMx"));
     let node_count = sc.dist_mx.len();

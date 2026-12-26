@@ -292,38 +292,7 @@ pub fn hmm_params_to_file(params: &HMMParams, file_name: &str) -> Option<String>
     }
 
     let format_g5 = |d: f32| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let d64 = f64::from(d);
-        let exp = d64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 5 {
-            let raw = format!("{d64:.4e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (4 - exp).max(0) as usize;
-            format!("{d64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
+        c_fmt_g(f64::from(d), 5)
     };
 
     for t in [

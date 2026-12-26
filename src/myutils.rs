@@ -1388,41 +1388,44 @@ pub fn secs_to_hhmmss(secs: uint) -> String {
     }
 }
 
+/// C printf `%.{precision}g` (C locale): round to `precision` significant
+/// digits first, then choose fixed or exponential notation from the rounded
+/// exponent; trailing zeros are removed only from a fractional part.
+/// NaN/infinity print as `nan`/`inf`/`-inf` like C. Pass `f32` values via
+/// `f64::from` (C promotes float to double for printf).
+pub fn c_fmt_g(d: f64, precision: usize) -> String {
+    if d.is_nan() {
+        return if d.is_sign_negative() { "-nan" } else { "nan" }.to_string();
+    }
+    if d.is_infinite() {
+        return if d < 0.0 { "-inf" } else { "inf" }.to_string();
+    }
+    let p = precision.max(1);
+    // `{:.*e}` rounds to p significant digits and reports the rounded exponent.
+    let sci = format!("{:.*e}", p - 1, d);
+    let (mantissa, exponent) = sci.split_once('e').unwrap();
+    let x: i32 = exponent.parse().unwrap();
+    fn trim_frac(s: &str) -> &str {
+        if s.contains('.') {
+            s.trim_end_matches('0').trim_end_matches('.')
+        } else {
+            s
+        }
+    }
+    if x < -4 || x >= p as i32 {
+        let sign = if x < 0 { '-' } else { '+' };
+        format!("{}e{}{:02}", trim_frac(mantissa), sign, x.abs())
+    } else {
+        let decimals = (p as i32 - 1 - x) as usize;
+        trim_frac(&format!("{d:.decimals$}")).to_string()
+    }
+}
+
 /// Formats seconds (with fractions) using compact unit suffixes.
 #[track_caller]
 pub fn secs_to_str(secs: f64) -> String {
     let format_g2 = |d: f64| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let exp = d.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 2 {
-            let raw = format!("{d:.1e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (1 - exp).max(0) as usize;
-            format!("{d:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
+        c_fmt_g(d, 2)
     };
     if secs >= 60.0 {
         return secs_to_hhmmss(secs as uint);
@@ -1601,37 +1604,7 @@ pub fn int_to_str2(i: uint64) -> String {
 #[track_caller]
 pub fn pct_to_str(pct: f64) -> String {
     let format_g3 = |d: f64| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let exp = d.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
+        c_fmt_g(d, 3)
     };
     if pct == 0.0 {
         "0%".to_string()
@@ -1646,37 +1619,7 @@ pub fn pct_to_str(pct: f64) -> String {
 #[track_caller]
 pub fn int_to_str(i: uint64) -> String {
     let format_g3 = |d: f64| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let exp = d.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
+        c_fmt_g(d, 3)
     };
     let d = i as f64;
     if i < 10000 {
@@ -1700,37 +1643,7 @@ pub fn int_to_str(i: uint64) -> String {
 #[track_caller]
 pub fn int64_to_str(i: uint64) -> String {
     let format_g3 = |d: f64| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let exp = d.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
+        c_fmt_g(d, 3)
     };
     let d = i as f64;
     if i < 10000 {
@@ -1754,37 +1667,7 @@ pub fn int64_to_str(i: uint64) -> String {
 #[track_caller]
 pub fn float_to_str_l1385(d: f64) -> String {
     let format_g3 = |d: f64| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let exp = d.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
+        c_fmt_g(d, 3)
     };
     let a = d.abs();
     if a < 0.01 {
@@ -1824,37 +1707,7 @@ pub fn float_to_str_l1417(u: uint64) -> String {
 #[track_caller]
 pub fn int_float_to_str(d: f64) -> String {
     let format_g3 = |d: f64| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let exp = d.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
+        c_fmt_g(d, 3)
     };
     let a = d.abs();
     if a < 1.0 {

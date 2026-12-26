@@ -3,38 +3,7 @@
 use crate::*;
 
 fn format_g3_value(d: f32) -> String {
-    if d == 0.0 {
-        return "0".to_string();
-    }
-    if !d.is_finite() {
-        return d.to_string();
-    }
-    let d64 = f64::from(d);
-    let exp = d64.abs().log10().floor() as i32;
-    let mut s = if exp < -4 || exp >= 3 {
-        let raw = format!("{d64:.2e}");
-        let (mantissa, exponent) = raw.split_once('e').unwrap();
-        let mut mantissa = mantissa
-            .trim_end_matches('0')
-            .trim_end_matches('.')
-            .to_string();
-        if mantissa == "-0" {
-            mantissa = "0".to_string();
-        }
-        let exp_value = exponent.parse::<i32>().unwrap();
-        let sign = if exp_value >= 0 { '+' } else { '-' };
-        format!("{mantissa}e{sign}{:02}", exp_value.abs())
-    } else {
-        let decimals = (2 - exp).max(0) as usize;
-        format!("{d64:.decimals$}")
-    };
-    if !s.contains('e') && !s.contains('E') {
-        s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-    }
-    if s == "-0" {
-        s = "0".to_string();
-    }
-    s
+    c_fmt_g(f64::from(d), 3)
 }
 
 /// String-input wrapper around the flat backward HMM calculator.
@@ -62,38 +31,7 @@ pub fn calc_fwd_flat_l31(x: &str, y: &str, flat: &mut [f32]) {
 pub fn log_tba(a: &[Vec<f32>], tb: &[Vec<char>], lx: uint, ly: uint) -> String {
     let mut out = String::new();
     let format_g3 = |d: f32| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let d64 = f64::from(d);
-        let exp = d64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d64:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
+        c_fmt_g(f64::from(d), 3)
     };
     out.push('\n');
     out.push_str("       ");
@@ -140,38 +78,7 @@ pub fn log_tba(a: &[Vec<f32>], tb: &[Vec<char>], lx: uint, ly: uint) -> String {
 pub fn log_tom_post(tom_posterior: &[f32], lx: uint, ly: uint) -> String {
     let mut out = String::new();
     let format_g3 = |d: f32| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let d64 = f64::from(d);
-        let exp = d64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d64:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
+        c_fmt_g(f64::from(d), 3)
     };
     out.push('\n');
     out.push_str(&format!("TomPost LX={lx} LY={ly}\n"));
@@ -199,38 +106,7 @@ pub fn log_tom_post(tom_posterior: &[f32], lx: uint, ly: uint) -> String {
 pub fn log_flat_post(my_post: &[f32], lx: uint, ly: uint) -> String {
     let mut out = String::new();
     let format_g3 = |d: f32| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let d64 = f64::from(d);
-        let exp = d64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d64:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
+        c_fmt_g(f64::from(d), 3)
     };
     out.push('\n');
     out.push_str(&format!("MyPost LX={lx} LY={ly}\n"));
@@ -279,38 +155,7 @@ pub fn cmp_post(tom_posterior: &[f32], post_flat: &[f32], lx: uint, ly: uint) {
             let my_p = post_flat[(ly * i + j) as usize];
             if !post_eq(tom_p, my_p) {
                 let format_g5 = |d: f32| -> String {
-                    if d == 0.0 {
-                        return "0".to_string();
-                    }
-                    if !d.is_finite() {
-                        return d.to_string();
-                    }
-                    let d64 = f64::from(d);
-                    let exp = d64.abs().log10().floor() as i32;
-                    let mut s = if exp < -4 || exp >= 5 {
-                        let raw = format!("{d64:.4e}");
-                        let (mantissa, exponent) = raw.split_once('e').unwrap();
-                        let mut mantissa = mantissa
-                            .trim_end_matches('0')
-                            .trim_end_matches('.')
-                            .to_string();
-                        if mantissa == "-0" {
-                            mantissa = "0".to_string();
-                        }
-                        let exp_value = exponent.parse::<i32>().unwrap();
-                        let sign = if exp_value >= 0 { '+' } else { '-' };
-                        format!("{mantissa}e{sign}{:02}", exp_value.abs())
-                    } else {
-                        let decimals = (4 - exp).max(0) as usize;
-                        format!("{d64:.decimals$}")
-                    };
-                    if !s.contains('e') && !s.contains('E') {
-                        s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-                    }
-                    if s == "-0" {
-                        s = "0".to_string();
-                    }
-                    s
+                    c_fmt_g(f64::from(d), 5)
                 };
                 panic!(
                     "CmpPost i={i} j={j} Tom={} My={}",

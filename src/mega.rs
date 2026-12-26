@@ -686,38 +686,7 @@ pub fn mega_log_feature_params(idx: uint) -> String {
     };
     let mut out = String::new();
     out.push('\n');
-    let weight_s = if weight == 0.0 {
-        "0".to_string()
-    } else if !weight.is_finite() {
-        weight.to_string()
-    } else {
-        let weight64 = f64::from(weight);
-        let exp = weight64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{weight64:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{weight64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let weight_s = c_fmt_g(f64::from(weight), 3);
     out.push_str(&format!("Feature {name}, weight {weight_s}\n"));
     log(&out);
     out.push_str(&mega_log_vec(&name, &probs));
