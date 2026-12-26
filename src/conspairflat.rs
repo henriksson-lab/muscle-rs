@@ -1,6 +1,7 @@
 // Generated translation scaffold. Regenerate from CCC output when needed.
 #[allow(unused_imports)]
 use crate::*;
+use crate::hotidx::HotIdx;
 
 /// Apply ProbCons-style consistency relaxation to a single sequence pair using all other sequences as third-party Z.
 #[track_caller]
@@ -58,7 +59,7 @@ pub fn mpc_flat_cons_pair_result_with_scratch(
             let (p, col) = sparse_post_xy.value_vec[offset + k];
             // SAFETY: sparse_post_xy dimensions were checked against lx/ly.
             unsafe {
-                *post.get_unchecked_mut(row_base + col as usize) = p * 2.0;
+                *post.hget_mut(row_base + col as usize) = p * 2.0;
             }
         }
     }

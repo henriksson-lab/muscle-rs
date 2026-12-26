@@ -1,6 +1,7 @@
 // Generated translation scaffold. Regenerate from CCC output when needed.
 #[allow(unused_imports)]
 use crate::*;
+use crate::hotidx::HotIdx;
 
 /// Computes the pair-HMM forward matrix `Fwd[s][i][j]` (probability of aligning the
 /// first `i` letters of X to the first `j` letters of Y ending in state `s`) into `flat`.
@@ -101,18 +102,18 @@ pub fn calc_fwd_flat_l12(x: &[byte], lx: uint, y: &[byte], ly: uint, flat: &mut 
 
     for i in 1..=lx as usize {
         // SAFETY: x length and byte-indexed score table sizes were checked above.
-        let x_char = unsafe { *x.get_unchecked(i - 1) as usize };
-        let emit_x = unsafe { *ins_score.get_unchecked(x_char) };
-        let match_row = unsafe { match_score.get_unchecked(x_char) };
+        let x_char = unsafe { *x.hget(i - 1) as usize };
+        let emit_x = unsafe { *ins_score.hget(x_char) };
+        let match_row = unsafe { match_score.hget(x_char) };
         for j in 1..=ly as usize {
             // SAFETY: x/y and flat dimensions were checked above; the loop
             // bounds keep all DP bases inside the allocated flat matrix.
             unsafe {
-                let y_char = *y.get_unchecked(j - 1) as usize;
-                let emit_y = *ins_score.get_unchecked(y_char);
-                let emit_pair = *match_row.get_unchecked(y_char);
+                let y_char = *y.hget(j - 1) as usize;
+                let emit_y = *ins_score.hget(y_char);
+                let emit_pair = *match_row.hget(y_char);
                 if i == 1 && j == 1 {
-                    *flat.get_unchecked_mut(base_1_1 + HMMSTATE_M as usize) = t_sm + emit_x0_y0;
+                    *flat.hget_mut(base_1_1 + HMMSTATE_M as usize) = t_sm + emit_x0_y0;
                 } else {
                     // C++ `LOG_ADD(M_M, IX_M, JX_M, IY_M, JY_M)` is defined
                     // right-associative in scoretype.h:138, i.e.
@@ -120,34 +121,34 @@ pub fn calc_fwd_flat_l12(x: &[byte], lx: uint, y: &[byte], ly: uint, flat: &mut 
                     // log-add is not exactly associative in float32, so we must
                     // match this grouping to keep posteriors bit-identical with
                     // the C++ binary.
-                    let m_m = *flat.get_unchecked(base_i1_j1 + HMMSTATE_M as usize) + t_mm;
-                    let ix_m = *flat.get_unchecked(base_i1_j1 + HMMSTATE_IX as usize) + t_im;
-                    let jx_m = *flat.get_unchecked(base_i1_j1 + HMMSTATE_JX as usize) + t_jm;
-                    let iy_m = *flat.get_unchecked(base_i1_j1 + HMMSTATE_IY as usize) + t_im;
-                    let jy_m = *flat.get_unchecked(base_i1_j1 + HMMSTATE_JY as usize) + t_jm;
+                    let m_m = *flat.hget(base_i1_j1 + HMMSTATE_M as usize) + t_mm;
+                    let ix_m = *flat.hget(base_i1_j1 + HMMSTATE_IX as usize) + t_im;
+                    let jx_m = *flat.hget(base_i1_j1 + HMMSTATE_JX as usize) + t_jm;
+                    let iy_m = *flat.hget(base_i1_j1 + HMMSTATE_IY as usize) + t_im;
+                    let jy_m = *flat.hget(base_i1_j1 + HMMSTATE_JY as usize) + t_jm;
                     let sum_prev = log_add_hack(
                         m_m,
                         log_add_hack(ix_m, log_add_hack(jx_m, log_add_hack(iy_m, jy_m))),
                     );
-                    *flat.get_unchecked_mut(base_i_j + HMMSTATE_M as usize) = sum_prev + emit_pair;
+                    *flat.hget_mut(base_i_j + HMMSTATE_M as usize) = sum_prev + emit_pair;
                 }
 
-                let prev_m_i1_j = *flat.get_unchecked(base_i1_j + HMMSTATE_M as usize);
-                let prev_m_i_j1 = *flat.get_unchecked(base_i_j1 + HMMSTATE_M as usize);
-                *flat.get_unchecked_mut(base_i_j + HMMSTATE_IX as usize) = log_add_hack(
-                    *flat.get_unchecked(base_i1_j + HMMSTATE_IX as usize) + t_ii,
+                let prev_m_i1_j = *flat.hget(base_i1_j + HMMSTATE_M as usize);
+                let prev_m_i_j1 = *flat.hget(base_i_j1 + HMMSTATE_M as usize);
+                *flat.hget_mut(base_i_j + HMMSTATE_IX as usize) = log_add_hack(
+                    *flat.hget(base_i1_j + HMMSTATE_IX as usize) + t_ii,
                     prev_m_i1_j + t_mi,
                 ) + emit_x;
-                *flat.get_unchecked_mut(base_i_j + HMMSTATE_JX as usize) = log_add_hack(
-                    *flat.get_unchecked(base_i1_j + HMMSTATE_JX as usize) + t_jj,
+                *flat.hget_mut(base_i_j + HMMSTATE_JX as usize) = log_add_hack(
+                    *flat.hget(base_i1_j + HMMSTATE_JX as usize) + t_jj,
                     prev_m_i1_j + t_mj,
                 ) + emit_x;
-                *flat.get_unchecked_mut(base_i_j + HMMSTATE_IY as usize) = log_add_hack(
-                    *flat.get_unchecked(base_i_j1 + HMMSTATE_IY as usize) + t_ii,
+                *flat.hget_mut(base_i_j + HMMSTATE_IY as usize) = log_add_hack(
+                    *flat.hget(base_i_j1 + HMMSTATE_IY as usize) + t_ii,
                     prev_m_i_j1 + t_mi,
                 ) + emit_y;
-                *flat.get_unchecked_mut(base_i_j + HMMSTATE_JY as usize) = log_add_hack(
-                    *flat.get_unchecked(base_i_j1 + HMMSTATE_JY as usize) + t_jj,
+                *flat.hget_mut(base_i_j + HMMSTATE_JY as usize) = log_add_hack(
+                    *flat.hget(base_i_j1 + HMMSTATE_JY as usize) + t_jj,
                     prev_m_i_j1 + t_mj,
                 ) + emit_y;
             }

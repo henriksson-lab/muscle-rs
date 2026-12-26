@@ -1,6 +1,7 @@
 // Generated translation scaffold. Regenerate from CCC output when needed.
 #[allow(unused_imports)]
 use crate::*;
+use crate::hotidx::HotIdx;
 
 /// Converts forward and backward HMM matrices into a dense posterior matrix,
 /// normalizing by total probability and clamping out-of-range scores.
@@ -20,8 +21,8 @@ pub fn calc_post_flat(flat_fwd: &[f32], flat_bwd: &[f32], lx: uint, ly: uint, po
             // SAFETY: the full flat/post lengths are asserted above and the
             // loop follows C++'s `M[1,1]..M[LX,LY]` flat traversal exactly.
             unsafe {
-                let score = *flat_fwd.get_unchecked(ix_fb) + *flat_bwd.get_unchecked(ix_fb) - total;
-                *post.get_unchecked_mut(ix_post) = if score < MIN_SPARSE_SCORE {
+                let score = *flat_fwd.hget(ix_fb) + *flat_bwd.hget(ix_fb) - total;
+                *post.hget_mut(ix_post) = if score < MIN_SPARSE_SCORE {
                     0.0
                 } else if score >= LOG_ONE {
                     1.0

@@ -98,6 +98,7 @@ pub mod heatmapcolors;
 pub mod help;
 pub mod hmmdump;
 pub mod hmmparams;
+pub mod hotidx;
 pub mod hscore;
 pub mod jalview;
 pub mod jointrees;

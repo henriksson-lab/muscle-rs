@@ -1,6 +1,7 @@
 // Generated translation scaffold. Regenerate from CCC output when needed.
 #[allow(unused_imports)]
 use crate::*;
+use crate::hotidx::HotIdx;
 
 /// Backward HMM pass: `Bwd[s][i][j]` is the probability of starting in state `s`
 /// and aligning the last `LX-i` letters of `X` to the last `LY-j` letters of `Y`.
@@ -85,15 +86,15 @@ pub fn calc_bwd_flat_l10(x: &[byte], lx: uint, y: &[byte], ly: uint, flat: &mut 
                 // this branch only indexes valid successor DP cells.
                 unsafe {
                     let next_m =
-                        *flat.get_unchecked(base_i1_j1 as usize + HMMSTATE_M as usize) + emit_xy;
+                        *flat.hget(base_i1_j1 as usize + HMMSTATE_M as usize) + emit_xy;
                     let next_ix =
-                        *flat.get_unchecked(base_i1_j as usize + HMMSTATE_IX as usize) + emit_x;
+                        *flat.hget(base_i1_j as usize + HMMSTATE_IX as usize) + emit_x;
                     let next_jx =
-                        *flat.get_unchecked(base_i1_j as usize + HMMSTATE_JX as usize) + emit_x;
+                        *flat.hget(base_i1_j as usize + HMMSTATE_JX as usize) + emit_x;
                     let next_iy =
-                        *flat.get_unchecked(base_i_j1 as usize + HMMSTATE_IY as usize) + emit_y;
+                        *flat.hget(base_i_j1 as usize + HMMSTATE_IY as usize) + emit_y;
                     let next_jy =
-                        *flat.get_unchecked(base_i_j1 as usize + HMMSTATE_JY as usize) + emit_y;
+                        *flat.hget(base_i_j1 as usize + HMMSTATE_JY as usize) + emit_y;
 
                     if i > 0 && j > 0 {
                         // Match the right-associative LOG_ADD grouping from
@@ -103,32 +104,32 @@ pub fn calc_bwd_flat_l10(x: &[byte], lx: uint, y: &[byte], ly: uint, flat: &mut 
                         let m_jx = t_mj + next_jx;
                         let m_iy = t_mi + next_iy;
                         let m_jy = t_mj + next_jy;
-                        *flat.get_unchecked_mut(b + HMMSTATE_M as usize) = log_add_hack(
+                        *flat.hget_mut(b + HMMSTATE_M as usize) = log_add_hack(
                             m_m,
                             log_add_hack(m_ix, log_add_hack(m_jx, log_add_hack(m_iy, m_jy))),
                         );
                     } else {
-                        *flat.get_unchecked_mut(b + HMMSTATE_M as usize) = LOG_ZERO;
+                        *flat.hget_mut(b + HMMSTATE_M as usize) = LOG_ZERO;
                     }
 
                     if i > 0 {
-                        *flat.get_unchecked_mut(b + HMMSTATE_IX as usize) =
+                        *flat.hget_mut(b + HMMSTATE_IX as usize) =
                             log_add_hack(t_ii + next_ix, t_im + next_m);
-                        *flat.get_unchecked_mut(b + HMMSTATE_JX as usize) =
+                        *flat.hget_mut(b + HMMSTATE_JX as usize) =
                             log_add_hack(t_jj + next_jx, t_jm + next_m);
                     } else {
-                        *flat.get_unchecked_mut(b + HMMSTATE_IX as usize) = LOG_ZERO;
-                        *flat.get_unchecked_mut(b + HMMSTATE_JX as usize) = LOG_ZERO;
+                        *flat.hget_mut(b + HMMSTATE_IX as usize) = LOG_ZERO;
+                        *flat.hget_mut(b + HMMSTATE_JX as usize) = LOG_ZERO;
                     }
 
                     if j > 0 {
-                        *flat.get_unchecked_mut(b + HMMSTATE_IY as usize) =
+                        *flat.hget_mut(b + HMMSTATE_IY as usize) =
                             log_add_hack(t_ii + next_iy, t_im + next_m);
-                        *flat.get_unchecked_mut(b + HMMSTATE_JY as usize) =
+                        *flat.hget_mut(b + HMMSTATE_JY as usize) =
                             log_add_hack(t_jj + next_jy, t_jm + next_m);
                     } else {
-                        *flat.get_unchecked_mut(b + HMMSTATE_IY as usize) = LOG_ZERO;
-                        *flat.get_unchecked_mut(b + HMMSTATE_JY as usize) = LOG_ZERO;
+                        *flat.hget_mut(b + HMMSTATE_IY as usize) = LOG_ZERO;
+                        *flat.hget_mut(b + HMMSTATE_JY as usize) = LOG_ZERO;
                     }
                 }
 

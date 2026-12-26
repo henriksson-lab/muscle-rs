@@ -1,6 +1,7 @@
 // Generated translation scaffold. Regenerate from CCC output when needed.
 #[allow(unused_imports)]
 use crate::*;
+use crate::hotidx::HotIdx;
 
 /// ProbCons-style posterior relaxation: accumulate WeightZ * P(X,Z) * P(Z,Y) into Post[X,Y].
 #[inline(always)]
@@ -29,7 +30,7 @@ pub fn relax_flat_xz_zy(xz: &MySparseMx, zy: &MySparseMx, weight_z: f32, post: &
                 // SAFETY: post length is asserted as LX*LY and sparse cols
                 // are within LY by construction from MySparseMx.
                 unsafe {
-                    *post.get_unchecked_mut(row_base + pos_y as usize) += scale * p_zy;
+                    *post.hget_mut(row_base + pos_y as usize) += scale * p_zy;
                 }
             }
         }
@@ -65,7 +66,7 @@ pub fn relax_flat_zx_zy(zx: &MySparseMx, zy: &MySparseMx, weight_z: f32, post: &
                 // SAFETY: post length is asserted as LX*LY and sparse cols
                 // are within LY by construction from MySparseMx.
                 unsafe {
-                    *post.get_unchecked_mut(row_base + pos_y as usize) += scale * p_zy;
+                    *post.hget_mut(row_base + pos_y as usize) += scale * p_zy;
                 }
             }
         }
@@ -123,7 +124,7 @@ pub fn relax_flat_xz_yz(xz: &MySparseMx, yz: &MySparseMx, weight_z: f32, post: &
                 // SAFETY: post length is asserted as LX*LY and col_entries
                 // stores row indexes from YZ, whose row count is LY.
                 unsafe {
-                    *post.get_unchecked_mut(row_base + pos_y as usize) += scale * p_yz;
+                    *post.hget_mut(row_base + pos_y as usize) += scale * p_yz;
                 }
             }
         }
