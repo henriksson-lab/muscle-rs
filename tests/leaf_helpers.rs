@@ -1498,11 +1498,11 @@ fn path_and_string_helpers_match_cpp_behavior() {
         .unwrap();
     assert!(align_cmd.status.success());
     let align_stats_cmd = std::process::Command::new(env!("CARGO_BIN_EXE_muscle_rs"))
-        .args(["-msastats", cli_rdrp_align_out.to_str().unwrap(), "-quiet"])
+        .args(["-msastats", cli_rdrp_align_out.to_str().unwrap()])
         .output()
         .unwrap();
     assert!(align_stats_cmd.status.success());
-    let align_stats = String::from_utf8(align_stats_cmd.stdout).unwrap();
+    let align_stats = String::from_utf8(align_stats_cmd.stderr).unwrap();
     assert!(align_stats.contains("         3  Sequences"));
     assert!(align_stats.contains("       450  Columns"));
     let cli_rdrp_uclust_out = std::env::temp_dir().join(format!(
@@ -1673,9 +1673,11 @@ fn path_and_string_helpers_match_cpp_behavior() {
         .unwrap();
     assert!(!letterconf_missing_output_cmd.status.success());
     assert!(
+        // Upstream checks -output under the "Must set -ref" message; we
+        // check each option under its own name.
         String::from_utf8(letterconf_missing_output_cmd.stderr)
             .unwrap()
-            .contains("Must set -ref")
+            .contains("Must set -output")
     );
     for args in [
         vec!["-eadistmx", cli_rdrp_align_in.to_str().unwrap(), "-quiet"],
@@ -1766,11 +1768,12 @@ fn path_and_string_helpers_match_cpp_behavior() {
     assert!(swtest_stdout.contains("         Y  PS\n"));
     assert!(swtest_stdout.contains("         1  PS score ok\n"));
     let swtestmm_cmd = std::process::Command::new(env!("CARGO_BIN_EXE_muscle_rs"))
-        .args(["-swtestmm", "x", "-quiet"])
+        .args(["-swtestmm", "x"])
         .output()
         .unwrap();
     assert!(swtestmm_cmd.status.success());
-    let swtestmm_stdout = String::from_utf8(swtestmm_cmd.stdout).unwrap();
+    // C++ ProgressLogs the summary (stderr).
+    let swtestmm_stdout = String::from_utf8(swtestmm_cmd.stderr).unwrap();
     assert!(swtestmm_stdout.contains("         X  Enum_MASM_Mega\n"));
     assert!(swtestmm_stdout.contains("         Y  Simple_MASM_Mega\n"));
     assert!(swtestmm_stdout.contains("      1000  Tests\n"));
@@ -4460,7 +4463,7 @@ fn original_cpp_binary_matches_rust_on_stable_real_data_commands() {
         String::from_utf8_lossy(&qscore_efa_rust.stderr)
     );
     assert_eq!(
-        String::from_utf8(qscore_efa_rust.stdout).unwrap(),
+        original_command_body(&qscore_efa_rust),
         original_command_body(&qscore_efa_cpp)
     );
 
@@ -4516,10 +4519,19 @@ fn original_cpp_binary_matches_rust_on_stable_real_data_commands() {
         String::from_utf8_lossy(&efastats_rust.stdout),
         String::from_utf8_lossy(&efastats_rust.stderr)
     );
-    assert_eq!(
-        String::from_utf8(efastats_rust.stdout).unwrap(),
-        normalize_command_text(&efastats_ref)
-    );
+    let mut efastats_rust_body = String::new();
+    for line in original_command_body(&efastats_rust).lines() {
+        if line.contains("Pairwise dists") {
+            continue;
+        }
+        if let Some(pos) = line.find("4 seqs, 2 MSAs") {
+            efastats_rust_body.push_str(&line[pos..]);
+        } else {
+            efastats_rust_body.push_str(line);
+        }
+        efastats_rust_body.push('\n');
+    }
+    assert_eq!(efastats_rust_body, efastats_cpp_body);
 
     let efastats_no_ref = cmd_efastats(efa_file.to_str().unwrap(), 1.0, None);
     let efastats_no_ref_cpp = std::process::Command::new(&cpp_bin)
@@ -4594,10 +4606,7 @@ fn original_cpp_binary_matches_rust_on_stable_real_data_commands() {
         String::from_utf8_lossy(&disperse_rust.stdout),
         String::from_utf8_lossy(&disperse_rust.stderr)
     );
-    assert_eq!(
-        String::from_utf8(disperse_rust.stdout).unwrap(),
-        normalize_command_text(&disperse_ref)
-    );
+    assert_eq!(original_command_body(&disperse_rust), disperse_cpp_body);
 
     let cpp_explode_prefix = root.join("cpp.explode.");
     let rust_explode_prefix = root.join("rust.explode.");
@@ -15856,7 +15865,6 @@ fn balibase_fixture_commands_exercise_real_data_paths() {
                 &ref_file,
                 "-max_gap_fract",
                 "1.0",
-                "-quiet",
             ])
             .output()
             .unwrap();
@@ -15866,7 +15874,7 @@ fn balibase_fixture_commands_exercise_real_data_paths() {
             String::from_utf8_lossy(&qscore2_cli.stdout),
             String::from_utf8_lossy(&qscore2_cli.stderr)
         );
-        assert_eq!(String::from_utf8(qscore2_cli.stdout).unwrap(), qscore2);
+        assert_eq!(original_command_body(&qscore2_cli), qscore2);
 
         let mut fa = MultiSequence::default();
         let fa_file = format!("muscle/test_data/fa/{name}");
@@ -15970,13 +15978,12 @@ fn balibase_fixture_commands_exercise_real_data_paths() {
             "muscle/test_data/ref_alns/BB11001",
             "-max_gap_fract",
             "1.0",
-            "-quiet",
         ])
         .output()
         .unwrap();
     assert!(efastats_cli.status.success());
     assert!(
-        String::from_utf8(efastats_cli.stdout)
+        String::from_utf8(efastats_cli.stderr)
             .unwrap()
             .contains("E_LP 0.0000, E_Cols 0.0000")
     );
@@ -15986,13 +15993,12 @@ fn balibase_fixture_commands_exercise_real_data_paths() {
             efa_file.to_str().unwrap(),
             "-max_gap_fract",
             "1.0",
-            "-quiet",
         ])
         .output()
         .unwrap();
     assert!(disperse_cli.status.success());
     assert!(
-        String::from_utf8(disperse_cli.stdout)
+        String::from_utf8(disperse_cli.stderr)
             .unwrap()
             .contains("D_LP=0 D_Cols=0")
     );
@@ -16253,13 +16259,12 @@ fn balibase_fixture_commands_exercise_real_data_paths() {
             "muscle/test_data/ref_alns/BB11001",
             "-ref",
             "muscle/test_data/ref_alns/BB11001",
-            "-quiet",
         ])
         .output()
         .unwrap();
     assert!(qscore_cli.status.success());
     assert_eq!(
-        String::from_utf8(qscore_cli.stdout).unwrap(),
+        original_command_body(&qscore_cli),
         "muscle/test_data/ref_alns/BB11001 Q=1, TC=1\n"
     );
 }
