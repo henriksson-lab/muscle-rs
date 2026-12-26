@@ -158,3 +158,18 @@ replicate upstream bugs; expensive checks go behind the opt-in
   that call `SetFromCmdLine` (`-bench`, `-batch`, `-m3refine`,
   `-msaselfscore3`, `-build_prof3`, `-profprof3`) still pass
   `do_log = false`. They were out of scope here.
+- **D35 (round 2). The CLI restores the default SIGPIPE action.** The Rust
+  runtime ignores SIGPIPE, so writing to a closed pipe returned EPIPE and
+  `eprint!` panicked (the panic hook then panicked too: abort, status 134).
+  `install_cli_panic_hook` now sets SIGPIPE back to SIG_DFL. The process is
+  then ended quietly by the signal (status 141), as C++ is. The library
+  entry points do not change signal handling.
+- **D36 (round 2). Write errors on the log file and stderr are ignored, as
+  C `fprintf` ignores them.** `log()`, die(), the panic hook, warnings,
+  progress and command-line errors no longer panic on EFBIG/ENOSPC/EPIPE.
+  The fatal path takes the log mutex with `try_lock` and a bounded retry
+  (about 200 ms), so it can never deadlock on it. If a thread holds the
+  mutex for longer, the fatal context is left out of the log file but still
+  goes to stderr. Two `eprint!` calls in `app.rs::main` (the banner and
+  the relayed command stderr) still panic on a full stderr. They were left
+  for a follow-up because another change was editing `app.rs` at the time.
