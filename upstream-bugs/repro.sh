@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Reproducers for upstream MUSCLE bugs found while auditing muscle-rs.
+# See README.md in this directory for the write-up.
+#
+# Usage:
+#   MUSCLE=/path/to/muscle [MUSCLE_ASAN=/path/to/muscle_asan] \
+#   MUSCLE_DATA=/path/to/muscle/test_data ./repro.sh [case-id ...]
+#
+# MUSCLE_ASAN is optional; it should be upstream built with
+#   -O1 -g -fsanitize=address,undefined
+# Cases marked (asan) only show a clear symptom under sanitizers.
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+MUSCLE=${MUSCLE:?set MUSCLE to the upstream muscle binary}
+MUSCLE_ASAN=${MUSCLE_ASAN:-}
+DATA=${MUSCLE_DATA:?set MUSCLE_DATA to muscle/test_data}
+T=$(mktemp -d "${TMPDIR:-/tmp}/muscle-upstream-bugs.XXXXXX")
+cd "$T"
+export ASAN_OPTIONS=detect_leaks=0:abort_on_error=0
+export UBSAN_OPTIONS=print_stacktrace=0
+
+ONLY=" $* "
+want() { [ "$ONLY" = "  " ] || [[ "$ONLY" == *" $1 "* ]]; }
+
+# run ID BIN args...   (prints rc and the most telling stderr lines)
+run() {
+  local id=$1 bin=$2; shift 2
+  local tag=plain; [ "$bin" = "$MUSCLE_ASAN" ] && tag=asan
+  timeout 120 "$bin" "$@" >"$id.$tag.out" 2>"$id.$tag.err"
+  local rc=$?
+  echo "[$id/$tag] rc=$rc  :: $*"
+  grep -a -E "Fatal|assert|Assert|ERROR: AddressSanitizer|runtime error|SUMMARY|Invalid|GetG|Bad conf|Q=|hits|nan|More than one|Cannot" \
+    "$id.$tag.err" | head -4 | sed 's/^/    /'
+}
+asan() { [ -n "$MUSCLE_ASAN" ] && run "$@" || echo "[$1/asan] skipped (MUSCLE_ASAN not set)"; }
+
+# --- inputs -----------------------------------------------------------------
+: > empty.fa
+printf '>a\nMKVLAAGIVALLA\n>b\n\n>c\nMKVIAAGIVLLA\n' > emptyseq.fa
+printf '>a\nMKVLAAGIVALLA\n>b\n-------------\n>c\nMKVIAAGIVLLA\n' > allgap.fa
+printf '>a\nMKVLAAGIVALLAMKVLAAGIVALLA\n>b\nMK\n>c\nMKVIAAGIVLLAMKVLAAGIVALLA\n' > unaligned.afa
+printf '>a\nMKVL\xe9AAGIVALLA\n>b\nMKVLAAGIVALLA\n>c\nMKVIAAGIVLLA\n' > highbyte.fa
+printf '>a\nMKVLAAGIVALLA\n>b\nMKVLAAGIVALLA\n>c\nMKVIAAGIVLLA\n' > three.fa
+printf '>a\nMKVLAAGIVALLLAAGCS\n>b\nMKVLAGIVALLAAGCSW\n' > sw_two.fa
+printf '>a\nMKVLAAGIVALLLAAGCS\n' > one.fa
+printf '>a\nM\n>b\nK\n>c\nW\n' > len1.fa
+printf '>a\nMKVLAW\n>b\nMKVLAW\n' > sw_ident.fa
+printf '>a\nWWW\n>b\nGGG\n' > sw_nohit.fa
+printf '(A:1,B:2);\n' > two_leaves.nwk
+{ cat "$DATA/fa/BB11001"; printf '>short\nMKVL\n'; } > with_short.fa
+python3 - <<'EOF'
+n = 20000
+s = "L0"
+for i in range(1, n):
+    s = "(" + s + ",L%d)" % i
+open("deep.nwk", "w").write("(" + s + ",X);\n")
+EOF
+printf '%s\n%s\n' "$DATA/ref_alns/BB11001" "$DATA/ref_alns/BB11001" > efa_paths.txt
+
+echo "MUSCLE=$MUSCLE"
+echo "MUSCLE_ASAN=${MUSCLE_ASAN:-<unset>}"
+echo "workdir=$T"
+echo
+
+# --- cases ------------------------------------------------------------------
+want U01 && { run U01 "$MUSCLE" -align empty.fa -output o.afa;      asan U01 "$MUSCLE_ASAN" -align empty.fa -output o.afa; }
+want U02 && { run U02 "$MUSCLE" -align emptyseq.fa -output o.afa;   asan U02 "$MUSCLE_ASAN" -align allgap.fa -output o.afa; }
+want U03 && { run U03 "$MUSCLE" -strip_gappy unaligned.afa -output u.afa; od -c u.afa | sed -n '1,6p' | sed 's/^/    /'; }
+want U04 && { run U04 "$MUSCLE" -align highbyte.fa -output o.afa;   asan U04 "$MUSCLE_ASAN" -align highbyte.fa -output o.afa; }
+want U05 && { asan U05 "$MUSCLE_ASAN" -align three.fa -output o.afa -anchor_letter "$(printf '\xe9')"; }
+want U06 && { run U06 "$MUSCLE" -divide_tree deep.nwk -label1 L0 -label2 L1 -subtreeout s.nwk -supertreeout p.nwk; }
+want U07 && { run U07 "$MUSCLE" -core_blocks "$DATA/ref_alns/BB11005"; }
+want U08 && { : > empty.txt; run U08 "$MUSCLE" -labels2randomchaintree empty.txt -output t.nwk; asan U08 "$MUSCLE_ASAN" -labels2randomchaintree empty.txt -output t.nwk; }
+want U09 && { "$MUSCLE" -align "$DATA/fa/BB11005" -output bb5.afa -threads 1 >/dev/null 2>&1
+              run U09 "$MUSCLE" -cmp_ref_msas bb5.afa -ref "$DATA/ref_alns/BB11005"; }
+want U10 && { "$MUSCLE" -fa2efa efa_paths.txt -output e.efa >/dev/null 2>&1
+              run U10 "$MUSCLE" -letterconf e.efa -ref "$DATA/ref_alns/BB11001" -html o.html; }
+want U11 && { run U11 "$MUSCLE" -transaln "$DATA/fa/BB11001" -ref "$DATA/ref_alns/BB11001" -output o.afa; }
+want U12 && { run U12 "$MUSCLE" -qscore_oldcode "$DATA/ref_alns/BB11001" -ref "$DATA/ref_alns/BB11001"; }
+want U13 && { run U13 "$MUSCLE" -consseq "$DATA/ref_alns/BB11005" -output o.fa; }
+want U14 && { run U14 "$MUSCLE" -align "$HERE/inputs/m_badsym.mega" -output o.afa; asan U14 "$MUSCLE_ASAN" -align "$HERE/inputs/m_badsym.mega" -output o.afa; }
+want U15 && { run U15 "$MUSCLE" -align "$HERE/inputs/m_zero.mega" -output o.afa;   asan U15 "$MUSCLE_ASAN" -align "$HERE/inputs/m_zero.mega" -output o.afa; }
+want U16 && { run U16 "$MUSCLE" -super7 sw_two.fa -output o.afa; run U16b "$MUSCLE" -sw sw_ident.fa; }
+want U17 && { run U17 "$MUSCLE" -super7 one.fa -output o.afa;    asan U17 "$MUSCLE_ASAN" -super7 one.fa -output o.afa; }
+want U18 && { run U18 "$MUSCLE" -super7 len1.fa -output o.afa; }
+want U19 && { run U19 "$MUSCLE" -eadistmx "$DATA/fa/BB11001" -output d.tsv; }
+want U20 && { run U20 "$MUSCLE" -shrub "$DATA/rdrp/rdrp.newick" -output s.nwk; }
+want U21 && { run U21 "$MUSCLE" -shrub two_leaves.nwk -output s.nwk; asan U21 "$MUSCLE_ASAN" -shrub two_leaves.nwk -output s.nwk; }
+want U22 && { run U22 "$MUSCLE" -sw sw_nohit.fa; asan U22 "$MUSCLE_ASAN" -sw sw_nohit.fa -log u22.log; }
+want U23 && { run U23 "$MUSCLE" -usorter "$DATA/fa/BB11005" -db "$DATA/fa/BB11007" -log u23.log; grep -a -m2 hits u23.log | sed 's/^/    log: /'; }
+want U24 && { run U24 "$MUSCLE" -sweep "$HERE/inputs/accs2.txt" -refdir "$DATA/ref_alns" -gridspec "gapopen,-,-2,-1,2/center,-,0,0.5,2" -output f.tsv; }
+want U25 && { run U25 "$MUSCLE" -eesort "$DATA/fa/BB11001" -db "$DATA/fa/BB11007" -output o.fa -tsvout o.tsv; }
+want U26 && { run U26 "$MUSCLE" -muscle3 with_short.fa -output o.afa; }
+want U27 && { run U27 "$MUSCLE" -swdistmx sw_two.fa -output g.nwk; }
+want U28 && { run U28 "$MUSCLE" -uclustpd empty.fa -maxpd 0.5 -tsvout o.tsv; asan U28 "$MUSCLE_ASAN" -uclustpd empty.fa -maxpd 0.5 -tsvout o.tsv; }
+want U29 && { run U29 "$MUSCLE" -test_sw_aa 1; }
+want U31 && { run U31 "$MUSCLE" -align "$DATA/fa/BB11005" -perm abc -threads 1 -output o.afa; }
+want U30 && { run U30 "$MUSCLE" -squeeze_inserts empty.fa -output o.afa; }
+echo
+echo "outputs kept in $T"
