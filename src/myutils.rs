@@ -142,16 +142,28 @@ pub fn mylog10(x: f64) -> f64 {
 /// Returns the number of threads requested via `-threads`, clamped to the CPU core count.
 #[track_caller]
 pub fn get_requested_thread_count() -> uint {
+    // C++ computes N once (static Done) and shows the message once. Cache per
+    // command line so library callers that change argv get a fresh value.
+    static CACHE: std::sync::Mutex<Option<(Vec<String>, uint)>> = std::sync::Mutex::new(None);
+    let argv = G_ARGV
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone();
+    let mut cache = CACHE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((cached_argv, n)) = cache.as_ref() {
+        if *cached_argv == argv {
+            return *n;
+        }
+    }
     let max_n = get_cpu_core_count().max(1);
     let core_count = get_cpu_core_count();
     let mut n = core_count;
-    {
-        let argv = G_ARGV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        for i in 0..argv.len() {
-            if argv[i] == "-threads" && i + 1 < argv.len() {
-                n = str_to_uint_l1278(&argv[i + 1], false);
-                break;
-            }
+    for i in 0..argv.len() {
+        if argv[i] == "-threads" && i + 1 < argv.len() {
+            n = str_to_uint_l1278(&argv[i + 1], false);
+            break;
         }
     }
     if n > max_n {
@@ -164,6 +176,7 @@ pub fn get_requested_thread_count() -> uint {
     let _ = progress(&format!(
         "CPU has {core_count} cores, running {n} threads\n"
     ));
+    *cache = Some((argv, n));
     n
 }
 
@@ -247,37 +260,6 @@ pub fn get_elapsed_secs() -> uint {
 #[track_caller]
 pub fn stdio_file_exists(file_name: &str) -> bool {
     std::fs::metadata(file_name).is_ok()
-}
-
-/// Formats `v` like C `printf("%.<precision>g")`.
-pub fn format_c_g(v: f64, precision: usize) -> String {
-    let p = precision.max(1) as i32;
-    if v.is_nan() {
-        return "nan".to_string();
-    }
-    if v.is_infinite() {
-        return if v > 0.0 { "inf" } else { "-inf" }.to_string();
-    }
-    if v == 0.0 {
-        return if v.is_sign_negative() { "-0" } else { "0" }.to_string();
-    }
-    fn trim(s: &str) -> &str {
-        if s.contains('.') {
-            s.trim_end_matches('0').trim_end_matches('.')
-        } else {
-            s
-        }
-    }
-    // Decimal exponent after rounding to p significant digits.
-    let e_form = format!("{:.*e}", (p - 1) as usize, v);
-    let (mant, exp) = e_form.split_once('e').unwrap();
-    let x: i32 = exp.parse().unwrap();
-    if x < -4 || x >= p {
-        let sign = if x < 0 { '-' } else { '+' };
-        format!("{}e{sign}{:02}", trim(mant), x.abs())
-    } else {
-        trim(&format!("{:.*}", (p - 1 - x) as usize, v)).to_string()
-    }
 }
 
 /// C++ `GetPct(x, y)`: 100*x/y, 0 when y == 0.
@@ -990,7 +972,7 @@ pub fn delete_stdio_file(file_name: &str) {
 /// Returns the OS-reported usable physical-memory size in bytes.
 #[track_caller]
 pub fn get_usable_mem_bytes() -> f64 {
-    let ram = get_phys_mem_bytes_l990();
+    let ram = get_phys_mem_bytes();
     #[cfg(all(target_pointer_width = "32", target_os = "windows"))]
     {
         if ram > 2e9 {
@@ -1272,10 +1254,93 @@ fn update_peak_mem_use_bytes(bytes: f64) -> f64 {
     bytes
 }
 
-/// Returns physical RAM size in bytes (variant 1).
+/// Returns physical RAM size in bytes (variant 1; Windows `GlobalMemoryStatusEx`).
 #[track_caller]
 pub fn get_phys_mem_bytes_l979() -> f64 {
-    get_phys_mem_bytes_l990()
+    #[cfg(target_os = "windows")]
+    {
+        #[repr(C)]
+        struct MemoryStatusEx {
+            dw_length: u32,
+            dw_memory_load: u32,
+            ull_total_phys: u64,
+            ull_avail_phys: u64,
+            ull_total_page_file: u64,
+            ull_avail_page_file: u64,
+            ull_total_virtual: u64,
+            ull_avail_virtual: u64,
+            ull_avail_extended_virtual: u64,
+        }
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GlobalMemoryStatusEx(buffer: *mut MemoryStatusEx) -> i32;
+        }
+        let mut ms = MemoryStatusEx {
+            dw_length: std::mem::size_of::<MemoryStatusEx>() as u32,
+            dw_memory_load: 0,
+            ull_total_phys: 0,
+            ull_avail_phys: 0,
+            ull_total_page_file: 0,
+            ull_avail_page_file: 0,
+            ull_total_virtual: 0,
+            ull_avail_virtual: 0,
+            ull_avail_extended_virtual: 0,
+        };
+        // SAFETY: `ms` is a properly sized, initialized MEMORYSTATUSEX.
+        let ok = unsafe { GlobalMemoryStatusEx(&mut ms) };
+        if ok == 0 {
+            return 0.0;
+        }
+        ms.ull_total_phys as f64
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        get_phys_mem_bytes_l990()
+    }
+}
+
+/// Physical RAM in bytes, dispatched to the platform implementation like C++.
+#[track_caller]
+pub fn get_phys_mem_bytes() -> f64 {
+    #[cfg(target_os = "windows")]
+    {
+        get_phys_mem_bytes_l979()
+    }
+    #[cfg(target_os = "macos")]
+    {
+        get_phys_mem_bytes_l1079()
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        get_phys_mem_bytes_l990()
+    }
+}
+
+/// Current process memory use in bytes, dispatched to the platform implementation like C++.
+#[track_caller]
+pub fn get_mem_use_bytes() -> f64 {
+    #[cfg(target_os = "windows")]
+    {
+        get_mem_use_bytes_l964()
+    }
+    #[cfg(target_os = "macos")]
+    {
+        get_mem_use_bytes_l1060()
+    }
+    #[cfg(any(target_os = "linux", target_os = "android", target_os = "cygwin"))]
+    {
+        get_mem_use_bytes_l1008()
+    }
+    #[cfg(not(any(
+        target_os = "windows",
+        target_os = "macos",
+        target_os = "linux",
+        target_os = "android",
+        target_os = "cygwin"
+    )))]
+    {
+        get_mem_use_bytes_l1089()
+    }
 }
 
 /// Returns physical RAM size in bytes (variant 2; reads `/proc/meminfo`).
@@ -1405,10 +1470,41 @@ pub fn get_mem_use_bytes_l1060() -> f64 {
     }
 }
 
-/// Returns physical RAM size on macOS via `sysctl`.
+/// Returns physical RAM size on macOS via `sysctlbyname("hw.memsize")`.
 #[track_caller]
 pub fn get_phys_mem_bytes_l1079() -> f64 {
-    get_phys_mem_bytes_l990()
+    #[cfg(target_os = "macos")]
+    {
+        unsafe extern "C" {
+            fn sysctlbyname(
+                name: *const std::ffi::c_char,
+                oldp: *mut std::ffi::c_void,
+                oldlenp: *mut usize,
+                newp: *mut std::ffi::c_void,
+                newlen: usize,
+            ) -> i32;
+        }
+        let mut mem: u64 = 0;
+        let mut len = std::mem::size_of::<u64>();
+        // SAFETY: NUL-terminated name; `mem`/`len` describe a valid u64 buffer.
+        let rc = unsafe {
+            sysctlbyname(
+                c"hw.memsize".as_ptr(),
+                (&mut mem as *mut u64).cast(),
+                &mut len,
+                std::ptr::null_mut(),
+                0,
+            )
+        };
+        if rc < 0 {
+            return 0.0;
+        }
+        mem as f64
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        get_phys_mem_bytes_l990()
+    }
 }
 
 /// Returns the unsupported-platform fallback memory byte count.
@@ -1470,42 +1566,43 @@ pub fn secs_to_hhmmss(secs: uint) -> String {
     }
 }
 
+/// C printf `%.{precision}g` (C locale): round to `precision` significant
+/// digits first, then choose fixed or exponential notation from the rounded
+/// exponent; trailing zeros are removed only from a fractional part.
+/// NaN/infinity print as `nan`/`inf`/`-inf` like C. Pass `f32` values via
+/// `f64::from` (C promotes float to double for printf).
+pub fn c_fmt_g(d: f64, precision: usize) -> String {
+    if d.is_nan() {
+        return if d.is_sign_negative() { "-nan" } else { "nan" }.to_string();
+    }
+    if d.is_infinite() {
+        return if d < 0.0 { "-inf" } else { "inf" }.to_string();
+    }
+    let p = precision.max(1);
+    // `{:.*e}` rounds to p significant digits and reports the rounded exponent.
+    let sci = format!("{:.*e}", p - 1, d);
+    let (mantissa, exponent) = sci.split_once('e').unwrap();
+    let x: i32 = exponent.parse().unwrap();
+    fn trim_frac(s: &str) -> &str {
+        if s.contains('.') {
+            s.trim_end_matches('0').trim_end_matches('.')
+        } else {
+            s
+        }
+    }
+    if x < -4 || x >= p as i32 {
+        let sign = if x < 0 { '-' } else { '+' };
+        format!("{}e{}{:02}", trim_frac(mantissa), sign, x.abs())
+    } else {
+        let decimals = (p as i32 - 1 - x) as usize;
+        trim_frac(&format!("{d:.decimals$}")).to_string()
+    }
+}
+
 /// Formats seconds (with fractions) using compact unit suffixes.
 #[track_caller]
 pub fn secs_to_str(secs: f64) -> String {
-    let format_g2 = |d: f64| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let exp = d.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 2 {
-            let raw = format!("{d:.1e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (1 - exp).max(0) as usize;
-            format!("{d:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g2 = |d: f64| -> String { c_fmt_g(d, 2) };
     if secs >= 60.0 {
         return secs_to_hhmmss(secs as uint);
     }
@@ -1685,39 +1782,7 @@ pub fn int_to_str2(i: uint64) -> String {
 /// Formats a percentage with adaptive precision.
 #[track_caller]
 pub fn pct_to_str(pct: f64) -> String {
-    let format_g3 = |d: f64| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let exp = d.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g3 = |d: f64| -> String { c_fmt_g(d, 3) };
     if pct == 0.0 {
         "0%".to_string()
     } else if pct < 0.1 {
@@ -1730,39 +1795,7 @@ pub fn pct_to_str(pct: f64) -> String {
 /// Formats `i` as a comma-separated decimal string.
 #[track_caller]
 pub fn int_to_str(i: uint64) -> String {
-    let format_g3 = |d: f64| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let exp = d.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g3 = |d: f64| -> String { c_fmt_g(d, 3) };
     let d = i as f64;
     if i < 10000 {
         format!("{}", i as uint)
@@ -1784,39 +1817,7 @@ pub fn int_to_str(i: uint64) -> String {
 /// Formats a 64-bit `i` as a comma-separated decimal string.
 #[track_caller]
 pub fn int64_to_str(i: uint64) -> String {
-    let format_g3 = |d: f64| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let exp = d.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g3 = |d: f64| -> String { c_fmt_g(d, 3) };
     let d = i as f64;
     if i < 10000 {
         format!("{}", i as uint)
@@ -1838,39 +1839,7 @@ pub fn int64_to_str(i: uint64) -> String {
 /// Formats `d` with `%g`-like compact notation.
 #[track_caller]
 pub fn float_to_str_l1385(d: f64) -> String {
-    let format_g3 = |d: f64| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let exp = d.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g3 = |d: f64| -> String { c_fmt_g(d, 3) };
     let a = d.abs();
     if a < 0.01 {
         format_g3(a)
@@ -1908,39 +1877,7 @@ pub fn float_to_str_l1417(u: uint64) -> String {
 /// Formats `d` as an integer when whole, otherwise as a compact float string.
 #[track_caller]
 pub fn int_float_to_str(d: f64) -> String {
-    let format_g3 = |d: f64| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let exp = d.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g3 = |d: f64| -> String { c_fmt_g(d, 3) };
     let a = d.abs();
     if a < 1.0 {
         format_g3(a)
@@ -1966,7 +1903,7 @@ pub fn int_float_to_str(d: f64) -> String {
 /// Returns the current progress-line prefix (time + memory + thread).
 #[track_caller]
 pub fn get_progress_prefix_str() -> String {
-    let bytes = get_mem_use_bytes_l1008();
+    let bytes = get_mem_use_bytes();
     let secs = get_elapsed_secs();
     let mut s = secs_to_hhmmss(secs);
     if bytes > 0.0 {
@@ -2566,8 +2503,8 @@ pub fn strip_white_space(str_: &mut String) {
     let bytes = str_.as_bytes();
     let mut first_non_white = uint::MAX;
     let mut last_non_white = uint::MAX;
-    for (i, c) in bytes.iter().enumerate() {
-        if !c.is_ascii_whitespace() {
+    for (i, &c) in bytes.iter().enumerate() {
+        if !is_c_space(c) {
             if first_non_white == uint::MAX {
                 first_non_white = i as uint;
             }
@@ -2641,7 +2578,7 @@ pub fn cmd_version() -> String {
 pub fn print_banner() -> String {
     let build_date = option_env!("MUSCLE_BUILD_DATE").unwrap_or("unknown");
     let build_time = option_env!("MUSCLE_BUILD_TIME").unwrap_or("unknown");
-    let ram = get_phys_mem_bytes_l990();
+    let ram = get_phys_mem_bytes();
     format!(
         "\n{}  {} RAM, {} cores\nBuilt {} {}\n(C) Copyright 2004-2021 Robert C. Edgar.\nhttps://drive5.com\n\n",
         get_version_string(),
@@ -2688,12 +2625,12 @@ pub fn mystrsave(s: &str) -> String {
 /// Computes `x^y` for unsigned integer exponents.
 #[track_caller]
 pub fn myipow(x: uint, y: uint) -> uint {
+    // checked_mul instead of C++'s `UINT_MAX/x` test, which divides by zero for x=0.
     let mut result: uint = 1;
     for _ in 0..y {
-        if result > uint::MAX / x {
-            die(&format!("myipow({x}, {y}), overflow"));
-        }
-        result *= x;
+        result = result
+            .checked_mul(x)
+            .unwrap_or_else(|| die(&format!("myipow({x}, {y}), overflow")));
     }
     result
 }
@@ -2703,10 +2640,9 @@ pub fn myipow(x: uint, y: uint) -> uint {
 pub fn myipow64(x: uint, y: uint) -> uint64 {
     let mut result: uint64 = 1;
     for _ in 0..y {
-        if result > uint64::MAX / uint64::from(x) {
-            die(&format!("myipow({x}, {y}), overflow"));
-        }
-        result *= uint64::from(x);
+        result = result
+            .checked_mul(uint64::from(x))
+            .unwrap_or_else(|| die(&format!("myipow({x}, {y}), overflow")));
     }
     result
 }
@@ -2777,6 +2713,30 @@ pub fn slcg_srand(seed: uint32) {
     }
 }
 
+/// C++ InitRand seed choice: `-randseed` (0 means time*pid), default 1; logged.
+fn init_rand_seed() -> uint32 {
+    let pending = *PENDING_RAND_SEED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let seed = match pending {
+        Some(seed) => {
+            set_cmd_opt_used("randseed");
+            if seed == 0 {
+                let now = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+                (now.wrapping_mul(u64::from(std::process::id()))) as uint32
+            } else {
+                seed
+            }
+        }
+        None => 1,
+    };
+    log(&format!("Random number seed {seed}\n"));
+    seed
+}
+
 /// Initialises the global PRNG state (using `-randseed` if provided).
 #[track_caller]
 pub fn init_rand() {
@@ -2785,13 +2745,7 @@ pub fn init_rand() {
         return;
     }
     state.init_done = true;
-    state.slcg_state = match *PENDING_RAND_SEED.lock().unwrap_or_else(std::sync::PoisonError::into_inner) {
-        Some(seed) => {
-            set_cmd_opt_used("randseed");
-            seed
-        }
-        None => 1,
-    };
+    state.slcg_state = init_rand_seed();
     for _ in 0..10 {
         state.slcg_state = state.slcg_state.wrapping_mul(214013).wrapping_add(2531011);
     }
@@ -2835,13 +2789,7 @@ pub fn rand_int32() -> uint32 {
     let mut state = RAND_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if !state.init_done {
         state.init_done = true;
-        state.slcg_state = match *PENDING_RAND_SEED.lock().unwrap_or_else(std::sync::PoisonError::into_inner) {
-            Some(seed) => {
-                set_cmd_opt_used("randseed");
-                seed
-            }
-            None => 1,
-        };
+        state.slcg_state = init_rand_seed();
         for _ in 0..10 {
             state.slcg_state = state.slcg_state.wrapping_mul(214013).wrapping_add(2531011);
         }

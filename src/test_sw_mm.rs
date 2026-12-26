@@ -41,40 +41,7 @@ pub fn on_path_l44<F>(
 where
     F: FnMut(uint, uint, &str) -> f32,
 {
-    let format_g3 = |d: f32| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let d64 = f64::from(d);
-        let exp = d64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d64:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     let score = get_local_score(pos_a, pos_b, path);
     let log = if state.log_all_paths {
         let score_s = format_g3(score);
@@ -127,40 +94,7 @@ where
     FLocal: FnMut(uint, uint, &str) -> f32,
     FMm: Fn(&MASM, &[Vec<byte>], f32, f32) -> (f32, uint, uint, uint, uint, String),
 {
-    let format_g3 = |d: f32| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let d64 = f64::from(d);
-        let exp = d64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d64:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     let seq_count_a = rows_a.len() as uint;
     let mut la = uint::MAX;
     for (i, row) in rows_a.iter().enumerate() {

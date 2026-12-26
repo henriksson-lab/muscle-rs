@@ -70,37 +70,7 @@ impl Default for Sweeper {
 }
 
 fn sweeper_format_g4(d: f64) -> String {
-    if d == 0.0 {
-        return "0".to_string();
-    }
-    if !d.is_finite() {
-        return d.to_string();
-    }
-    let exp = d.abs().log10().floor() as i32;
-    let mut s = if exp < -4 || exp >= 4 {
-        let raw = format!("{d:.3e}");
-        let (mantissa, exponent) = raw.split_once('e').unwrap();
-        let mut mantissa = mantissa
-            .trim_end_matches('0')
-            .trim_end_matches('.')
-            .to_string();
-        if mantissa == "-0" {
-            mantissa = "0".to_string();
-        }
-        let exp_value = exponent.parse::<i32>().unwrap();
-        let sign = if exp_value >= 0 { '+' } else { '-' };
-        format!("{mantissa}e{sign}{:02}", exp_value.abs())
-    } else {
-        let decimals = (3 - exp).max(0) as usize;
-        format!("{d:.decimals$}")
-    };
-    if !s.contains('e') && !s.contains('E') {
-        s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-    }
-    if s == "-0" {
-        s = "0".to_string();
-    }
-    s
+    c_fmt_g(d, 4)
 }
 
 /// Draw a pseudo-random value in `[lo, hi]` using a small-prime modulus.
@@ -258,39 +228,7 @@ pub fn sweeper_run1(s: &mut Sweeper, param_values: &[f32], q: f64, tc: f64) -> S
     }
 
     let mut fev = String::new();
-    let format_g8 = |d: f64| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let exp = d.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 8 {
-            let raw = format!("{d:.7e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (7 - exp).max(0) as usize;
-            format!("{d:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g8 = |d: f64| -> String { c_fmt_g(d, 8) };
     fev.push_str(&format!("{index}"));
     fev.push_str(&format!("\tscore={}", format_g8(f64::from(score))));
     fev.push_str(&format!("\tQ={}", format_g8(q)));
@@ -353,40 +291,7 @@ pub fn sweeper_log_distinct_top(
     max_cloud_param_dist: f32,
     n: uint,
 ) -> String {
-    let format_g8 = |d: f32| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let d64 = f64::from(d);
-        let exp = d64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 8 {
-            let raw = format!("{d64:.7e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (7 - exp).max(0) as usize;
-            format!("{d64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g8 = |d: f32| -> String { c_fmt_g(f64::from(d), 8) };
     let indexes = sweeper_get_distinct_top_indexes(
         s,
         n,
@@ -459,40 +364,7 @@ pub fn sweeper_log_distinct_top(
 #[track_caller]
 pub fn sweeper_log_indexes(s: &Sweeper, indexes: &[uint]) -> String {
     let mut out = String::new();
-    let format_g4 = |d: f32| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let d64 = f64::from(d);
-        let exp = d64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 4 {
-            let raw = format!("{d64:.3e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (3 - exp).max(0) as usize;
-            format!("{d64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g4 = |d: f32| -> String { c_fmt_g(f64::from(d), 4) };
     let n = indexes.len();
     out.push_str(" Score");
     out.push_str("       Q");
@@ -523,40 +395,7 @@ pub fn sweeper_log_indexes(s: &Sweeper, indexes: &[uint]) -> String {
 /// Format the top-`n` highest-scoring parameter vectors as a table.
 #[track_caller]
 pub fn sweeper_log_top(s: &Sweeper, n: uint) -> String {
-    let format_g8 = |d: f32| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let d64 = f64::from(d);
-        let exp = d64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 8 {
-            let raw = format!("{d64:.7e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (7 - exp).max(0) as usize;
-            format!("{d64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g8 = |d: f32| -> String { c_fmt_g(f64::from(d), 8) };
     let total = s.scores.len() as uint;
     let order = sweeper_get_sort_order(s);
     let m = std::cmp::min(total, n);
@@ -776,40 +615,7 @@ pub fn sweeper_spatter_update_deltas_shrink(s: &mut Sweeper, shrink: f32) {
 #[track_caller]
 pub fn sweeper_printf_spatter_deltas(s: &Sweeper) -> String {
     let mut out = String::new();
-    let format_g4 = |d: f32| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let d64 = f64::from(d);
-        let exp = d64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 4 {
-            let raw = format!("{d64:.3e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (3 - exp).max(0) as usize;
-            format!("{d64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g4 = |d: f32| -> String { c_fmt_g(f64::from(d), 4) };
     for param_index in 0..s.param_count as usize {
         out.push_str(&format!("  {}", s.param_names[param_index]));
         out.push_str(&format!("+{}", format_g4(s.spatter_deltas[param_index])));
@@ -822,40 +628,7 @@ pub fn sweeper_printf_spatter_deltas(s: &Sweeper) -> String {
 #[track_caller]
 pub fn sweeper_log_spatter_deltas(s: &Sweeper) -> String {
     let mut out = String::from("Deltas:");
-    let format_g4 = |d: f32| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let d64 = f64::from(d);
-        let exp = d64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 4 {
-            let raw = format!("{d64:.3e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (3 - exp).max(0) as usize;
-            format!("{d64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g4 = |d: f32| -> String { c_fmt_g(f64::from(d), 4) };
     for param_index in 0..s.param_count as usize {
         out.push_str(&format!("  {}", s.param_names[param_index]));
         out.push_str(&format!("={}", format_g4(s.spatter_deltas[param_index])));

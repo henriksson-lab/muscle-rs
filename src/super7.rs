@@ -223,6 +223,8 @@ where
     // Match loadinput.cpp:5 — treat both `-mega` and an input path ending in
     // `.mega` as a mega profile; otherwise read FASTA.
     let input_seqs = load_input(input_file_name, mega_loaded);
+    // C++ tests Mega::m_Loaded after LoadInput, which sets it for `.mega` input.
+    let mega_loaded = mega_loaded || MEGA_LOADED.load(std::sync::atomic::Ordering::Relaxed);
 
     let nucleo = multi_sequence_guess_is_nucleo(&input_seqs);
     let _ = nucleo;

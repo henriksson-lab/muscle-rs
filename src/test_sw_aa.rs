@@ -98,40 +98,7 @@ pub fn test_masm_mega<F>(a: &str, b: &str, sw_fast_masm_mega_prof: F) -> String
 where
     F: Fn(&MASM, &[Vec<byte>], f32, f32) -> (f32, uint, uint, uint, uint, String),
 {
-    let format_g3 = |d: f32| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let d64 = f64::from(d);
-        let exp = d64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d64:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     let ma = make_masm_aa(a);
     let pb = make_mega_profile_aa(b);
     let (score, loi, loj, _leni, _lenj, path) = sw_fast_masm_mega_prof(&ma, &pb, -3.0, -1.0);
@@ -154,40 +121,7 @@ where
     FSw: Fn(&str, &str, f32, f32) -> (f32, uint, uint, uint, uint, String),
     FMm: Fn(&MASM, &[Vec<byte>], f32, f32) -> (f32, uint, uint, uint, uint, String),
 {
-    let format_g3 = |d: f32| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let d64 = f64::from(d);
-        let exp = d64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d64:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     let mut brute = TestSwMmBruteState::default();
     clear_brute_l24(&mut brute);
 
@@ -257,40 +191,7 @@ where
     FSw: Fn(&str, &str, f32, f32) -> (f32, uint, uint, uint, uint, String),
     FMm: Fn(&MASM, &[Vec<byte>], f32, f32) -> (f32, uint, uint, uint, uint, String),
 {
-    let format_g3 = |d: f32| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let d64 = f64::from(d);
-        let exp = d64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d64:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     let mut brute = TestSwMmBruteState::default();
     clear_brute_l24(&mut brute);
     stats.n += 1;
@@ -367,40 +268,7 @@ pub fn test_path<F>(
 where
     F: Fn(uint, uint, &str, &str, uint, uint, &str) -> f32,
 {
-    let format_g3 = |d: f32| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let d64 = f64::from(d);
-        let exp = d64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d64:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     let la = a.len() as uint;
     let lb = b.len() as uint;
     let score = get_local_score(la, lb, a, b, pos_a, pos_b, path);

@@ -26,38 +26,7 @@ pub fn cmd_msaselfscore3(
     profile3_from_msa(&mut prof, &msa, subst_mx_letter, gap_open, &seq_weights);
     profile3_validate(&prof);
     let self_score = profile3_get_self_score(&prof);
-    let score_s = if self_score == 0.0 {
-        "0".to_string()
-    } else if !self_score.is_finite() {
-        self_score.to_string()
-    } else {
-        let score64 = f64::from(self_score);
-        let exp = score64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 5 {
-            let raw = format!("{score64:.4e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (4 - exp).max(0) as usize;
-            format!("{score64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let score_s = c_fmt_g(f64::from(self_score), 5);
     let log = format!(
         "MSASelfScore3={}, MSA={}\n",
         score_s,

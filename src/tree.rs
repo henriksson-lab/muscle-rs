@@ -109,42 +109,7 @@ pub fn tree_assert_are_neighbors(t: &Tree, node_index1: uint, node_index2: uint)
         let d12 = tree_get_edge_length(t, node_index1, node_index2);
         let d21 = tree_get_edge_length(t, node_index2, node_index1);
         if d12 != d21 {
-            let format_g3 = |d: f64| -> String {
-                if d == 0.0 {
-                    return "0".to_string();
-                }
-                if d.is_nan() {
-                    return if d.is_sign_negative() { "-nan" } else { "nan" }.to_string();
-                }
-                if d.is_infinite() {
-                    return if d < 0.0 { "-inf" } else { "inf" }.to_string();
-                }
-                let exp = d.abs().log10().floor() as i32;
-                let mut s = if exp < -4 || exp >= 3 {
-                    let raw = format!("{d:.2e}");
-                    let (mantissa, exponent) = raw.split_once('e').unwrap();
-                    let mut mantissa = mantissa
-                        .trim_end_matches('0')
-                        .trim_end_matches('.')
-                        .to_string();
-                    if mantissa == "-0" {
-                        mantissa = "0".to_string();
-                    }
-                    let exp_value = exponent.parse::<i32>().unwrap();
-                    let sign = if exp_value >= 0 { '+' } else { '-' };
-                    format!("{mantissa}e{sign}{:02}", exp_value.abs())
-                } else {
-                    let decimals = (2 - exp).max(0) as usize;
-                    format!("{d:.decimals$}")
-                };
-                if !s.contains('e') && !s.contains('E') {
-                    s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-                }
-                if s == "-0" {
-                    s = "0".to_string();
-                }
-                s
-            };
+            let format_g3 = |d: f64| -> String { c_fmt_g(d, 3) };
             die(&format!(
                 "Tree::AssertAreNeighbors, Edge length disagrees {node_index1}-{node_index2}={}, {node_index2}-{node_index1}={}",
                 format_g3(d12),
@@ -325,6 +290,8 @@ pub fn tree_create_rooted(t: &mut Tree) {
     t.has_height[0] = false;
     t.root_node_index = 0;
     t.rooted = true;
+    // C++ calls Validate() here.
+    tree_validate(t);
 }
 
 /// Resets `t` to a minimal unrooted tree of two leaves joined by an edge
@@ -344,6 +311,8 @@ pub fn tree_create_unrooted(t: &mut Tree, edge_length: f64) {
     t.has_edge_length1[0] = true;
     t.has_edge_length1[1] = true;
     t.rooted = false;
+    // C++ calls Validate() here.
+    tree_validate(t);
 }
 
 /// Sets the human-readable name of a leaf node.
@@ -835,6 +804,17 @@ pub fn tree_ladderize(t: &mut Tree, more_right: bool) -> uint {
             let right = t.neighbor3[i];
             t.neighbor2[i] = right;
             t.neighbor3[i] = left;
+            // Upstream bug (tree.cpp:879): C++ swaps only the neighbour
+            // slots, leaving parent->child edge lengths attached to the
+            // wrong child, so the next Tree::Copy()/Validate() dies with
+            // "Edge length disagrees" (e.g. -perm abc). Keep the edge
+            // lengths with their children.
+            let (l2, l3) = (t.edge_length2[i], t.edge_length3[i]);
+            t.edge_length2[i] = l3;
+            t.edge_length3[i] = l2;
+            let (h2, h3) = (t.has_edge_length2[i], t.has_edge_length3[i]);
+            t.has_edge_length2[i] = h3;
+            t.has_edge_length3[i] = h2;
         }
     }
     rotated_count
@@ -887,6 +867,8 @@ pub fn tree_unroot_by_deleting_root(t: &mut Tree) {
             t.neighbor3[node_index] -= 1;
         }
     }
+    // C++ calls Validate() here.
+    tree_validate(t);
 }
 
 /// Returns the parent node index of a leaf.
@@ -1158,6 +1140,8 @@ pub fn tree_copy(dst: &mut Tree, src: &Tree) {
     for i in 0..node_count {
         dst.names[i] = src.names[i].clone();
     }
+    // C++ calls Validate() here.
+    tree_validate(dst);
 }
 
 /// Serializes the tree to parallel (labels, parents, lengths) vectors.
@@ -1314,6 +1298,8 @@ pub fn tree_from_vectors(t: &mut Tree, labels: &[String], parents: &[uint], leng
     assert!(new_root_int_index != uint::MAX);
     t.rooted = true;
     t.root_node_index = leaf_count as uint + new_root_int_index;
+    // C++ calls Validate() here.
+    tree_validate(t);
 }
 
 /// Builds a rooted tree from MUSCLE's UPGMA-style `Left`, `Right`,
@@ -1363,6 +1349,8 @@ pub fn tree_create(
 
     t.rooted = true;
     t.root_node_index = root + leaf_count;
+    // C++ calls Validate() here.
+    tree_validate(t);
 }
 
 /// Returns a vector indexed by node giving the size of the subtree

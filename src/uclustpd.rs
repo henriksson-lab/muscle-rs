@@ -15,8 +15,6 @@ pub struct UClustPD {
     pub subset_index_to_dist: Vec<f64>,
 } // original: UClustPD (muscle/src/uclustpd.h)
 
-pub(crate) static UCLUST_PD_DP_MEMS: std::sync::Mutex<Vec<XDPMem>> =
-    std::sync::Mutex::new(Vec::new());
 thread_local! {
     static UCLUST_PD_THREAD_DP_MEM: std::cell::RefCell<XDPMem> =
         std::cell::RefCell::new(XDPMem::default());
@@ -24,24 +22,11 @@ thread_local! {
 
 // One Rust stub per C++ function found by code-complexity-comparator.
 
-fn uclust_pd_ensure_dp_mems(mems: &mut Vec<XDPMem>) {
-    if mems.is_empty() {
-        let n = get_requested_thread_count();
-        assert!(n > 0);
-        for _i in 0..n {
-            mems.push(XDPMem::default());
-        }
-    }
-}
-
 /// Return the per-thread DP scratch memory, initializing the pool on first use.
 #[track_caller]
 pub fn get_dp_mem_l17() -> XDPMem {
-    let mut mems = UCLUST_PD_DP_MEMS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    uclust_pd_ensure_dp_mems(&mut mems);
-    let thread_index = get_thread_index();
-    assert!(thread_index < mems.len() as uint);
-    mems[thread_index as usize].clone()
+    // Same per-thread storage as `with_dp_mem_l17` (C++ indexes by thread).
+    UCLUST_PD_THREAD_DP_MEM.with(|mem| mem.borrow().clone())
 }
 
 /// Run `f` with the per-thread DP scratch memory used by C++ `GetDPMem`.
@@ -208,39 +193,7 @@ where
     uc.subset_index_to_centroid_index
         .resize(subset_size as usize, uint::MAX);
     uc.subset_index_to_dist.resize(subset_size as usize, 0.0);
-    let format_g3 = |d: f64| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let exp = d.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{d:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{d:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g3 = |d: f64| -> String { c_fmt_g(d, 3) };
     let mut iter = 0;
     let mut out = String::new();
     loop {
@@ -508,6 +461,10 @@ where
 {
     let mut input = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut input, input_file_name, true);
+    // C++ divides by zero in GuessIsNucleo on an empty file.
+    if input.seqs.is_empty() {
+        die(&format!("No sequences in {input_file_name}"));
+    }
 
     let is_nucleo = multi_sequence_guess_is_nucleo(&input);
     set_alpha_l209(if is_nucleo {

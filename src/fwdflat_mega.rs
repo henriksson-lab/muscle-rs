@@ -8,7 +8,9 @@ pub fn mega_calc_fwd_flat_mega(profile_x: &[Vec<byte>], profile_y: &[Vec<byte>],
     let lx = profile_x.len() as uint;
     let ly = profile_y.len() as uint;
     if f64::from(lx) * f64::from(ly) * 5.0 + 100.0 > f64::from(i32::MAX) {
-        panic!("HMM overflow, sequence lengths {lx}, {ly} (max ~21k)");
+        die(&format!(
+            "HMM overflow, sequence lengths {lx}, {ly} (max ~21k)"
+        ));
     }
     assert!(lx > 0 && ly > 0);
     assert!(flat.len() >= get_fb_size(lx, ly) as usize);

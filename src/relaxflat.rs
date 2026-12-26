@@ -9,7 +9,7 @@ pub fn relax_flat_xz_zy(xz: &MySparseMx, zy: &MySparseMx, weight_z: f32, post: &
     let lz = xz.ly;
     let ly = zy.ly;
     assert_eq!(zy.lx, lz);
-    assert!(post.len() >= (lx * ly) as usize);
+    assert!(post.len() >= lx as usize * ly as usize);
     assert!(xz.offsets.len() > lx as usize);
     assert!(zy.offsets.len() > lz as usize);
 
@@ -43,7 +43,7 @@ pub fn relax_flat_zx_zy(zx: &MySparseMx, zy: &MySparseMx, weight_z: f32, post: &
     let lx = zx.ly;
     let ly = zy.ly;
     assert_eq!(zy.lx, lz);
-    assert!(post.len() >= (lx * ly) as usize);
+    assert!(post.len() >= lx as usize * ly as usize);
     assert!(zx.offsets.len() > lz as usize);
     assert!(zy.offsets.len() > lz as usize);
 
@@ -79,7 +79,7 @@ pub fn relax_flat_xz_yz(xz: &MySparseMx, yz: &MySparseMx, weight_z: f32, post: &
     let lz = xz.ly;
     let ly = yz.lx;
     assert_eq!(yz.ly, lz);
-    assert!(post.len() >= (lx * ly) as usize);
+    assert!(post.len() >= lx as usize * ly as usize);
     assert!(xz.offsets.len() > lx as usize);
 
     let xz_vec = xz.value_vec.as_slice();

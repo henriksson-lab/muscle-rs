@@ -489,7 +489,7 @@ pub struct MuscleCli {
 
 /// C `printf("%.3g")`, for `ProgressLog("%s Q=%.3g, TC=%.3g\n", ...)`.
 fn format_percent_g3(v: f64) -> String {
-    format_c_g(v, 3)
+    c_fmt_g(v, 3)
 }
 
 /// C++ `ProgressLog(text)`: stderr (unless `-quiet`) and the `-log` file.
@@ -844,6 +844,9 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
         "uclust" => &["output", "minea"],
         "super4" => &[
             "output",
+            "nt",
+            "amino",
+            "threads",
             "perm",
             "mega",
             "paircount",
@@ -855,6 +858,9 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
         ],
         "super5" => &[
             "output",
+            "nt",
+            "amino",
+            "threads",
             "perm",
             "perturb",
             "super5_minea1",
@@ -926,7 +932,7 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
         "strip_gappy_rows" => &["output", "max_gap_fract"],
         "trimtoref" => &["ref", "output"],
         "trimtoref_efa" => &["ref", "output"],
-        "usorter" => &["input"],
+        "usorter" => &["db"],
         "transaln" => &["ref", "output"],
         "transalnref" => &["input2", "label", "output"],
         "hmmdump" => &["nt", "s_is", "s_il", "m_is", "m_il", "is_is", "il_il"],
@@ -1436,6 +1442,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
         let perm = cli.perm.as_deref().map(str_to_treeperm);
         let (_mpc, _files, log) = cmd_align(
             input_file_name,
+            cli.mega,
             cli.output.as_deref().unwrap_or(""),
             cli.minsuper,
             cli.consiters,
@@ -1484,7 +1491,14 @@ pub fn main_with_args(raw_args: Vec<String>) {
                 let (_s5, files, log) = cmd_super5(
                     input_file_name,
                     cli.output.as_deref().unwrap_or(""),
-                    None,
+                    // C++ super5.cpp: -nt / -amino override GuessIsNucleo.
+                    if cli.nt {
+                        Some(true)
+                    } else if cli.amino {
+                        Some(false)
+                    } else {
+                        None
+                    },
                     perm,
                     cli.perturb,
                     cli.super5_minea1,
@@ -2253,7 +2267,13 @@ pub fn main_with_args(raw_args: Vec<String>) {
         let (_s4, log) = cmd_super4(
             input_file_name,
             cli.output.as_deref().unwrap_or(""),
-            None,
+            if cli.nt {
+                Some(true)
+            } else if cli.amino {
+                Some(false)
+            } else {
+                None
+            },
             perm,
             cli.mega,
             |s4, input_seqs, tree_perm| {
@@ -2345,7 +2365,13 @@ pub fn main_with_args(raw_args: Vec<String>) {
         let (_s5, _files, log) = cmd_super5(
             input_file_name,
             cli.output.as_deref().unwrap_or(""),
-            None,
+            if cli.nt {
+                Some(true)
+            } else if cli.amino {
+                Some(false)
+            } else {
+                None
+            },
             perm,
             cli.perturb,
             cli.super5_minea1,
@@ -2975,8 +3001,8 @@ pub fn main_with_args(raw_args: Vec<String>) {
         );
         String::new()
     } else if let Some(query_file_name) = &cli.usorter {
-        // C++ usorter.cpp writes this text with Log() only.
-        log_out(cmd_usorter(query_file_name, cli.input.as_deref().unwrap_or("")))
+        // C++ usorter.cpp: DB file is opt(db); the text goes to Log() only.
+        log_out(cmd_usorter(query_file_name, cli.db.as_deref().unwrap_or("")))
     } else if let Some(input_file_name) = &cli.transaln {
         let (_ta, _extended) = cmd_transaln(
             input_file_name,
@@ -3025,7 +3051,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
     } else if cli.build_guide_tree.is_some() {
         cmd_build_guide_tree()
     } else if cli.test.is_some() {
-        cmd_test_l4()
+        // C++ cmd_test is enumpaths.cpp (paths go to the log only).
+        let _ = cmd_test_l117();
+        String::new()
     } else if cli.test_mega.is_some() {
         cmd_test_mega()
     } else if let Some(iter_count) = &cli.test_sw_aa {

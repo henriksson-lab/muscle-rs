@@ -10,7 +10,7 @@ fn zeroed_vec<T: Default + Clone>(len: usize) -> Vec<T> {
 /// Element count for the forward/backward matrix: `(LX+1)*(LY+1)*HMMSTATE_COUNT`.
 #[track_caller]
 pub fn get_fb_size(lx: uint, ly: uint) -> uint64 {
-    uint64::from(lx + 1) * uint64::from(ly + 1) * HMMSTATE_COUNT
+    (uint64::from(lx) + 1) * (uint64::from(ly) + 1) * HMMSTATE_COUNT
 }
 
 /// Element count for a posterior matrix: `LX*LY`.

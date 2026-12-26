@@ -75,7 +75,7 @@ pub fn mega_get_gsi_by_label(label: &str) -> uint {
     *mega
         .label_to_idx
         .get(label)
-        .unwrap_or_else(|| panic!("Mega::GetGSIByLabel({label})"))
+        .unwrap_or_else(|| die(&format!("Mega::GetGSIByLabel({label})")))
 }
 
 /// Return the label of the profile at the given global sequence index.
@@ -103,7 +103,8 @@ pub fn mega_get_profile_by_label(label: &str) -> Vec<Vec<byte>> {
     let idx = *mega
         .label_to_idx
         .get(label)
-        .unwrap_or_else(|| panic!("Mega::GetProfileByLabel({label})")) as usize;
+        .unwrap_or_else(|| die(&format!("Mega::GetProfileByLabel({label})")))
+        as usize;
     assert!(idx < mega.profiles.len());
     mega.profiles[idx].clone()
 }
@@ -113,35 +114,22 @@ pub fn mega_with_profiles_by_label<R, F>(label_x: &str, label_y: &str, f: F) -> 
 where
     F: FnOnce(&[Vec<byte>], &[Vec<byte>]) -> R,
 {
-    let (profile_x_addr, profile_y_addr) = {
+    // Clone both profiles under the lock (O(L), negligible next to the O(LX*LY)
+    // DP that `f` runs) so `f` never sees state that a reload could free.
+    let (profile_x, profile_y) = {
         let mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let idx_x = *mega
-            .label_to_idx
-            .get(label_x)
-            .unwrap_or_else(|| panic!("Mega::GetProfileByLabel({label_x})"))
-            as usize;
-        let idx_y = *mega
-            .label_to_idx
-            .get(label_y)
-            .unwrap_or_else(|| panic!("Mega::GetProfileByLabel({label_y})"))
-            as usize;
-        assert!(idx_x < mega.profiles.len());
-        assert!(idx_y < mega.profiles.len());
-        (
-            &mega.profiles[idx_x] as *const Vec<Vec<byte>> as usize,
-            &mega.profiles[idx_y] as *const Vec<Vec<byte>> as usize,
-        )
+        let get = |label: &str| -> Vec<Vec<byte>> {
+            let idx = *mega
+                .label_to_idx
+                .get(label)
+                .unwrap_or_else(|| die(&format!("Mega::GetProfileByLabel({label})")))
+                as usize;
+            assert!(idx < mega.profiles.len());
+            mega.profiles[idx].clone()
+        };
+        (get(label_x), get(label_y))
     };
-    // SAFETY: Mega profile storage is process-global and treated as immutable
-    // after `mega_from_file` publishes a fully parsed state. This avoids cloning
-    // large profiles for each posterior pair while preserving the C++ global
-    // profile-table access shape. Callers must not reload Mega concurrently.
-    unsafe {
-        f(
-            &*(profile_x_addr as *const Vec<Vec<byte>>),
-            &*(profile_y_addr as *const Vec<Vec<byte>>),
-        )
-    }
+    f(&profile_x, &profile_y)
 }
 
 /// Look up a Mega profile by ungapped sequence, optionally panicking when missing.
@@ -151,7 +139,7 @@ pub fn mega_get_profile_by_seq(seq: &str, fail_on_error: bool) -> Option<Vec<Vec
     let Some(idx) = mega.seq_to_idx.get(seq) else {
         if fail_on_error {
             let prefix: String = seq.chars().take(16).collect();
-            panic!("Mega::GetProfileBySeq({prefix}...)");
+            die(&format!("Mega::GetProfileBySeq({prefix:>16}...)"));
         }
         return None;
     };
@@ -176,7 +164,9 @@ pub fn mega_get_scoring_snapshot() -> MegaScoringSnapshot {
 pub fn mega_get_next_line() -> String {
     let mut mega = MEGA_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let idx = mega.next_line_nr as usize;
-    assert!(idx < mega.lines.len());
+    if idx >= mega.lines.len() {
+        die(&format!("Unexpected end of mega file {}", mega.file_name));
+    }
     mega.next_line_nr += 1;
     mega.lines[idx].clone()
 }
@@ -187,12 +177,12 @@ pub fn mega_get_next_fields(expected_nr_fields: uint) -> Vec<String> {
     let line = mega_get_next_line();
     let fields = split(&line, '\t');
     if expected_nr_fields != uint::MAX && fields.len() != expected_nr_fields as usize {
-        panic!(
+        die(&format!(
             "Expected {} fields got {} in '{}'",
             expected_nr_fields,
             fields.len(),
             line
-        );
+        ));
     }
     fields
 }
@@ -238,6 +228,25 @@ pub fn mega_calc_marginal_freqs(freqs_mx: &[Vec<f32>]) -> Vec<f32> {
     marginal_freqs
 }
 
+/// Read `file_name` as C++ ReadLineStdioFile(string) does: split on '\n',
+/// drop every '\r', keep a final unterminated line. Bytes, not UTF-8.
+fn mega_read_lines(file_name: &str) -> Vec<String> {
+    let bytes = std::fs::read(file_name)
+        .unwrap_or_else(|e| die(&format!("Cannot open {}, {}", file_name, errno_msg(&e))));
+    let mut lines: Vec<String> = bytes
+        .split(|&b| b == b'\n')
+        .map(|line| {
+            let line: Vec<u8> = line.iter().copied().filter(|&b| b != b'\r').collect();
+            String::from_utf8_lossy(&line).into_owned()
+        })
+        .collect();
+    // A final piece with no characters means the file ended at a newline.
+    if lines.last().is_some_and(|l| l.is_empty()) {
+        lines.pop();
+    }
+    lines
+}
+
 /// Load the global Mega state (features, weights, profiles, log-odds matrices) from a file.
 #[track_caller]
 pub fn mega_from_file(file_name: &str) {
@@ -254,33 +263,37 @@ pub fn mega_from_file(file_name: &str) {
     let mut local = MegaState {
         loaded: true,
         file_name: file_name.to_string(),
-        lines: std::fs::read_to_string(file_name)
-            .unwrap_or_else(|e| panic!("OpenStdioFile({file_name}): {e}"))
-            .lines()
-            .map(|line| line.to_string())
-            .collect(),
+        lines: mega_read_lines(file_name),
         ..MegaState::default()
     };
 
     let get_next_fields = |mega: &mut MegaState, expected_nr_fields: uint| -> Vec<String> {
         let idx = mega.next_line_nr as usize;
-        assert!(idx < mega.lines.len());
+        if idx >= mega.lines.len() {
+            die(&format!("Unexpected end of mega file {file_name}"));
+        }
         mega.next_line_nr += 1;
         let line = mega.lines[idx].clone();
         let fields = split(&line, '\t');
         if expected_nr_fields != uint::MAX && fields.len() != expected_nr_fields as usize {
-            panic!(
+            die(&format!(
                 "Expected {} fields got {} in '{}'",
                 expected_nr_fields,
                 fields.len(),
                 line
-            );
+            ));
         }
         fields
     };
+    // C++ uses asserta for these structural checks; report them via die().
+    let check = |ok: bool, what: &str| {
+        if !ok {
+            die(&format!("Invalid mega file {file_name}, {what}"));
+        }
+    };
 
     let flds = get_next_fields(&mut local, 5);
-    assert_eq!(flds[0], "mega");
+    check(flds[0] == "mega", "expected 'mega' header");
     let feature_count = str_to_uint_l1278(&flds[1], false);
     let profile_count = str_to_uint_l1278(&flds[2], false);
     local.feature_count = feature_count;
@@ -298,7 +311,10 @@ pub fn mega_from_file(file_name: &str) {
 
     for feature_idx in 0..feature_count {
         let flds = get_next_fields(&mut local, 4);
-        assert_eq!(str_to_uint_l1278(&flds[0], false), feature_idx);
+        check(
+            str_to_uint_l1278(&flds[0], false) == feature_idx,
+            "bad feature index",
+        );
         let feature_name = flds[1].clone();
         let alpha_size = str_to_uint_l1278(&flds[2], false);
         let weight = str_to_float_l1204(&flds[3], false) as f32;
@@ -307,7 +323,7 @@ pub fn mega_from_file(file_name: &str) {
         local.weights.push(weight);
 
         let flds = get_next_fields(&mut local, alpha_size + 1);
-        assert_eq!(flds[0], "freqs");
+        check(flds[0] == "freqs", "expected 'freqs'");
         let mut log_probs = Vec::new();
         for letter in 0..alpha_size as usize {
             let mut prob = str_to_float_l1204(&flds[letter + 1], false) as f32;
@@ -321,7 +337,10 @@ pub fn mega_from_file(file_name: &str) {
         let mut log_prob_mx = vec![vec![0.0_f32; alpha_size as usize]; alpha_size as usize];
         for letter1 in 0..alpha_size {
             let flds = get_next_fields(&mut local, letter1 + 2);
-            assert_eq!(str_to_uint_l1278(&flds[0], false), letter1);
+            check(
+                str_to_uint_l1278(&flds[0], false) == letter1,
+                "bad letter index",
+            );
             for letter2 in 0..=letter1 {
                 let mut prob = str_to_float_l1204(&flds[letter2 as usize + 1], false) as f32;
                 if prob < 1e-6 {
@@ -335,14 +354,19 @@ pub fn mega_from_file(file_name: &str) {
         local.log_prob_mx_vec[feature_idx as usize] = log_prob_mx;
 
         let flds = get_next_fields(&mut local, 1);
-        assert_eq!(flds[0], "logoddsmx");
+        check(flds[0] == "logoddsmx", "expected 'logoddsmx'");
         let mut log_odds_mx = vec![vec![0.0_f32; alpha_size as usize]; alpha_size as usize];
         for letter1 in 0..alpha_size {
             let flds = get_next_fields(&mut local, letter1 + 3);
-            assert_eq!(str_to_uint_l1278(&flds[0], false), letter1);
+            check(
+                str_to_uint_l1278(&flds[0], false) == letter1,
+                "bad letter index",
+            );
             let letter_str = &flds[1];
-            assert_eq!(letter_str.len(), 1);
-            assert!(letter_str.as_bytes()[0].is_ascii_alphabetic());
+            check(
+                letter_str.len() == 1 && letter_str.as_bytes()[0].is_ascii_alphabetic(),
+                "bad letter",
+            );
             for letter2 in 0..=letter1 {
                 let score = str_to_float_l1204(&flds[letter2 as usize + 2], false) as f32;
                 log_odds_mx[letter1 as usize][letter2 as usize] = score;
@@ -357,8 +381,11 @@ pub fn mega_from_file(file_name: &str) {
 
     for profile_idx in 0..profile_count {
         let flds = get_next_fields(&mut local, 4);
-        assert_eq!(flds[0], "chain");
-        assert_eq!(str_to_uint_l1278(&flds[1], false), profile_idx);
+        check(flds[0] == "chain", "expected 'chain'");
+        check(
+            str_to_uint_l1278(&flds[1], false) == profile_idx,
+            "bad chain index",
+        );
         let label = flds[2].clone();
         if local.label_to_idx.contains_key(&label) {
             die(&format!("Duplicate label in mega file >{label}"));
@@ -366,14 +393,26 @@ pub fn mega_from_file(file_name: &str) {
         local.label_to_idx.insert(label.clone(), profile_idx);
         local.labels.push(label);
         let l = str_to_uint_l1278(&flds[3], false);
+        if l == 0 {
+            die(&format!(
+                "Empty sequence in mega file >{}",
+                local.labels[profile_idx as usize]
+            ));
+        }
         let mut profile = vec![Vec::<byte>::new(); l as usize];
         let mut s = String::new();
         for pos in 0..l {
             let flds = get_next_fields(&mut local, 3);
-            assert_eq!(str_to_uint_l1278(&flds[0], false), profile_idx);
-            assert_eq!(str_to_uint_l1278(&flds[1], false), pos);
+            check(
+                str_to_uint_l1278(&flds[0], false) == profile_idx,
+                "bad chain index",
+            );
+            check(str_to_uint_l1278(&flds[1], false) == pos, "bad position");
             let syms = flds[2].as_bytes();
-            assert_eq!(syms.len(), feature_count as usize);
+            check(
+                syms.len() == feature_count as usize,
+                "symbol count != feature count",
+            );
             for feature_idx in 0..feature_count {
                 let sym = syms[feature_idx as usize];
                 if feature_idx == 0 {
@@ -403,11 +442,24 @@ pub fn mega_from_file(file_name: &str) {
                     if letter >= 20 {
                         letter = 0;
                     }
+                    // Every letter must index this feature's tables (C++ reads
+                    // out of bounds in GetInsScore/GetMatchScore otherwise).
+                    if letter >= local.alpha_sizes[0] {
+                        die(&format!(
+                            "Invalid mega file {}, symbol '{}' out of range for feature 0 >{}",
+                            file_name, sym as char, local.labels[profile_idx as usize]
+                        ));
+                    }
                     profile[pos as usize].push(letter as byte);
                     s.push(sym as char);
                 } else {
-                    let letter = uint::from(sym - b'A');
-                    assert!(letter < 16);
+                    let letter = uint::from(sym.wrapping_sub(b'A'));
+                    if letter >= 16 || letter >= local.alpha_sizes[feature_idx as usize] {
+                        die(&format!(
+                            "Invalid mega file {}, symbol '{}' out of range for feature {} >{}",
+                            file_name, sym as char, feature_idx, local.labels[profile_idx as usize]
+                        ));
+                    }
                     profile[pos as usize].push(letter as byte);
                 }
             }
@@ -635,38 +687,7 @@ pub fn mega_log_feature_params(idx: uint) -> String {
     };
     let mut out = String::new();
     out.push('\n');
-    let weight_s = if weight == 0.0 {
-        "0".to_string()
-    } else if !weight.is_finite() {
-        weight.to_string()
-    } else {
-        let weight64 = f64::from(weight);
-        let exp = weight64.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 3 {
-            let raw = format!("{weight64:.2e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (2 - exp).max(0) as usize;
-            format!("{weight64:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let weight_s = c_fmt_g(f64::from(weight), 3);
     out.push_str(&format!("Feature {name}, weight {weight_s}\n"));
     log(&out);
     out.push_str(&mega_log_vec(&name, &probs));
@@ -683,7 +704,7 @@ pub fn mega_get_aa_feature_idx() -> uint {
             return feature_idx as uint;
         }
     }
-    panic!("Mega::GetAAFeatureIdx(), not found");
+    die("Mega::GetAAFeatureIdx(), not found");
 }
 
 /// Initialise the global Mega state from an MSA using only the AA feature and BLOSUM62.

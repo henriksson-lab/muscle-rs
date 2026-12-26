@@ -24,11 +24,11 @@ where
 /// C++-style parallel consistency pass for the standard `mpc_flat_cons_pair`
 /// implementation.
 ///
-/// The hot path intentionally uses raw pointers below to mirror the original
-/// OpenMP shape: each worker reads stable current-posterior/input state and
-/// writes exactly one disjoint `sparse_posts2[pair_index]` slot. Replacing this
-/// with channel/staging commits is safer-looking but measurably changes the
-/// synchronization and allocation profile of a performance-critical pass.
+/// Mirrors the OpenMP static schedule: each worker owns a contiguous range of
+/// pair indexes, reads only the shared current-posterior/input state and
+/// writes its own disjoint chunk of `sparse_posts2`. As in C++
+/// (consflat.cpp Lock/Unlock), the progress counter and progress_step call
+/// are serialized under one lock.
 #[track_caller]
 pub fn mpc_flat_cons_iter_parallel_pairs(mpc: &mut MPCFlat, _iter: uint) {
     let pair_count = mpc.pairs.len() as uint;
@@ -40,43 +40,43 @@ pub fn mpc_flat_cons_iter_parallel_pairs(mpc: &mut MPCFlat, _iter: uint) {
             mpc_flat_cons_pair(mpc, pair_index);
         }
     } else {
-        let pair_counter = std::sync::atomic::AtomicU32::new(0);
+        let progress_counter = std::sync::Mutex::new(0u32);
         let progress_msg = format!("Consistency ({}/{})", _iter + 1, mpc.consistency_iter_count);
-        let mpc_addr = mpc as *mut MPCFlat as usize;
-        let sparse_posts2_addr = mpc.sparse_posts2.as_mut_ptr() as usize;
+        let mut posts2 = std::mem::take(&mut mpc.sparse_posts2);
+        if posts2.len() < pair_count as usize {
+            posts2.resize(pair_count as usize, None);
+        }
+        let mpc_ref: &MPCFlat = mpc;
         std::thread::scope(|scope| {
-            let pair_counter = &pair_counter;
+            let progress_counter = &progress_counter;
             let progress_msg = &progress_msg;
+            let mut rest: &mut [Option<MySparseMx>] = &mut posts2[..pair_count as usize];
             for thread_index in 0..thread_count {
                 let start = (pair_count * thread_index) / thread_count;
                 let end = (pair_count * (thread_index + 1)) / thread_count;
+                let (chunk, tail) = std::mem::take(&mut rest).split_at_mut((end - start) as usize);
+                rest = tail;
                 scope.spawn(move || {
                     let mut scratch = ConsPairScratch::default();
-                    for pair_index in start..end {
-                        let progress_index =
-                            pair_counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                        let _ = progress_step(progress_index, pair_count, progress_msg);
-                        // SAFETY: This mirrors the C++ OpenMP-style consistency
-                        // pass. Workers read only the current sparse_posts1/input
-                        // state and each writes exactly one disjoint
-                        // sparse_posts2[pair_index] slot. The vectors are not
-                        // resized until all scoped workers have joined.
-                        unsafe {
-                            let mpc_ptr = mpc_addr as *mut MPCFlat;
-                            let result = mpc_flat_cons_pair_result_with_scratch(
-                                &*mpc_ptr,
-                                pair_index,
-                                &mut scratch,
-                            );
-                            let slot = (sparse_posts2_addr as *mut Option<MySparseMx>)
-                                .add(pair_index as usize);
-                            let old = std::ptr::replace(slot, Some(result));
-                            drop(old);
+                    for (offset, slot) in chunk.iter_mut().enumerate() {
+                        let pair_index = start + offset as uint;
+                        {
+                            let mut counter = progress_counter
+                                .lock()
+                                .unwrap_or_else(std::sync::PoisonError::into_inner);
+                            let _ = progress_step(*counter, pair_count, progress_msg);
+                            *counter += 1;
                         }
+                        *slot = Some(mpc_flat_cons_pair_result_with_scratch(
+                            mpc_ref,
+                            pair_index,
+                            &mut scratch,
+                        ));
                     }
                 });
             }
         });
+        mpc.sparse_posts2 = posts2;
     }
 
     std::mem::swap(&mut mpc.sparse_posts1, &mut mpc.sparse_posts2);

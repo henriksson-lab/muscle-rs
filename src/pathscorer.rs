@@ -19,22 +19,12 @@ impl Default for PathScorer {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct PathScorerMASMMega {
+#[derive(Clone, Debug, Default)]
+pub struct PathScorerMASMMega<'a> {
     pub base: PathScorer,
-    pub masm: *const MASM,
-    pub mega_profile: *const [Vec<byte>],
+    pub masm: Option<&'a MASM>,
+    pub mega_profile: Option<&'a [Vec<byte>]>,
 } // original: PathScorer_MASM_Mega (muscle/src/pathscorer.h)
-
-impl Default for PathScorerMASMMega {
-    fn default() -> Self {
-        Self {
-            base: PathScorer::default(),
-            masm: std::ptr::null(),
-            mega_profile: std::ptr::slice_from_raw_parts(std::ptr::null(), 0),
-        }
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct PathScorerAABLOSUM62 {
@@ -144,29 +134,26 @@ where
 
 /// Initialises the MASM-vs-mega-profile scorer with the given MASM and profile columns.
 #[track_caller]
-pub fn path_scorer_masm_mega_init(ps: &mut PathScorerMASMMega, ma: &MASM, pb: &[Vec<byte>]) {
-    ps.masm = ma as *const MASM;
-    ps.mega_profile = pb as *const [Vec<byte>];
+pub fn path_scorer_masm_mega_init<'a>(
+    ps: &mut PathScorerMASMMega<'a>,
+    ma: &'a MASM,
+    pb: &'a [Vec<byte>],
+) {
+    ps.masm = Some(ma);
+    ps.mega_profile = Some(pb);
     ps.base.la = ma.col_count;
     ps.base.lb = pb.len() as uint;
 }
 
 #[track_caller]
-fn path_scorer_masm_mega_get_masm(ps: &PathScorerMASMMega) -> &MASM {
-    assert!(!ps.masm.is_null(), "PathScorer_MASM_Mega m_MASM is null");
-    // C++ stores a raw MASM pointer. Rust mirrors that lifecycle here; callers
-    // must keep the MASM alive and must not mutate it concurrently.
-    unsafe { &*ps.masm }
+fn path_scorer_masm_mega_get_masm<'a>(ps: &PathScorerMASMMega<'a>) -> &'a MASM {
+    ps.masm.expect("PathScorer_MASM_Mega m_MASM is null")
 }
 
 #[track_caller]
-fn path_scorer_masm_mega_get_profile(ps: &PathScorerMASMMega) -> &[Vec<byte>] {
-    assert!(
-        !ps.mega_profile.is_null(),
-        "PathScorer_MASM_Mega m_MegaProfile is null"
-    );
-    // C++ stores a pointer to the caller-owned profile vector.
-    unsafe { &*ps.mega_profile }
+fn path_scorer_masm_mega_get_profile<'a>(ps: &PathScorerMASMMega<'a>) -> &'a [Vec<byte>] {
+    ps.mega_profile
+        .expect("PathScorer_MASM_Mega m_MegaProfile is null")
 }
 
 /// Returns the M-state match score for `(pos_a, pos_b)` (MASM column vs mega profile position).

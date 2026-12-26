@@ -103,7 +103,18 @@ impl CppMxRaw {
         let Some(buffer) = &self.buffer else {
             panic!("CppMxRaw row pointer requested before allocation");
         };
-        unsafe { *buffer.as_ptr().cast::<*mut byte>().add(row as usize) }
+        // `base` is public, so check against the real allocation too.
+        let ptr_size = std::mem::size_of::<*mut byte>();
+        assert!((row as usize + 1) * ptr_size <= buffer.len());
+        // SAFETY: in bounds (checked above); the row-pointer table is at the
+        // start of the pointer-aligned allocation written by cpp_alloc_data.
+        unsafe {
+            buffer
+                .as_ptr()
+                .cast::<*mut byte>()
+                .add(row as usize)
+                .read_unaligned()
+        }
     }
 
     #[track_caller]
@@ -111,7 +122,9 @@ impl CppMxRaw {
         assert!(row < self.base.row_count);
         assert!(col < self.base.col_count);
         let row_ptr = self.row_ptr_value(row);
-        unsafe { row_ptr.add(col as usize * self.type_size as usize) }
+        // wrapping_add: computing the pointer is safe; dereferencing it is
+        // the caller's (unsafe) responsibility.
+        row_ptr.wrapping_add(col as usize * self.type_size as usize)
     }
 
     #[track_caller]
@@ -246,39 +259,7 @@ pub fn cpp_mx_base_alloc<M: CppMxBaseVirtual>(
 
 /// Parses `s` as a float, takes its natural log, and formats the result for matrix display.
 pub fn logize_str(s: &str) -> String {
-    let format_g4 = |d: f64| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let exp = d.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 4 {
-            let raw = format!("{d:.3e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (3 - exp).max(0) as usize;
-            format!("{d:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g4 = |d: f64| -> String { c_fmt_g(d, 4) };
     let f = (s.parse::<f64>().unwrap_or(0.0).ln()) as f32;
     if f == -8e8_f32 {
         format!("{:>12.12}", "?")
@@ -295,39 +276,7 @@ pub fn logize_str(s: &str) -> String {
 
 /// Parses `s` as a float, exponentiates it, and formats the result for matrix display.
 pub fn expize_str(s: &str) -> String {
-    let format_g4 = |d: f64| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let exp = d.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 4 {
-            let raw = format!("{d:.3e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (3 - exp).max(0) as usize;
-            format!("{d:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g4 = |d: f64| -> String { c_fmt_g(d, 4) };
     let f = (s.parse::<f64>().unwrap_or(0.0).exp()) as f32;
     if f == -8e8_f32 {
         format!("{:>12.12}", "?")
@@ -395,39 +344,7 @@ pub fn mx_base_alloc(mx: &mut MxBase, row_count: uint, col_count: uint, name: &s
 #[track_caller]
 pub fn mx_base_log_me(mx: &MxBase, with_data: bool, opts: i32) -> String {
     let get_as_str = |i: uint, j: uint| -> String {
-        let format_g4 = |d: f64| -> String {
-            if d == 0.0 {
-                return "0".to_string();
-            }
-            if !d.is_finite() {
-                return d.to_string();
-            }
-            let exp = d.abs().log10().floor() as i32;
-            let mut s = if exp < -4 || exp >= 4 {
-                let raw = format!("{d:.3e}");
-                let (mantissa, exponent) = raw.split_once('e').unwrap();
-                let mut mantissa = mantissa
-                    .trim_end_matches('0')
-                    .trim_end_matches('.')
-                    .to_string();
-                if mantissa == "-0" {
-                    mantissa = "0".to_string();
-                }
-                let exp_value = exponent.parse::<i32>().unwrap();
-                let sign = if exp_value >= 0 { '+' } else { '-' };
-                format!("{mantissa}e{sign}{:02}", exp_value.abs())
-            } else {
-                let decimals = (3 - exp).max(0) as usize;
-                format!("{d:.decimals$}")
-            };
-            if !s.contains('e') && !s.contains('E') {
-                s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-            }
-            if s == "-0" {
-                s = "0".to_string();
-            }
-            s
-        };
+        let format_g4 = |d: f64| -> String { c_fmt_g(d, 4) };
         let f = mx.data[i as usize][j as usize];
         if f == UNINIT {
             format!("{:>12.12}", "?")

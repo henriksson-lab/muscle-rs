@@ -58,10 +58,17 @@ pub fn cmd_shrub(input_file_name: &str, n: Option<uint>) -> (Vec<uint>, Tree, St
         out.push_str(s);
     };
     emit(&tree_log_me(&t));
-    assert!(t.rooted);
+    if !t.rooted {
+        die("Tree must be rooted");
+    }
 
-    let shrub_lcas = get_shrubs(&t, n.unwrap_or(32));
+    let n = n.unwrap_or(32);
+    let shrub_lcas = get_shrubs(&t, n);
     let shrub_count = shrub_lcas.len() as uint;
+    // C++ goes on to PruneTree with a single shrub and crashes (bus error).
+    if shrub_count < 2 {
+        die(&format!("Tree has <= {n} leaves, cannot split into shrubs"));
+    }
     for i in 0..shrub_count {
         let lca = shrub_lcas[i as usize];
         let labels = tree_get_subtree_leaf_labels(&t, lca);

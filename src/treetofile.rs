@@ -51,42 +51,7 @@ pub fn tree_to_file_l22(t: &Tree, file: &mut TextFile) {
 #[track_caller]
 pub fn tree_to_file_node_unrooted(t: &Tree, file: &mut TextFile, node_index: uint, parent: uint) {
     assert!(!t.rooted);
-    let format_g = |d: f64| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if d.is_nan() {
-            return if d.is_sign_negative() { "-nan" } else { "nan" }.to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let exp = d.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 6 {
-            let raw = format!("{d:.5e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (5 - exp).max(0) as usize;
-            format!("{d:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g = |d: f64| -> String { c_fmt_g(d, 6) };
 
     let i = node_index as usize;
     let neighbor_count = (t.neighbor1[i] != NULL_NEIGHBOR) as uint
@@ -132,42 +97,7 @@ pub fn tree_to_file_node_unrooted(t: &Tree, file: &mut TextFile, node_index: uin
 #[track_caller]
 pub fn tree_to_file_node_rooted(t: &Tree, file: &mut TextFile, node_index: uint) {
     assert!(t.rooted);
-    let format_g = |d: f64| -> String {
-        if d == 0.0 {
-            return "0".to_string();
-        }
-        if d.is_nan() {
-            return if d.is_sign_negative() { "-nan" } else { "nan" }.to_string();
-        }
-        if !d.is_finite() {
-            return d.to_string();
-        }
-        let exp = d.abs().log10().floor() as i32;
-        let mut s = if exp < -4 || exp >= 6 {
-            let raw = format!("{d:.5e}");
-            let (mantissa, exponent) = raw.split_once('e').unwrap();
-            let mut mantissa = mantissa
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_string();
-            if mantissa == "-0" {
-                mantissa = "0".to_string();
-            }
-            let exp_value = exponent.parse::<i32>().unwrap();
-            let sign = if exp_value >= 0 { '+' } else { '-' };
-            format!("{mantissa}e{sign}{:02}", exp_value.abs())
-        } else {
-            let decimals = (5 - exp).max(0) as usize;
-            format!("{d:.decimals$}")
-        };
-        if !s.contains('e') && !s.contains('E') {
-            s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-        }
-        if s == "-0" {
-            s = "0".to_string();
-        }
-        s
-    };
+    let format_g = |d: f64| -> String { c_fmt_g(d, 6) };
 
     let i = node_index as usize;
     let neighbor_count = (t.neighbor1[i] != NULL_NEIGHBOR) as uint

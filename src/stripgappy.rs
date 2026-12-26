@@ -15,7 +15,7 @@ pub fn cmd_strip_gappy(
     let col_count = multi_sequence_get_col_count(&aln);
     progress_log(&format!(
         "{seq_count} seqs, {col_count} cols, max gaps {max_gap_fract:.4}, {}\n",
-        format_c_g(max_gap_fract_row, 3)
+        c_fmt_g(max_gap_fract_row, 3)
     ));
 
     let mut keep_cols = Vec::<uint>::new();
@@ -60,8 +60,8 @@ pub fn cmd_strip_gappy(
     write_output_file(output_file_name, &out);
     progress_log(&format!(
         "{discard_col_count} cols, {discard_row_count} rows discarded (max gaps {}, {})\n",
-        format_c_g(max_gap_fract, 4),
-        format_c_g(max_gap_fract_row, 3)
+        c_fmt_g(max_gap_fract, 4),
+        c_fmt_g(max_gap_fract_row, 3)
     ));
     (discard_col_count, discard_row_count)
 }

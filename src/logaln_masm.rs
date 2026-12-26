@@ -41,6 +41,11 @@ pub fn write_local_aln_masm(
     let str_b = get_mega_profile_aa_seq(pb);
     let a = str_a.as_bytes();
     let b = str_b.as_bytes();
+    // Empty path (no local hit): nothing to show. C++ computes ColHi = -1
+    // and reads out of bounds.
+    if path.is_empty() {
+        return String::new();
+    }
     let col_lo = 0;
     let col_hi = path.len() as uint - 1;
     assert!(col_hi >= col_lo);

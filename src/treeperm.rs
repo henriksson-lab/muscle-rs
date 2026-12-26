@@ -22,7 +22,7 @@ pub fn str_to_treeperm(s: &str) -> TREEPERM {
         "acb" => TREEPERM::TP_ACB,
         "bca" => TREEPERM::TP_BCA,
         "all" => TREEPERM::TP_All,
-        _ => panic!("Invalid perm '{s}'"),
+        _ => die(&format!("Invalid perm '{s}'")),
     }
 }
 
