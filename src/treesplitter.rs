@@ -160,7 +160,7 @@ pub fn tree_splitter_write_labels(ts: &TreeSplitter, file_name_prefix: &str) -> 
             text.push_str(label);
             text.push('\n');
         }
-        std::fs::write(&labels_file_name, text).expect("failed to write split labels");
+        write_output_file(&labels_file_name, text);
         file_names.push(labels_file_name);
     }
     file_names

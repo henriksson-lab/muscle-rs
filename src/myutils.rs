@@ -347,7 +347,7 @@ pub fn read_dir_l261(dir_name: &str) -> Vec<String> {
 
     let mut names = vec![".".to_string(), "..".to_string()];
     let entries = std::fs::read_dir(dir_name)
-        .unwrap_or_else(|_| panic!("Directory not found '{}'", dir_name));
+        .unwrap_or_else(|_| die(&format!("Directory not found '{}'", dir_name)));
     for entry in entries {
         let entry = entry.expect("failed to read directory entry");
         names.push(entry.file_name().to_string_lossy().to_string());
@@ -371,7 +371,7 @@ pub fn read_dir_l291(dir_name: &str) -> Vec<String> {
     file_names.push(".".to_string());
     file_names.push("..".to_string());
     let entries = std::fs::read_dir(dir_name)
-        .unwrap_or_else(|_| panic!("Directory not found '{}'", dir_name));
+        .unwrap_or_else(|_| die(&format!("Directory not found '{}'", dir_name)));
     for entry in entries {
         let entry = entry.expect("failed to read directory entry");
         file_names.push(entry.file_name().to_string_lossy().to_string());
@@ -380,14 +380,182 @@ pub fn read_dir_l291(dir_name: &str) -> Vec<String> {
     file_names
 }
 
+/// Formats an I/O error like C++ `errno=%d %s` (`errno`, `strerror(errno)`).
+pub fn errno_msg(e: &std::io::Error) -> String {
+    let errno = e.raw_os_error().unwrap_or(0);
+    let mut text = e.to_string();
+    if let Some(n) = text.find(" (os error ") {
+        text.truncate(n);
+    }
+    format!("errno={errno} {text}")
+}
+
+/// C `isspace()` in the "C" locale (includes `\x0b`, unlike `u8::is_ascii_whitespace`).
+#[inline]
+pub fn is_c_space(c: u8) -> bool {
+    matches!(c, b' ' | b'\t' | b'\n' | 0x0b | 0x0c | b'\r')
+}
+
+/// C `strtod()`: parses the longest valid prefix of `s` (after leading
+/// whitespace) and returns `(value, bytes consumed)`; consumed is 0 if no
+/// conversion could be performed.
+pub fn c_strtod(s: &str) -> (f64, usize) {
+    let b = s.as_bytes();
+    let mut i = 0;
+    while i < b.len() && is_c_space(b[i]) {
+        i += 1;
+    }
+    let start = i;
+    let mut neg = false;
+    if i < b.len() && (b[i] == b'+' || b[i] == b'-') {
+        neg = b[i] == b'-';
+        i += 1;
+    }
+    let sign = if neg { -1.0 } else { 1.0 };
+    let rest = &b[i..];
+    let lower_starts =
+        |p: &str| rest.len() >= p.len() && rest[..p.len()].eq_ignore_ascii_case(p.as_bytes());
+    if lower_starts("infinity") {
+        return (sign * f64::INFINITY, i + 8);
+    }
+    if lower_starts("inf") {
+        return (sign * f64::INFINITY, i + 3);
+    }
+    if lower_starts("nan") {
+        let mut j = i + 3;
+        if j < b.len() && b[j] == b'(' {
+            let mut k = j + 1;
+            while k < b.len() && (b[k].is_ascii_alphanumeric() || b[k] == b'_') {
+                k += 1;
+            }
+            if k < b.len() && b[k] == b')' {
+                j = k + 1;
+            }
+        }
+        return (f64::NAN, j);
+    }
+    if rest.len() >= 2 && rest[0] == b'0' && (rest[1] == b'x' || rest[1] == b'X') {
+        let mut j = i + 2;
+        let mut mant = 0.0f64;
+        let mut exp: i64 = 0;
+        let mut ndigits = 0;
+        while j < b.len() && b[j].is_ascii_hexdigit() {
+            mant = mant * 16.0 + f64::from((b[j] as char).to_digit(16).unwrap());
+            ndigits += 1;
+            j += 1;
+        }
+        if j < b.len() && b[j] == b'.' {
+            j += 1;
+            while j < b.len() && b[j].is_ascii_hexdigit() {
+                mant = mant * 16.0 + f64::from((b[j] as char).to_digit(16).unwrap());
+                exp -= 4;
+                ndigits += 1;
+                j += 1;
+            }
+        }
+        if ndigits == 0 {
+            // Just "0": the 'x' is not part of the number.
+            return (sign * 0.0, i + 1);
+        }
+        if j < b.len() && (b[j] == b'p' || b[j] == b'P') {
+            let mut k = j + 1;
+            let mut eneg = false;
+            if k < b.len() && (b[k] == b'+' || b[k] == b'-') {
+                eneg = b[k] == b'-';
+                k += 1;
+            }
+            if k < b.len() && b[k].is_ascii_digit() {
+                let mut e: i64 = 0;
+                while k < b.len() && b[k].is_ascii_digit() {
+                    e = (e * 10 + i64::from(b[k] - b'0')).min(100_000);
+                    k += 1;
+                }
+                exp += if eneg { -e } else { e };
+                j = k;
+            }
+        }
+        let v = mant * 2f64.powi(exp.clamp(-100_000, 100_000) as i32);
+        return (sign * v, j);
+    }
+    let mut j = i;
+    let mut ndigits = 0;
+    while j < b.len() && b[j].is_ascii_digit() {
+        j += 1;
+        ndigits += 1;
+    }
+    if j < b.len() && b[j] == b'.' {
+        j += 1;
+        while j < b.len() && b[j].is_ascii_digit() {
+            j += 1;
+            ndigits += 1;
+        }
+    }
+    if ndigits == 0 {
+        return (0.0, 0);
+    }
+    if j < b.len() && (b[j] == b'e' || b[j] == b'E') {
+        let mut k = j + 1;
+        if k < b.len() && (b[k] == b'+' || b[k] == b'-') {
+            k += 1;
+        }
+        if k < b.len() && b[k].is_ascii_digit() {
+            while k < b.len() && b[k].is_ascii_digit() {
+                k += 1;
+            }
+            j = k;
+        }
+    }
+    let mut text = s[start..j].to_string();
+    if text.starts_with('+') {
+        text.remove(0);
+    }
+    // Rust rejects a bare trailing '.' before an exponent less often than
+    // one might think, but "1.e5" / "-.5" need normalising.
+    let text = text.replace(".e", ".0e").replace(".E", ".0E");
+    let v = text.parse::<f64>().unwrap_or(0.0);
+    (v, j)
+}
+
+/// C `atof()`: value of the longest valid `strtod` prefix, 0.0 if none.
+pub fn c_atof(s: &str) -> f64 {
+    c_strtod(s).0
+}
+
+/// clap value parser for `double` options: C++ `StrToFloat` semantics.
+pub fn parse_c_f64(s: &str) -> Result<f64, String> {
+    if is_valid_float_str_l1191(s) {
+        Ok(c_atof(s))
+    } else {
+        Err(format!("Invalid floating-point number '{s}'"))
+    }
+}
+
+/// clap value parser for options C++ stores as `double` then casts to `float`.
+pub fn parse_c_f32(s: &str) -> Result<f32, String> {
+    parse_c_f64(s).map(|d| d as f32)
+}
+
+/// Writes a whole output file; dies like C++ `CreateStdioFile` on failure.
+#[track_caller]
+pub fn write_output_file<P: AsRef<std::path::Path>, C: AsRef<[u8]>>(file_name: P, contents: C) {
+    let path = file_name.as_ref();
+    if let Err(e) = std::fs::write(path, contents) {
+        die(&format!(
+            "Cannot create {}, {}",
+            path.display(),
+            errno_msg(&e)
+        ));
+    }
+}
+
 /// Opens `file_name` for reading or panics if it cannot be opened.
 #[track_caller]
 pub fn open_stdio_file(file_name: &str) -> std::fs::File {
     if file_name.is_empty() {
-        panic!("Missing input file name");
+        die("Missing input file name");
     }
     let f = std::fs::File::open(file_name)
-        .unwrap_or_else(|e| panic!("Cannot open {file_name}, errno={:?} {e}", e.raw_os_error()));
+        .unwrap_or_else(|e| die(&format!("Cannot open {file_name}, {}", errno_msg(&e))));
     FILE_TO_FILE_NAME
         .lock()
         .unwrap()
@@ -407,12 +575,7 @@ pub fn create_stdio_file(file_name: &str) -> Option<std::fs::File> {
         .create(true)
         .truncate(true)
         .open(file_name)
-        .unwrap_or_else(|e| {
-            panic!(
-                "Cannot create {file_name}, errno={:?} {e}",
-                e.raw_os_error()
-            )
-        });
+        .unwrap_or_else(|e| die(&format!("Cannot create {file_name}, {}", errno_msg(&e))));
     FILE_TO_FILE_NAME
         .lock()
         .unwrap()
@@ -426,7 +589,7 @@ pub fn set_stdio_file_pos(f: &mut std::fs::File, pos: uint32) {
     let new_pos = std::io::Seek::seek(f, std::io::SeekFrom::Start(pos as u64))
         .expect("SetStdioFilePos failed");
     if new_pos != pos as u64 {
-        panic!("SetStdioFilePos({pos}) failed, NewPos={new_pos}");
+        die(&format!("SetStdioFilePos({pos}) failed, NewPos={new_pos}"));
     }
 }
 
@@ -436,7 +599,9 @@ pub fn set_stdio_file_pos64(f: &mut std::fs::File, pos: uint64) {
     let new_pos =
         std::io::Seek::seek(f, std::io::SeekFrom::Start(pos)).expect("SetStdioFilePos64 failed");
     if new_pos != pos {
-        panic!("SetStdioFilePos64({pos}) failed, NewPos={new_pos}");
+        die(&format!(
+            "SetStdioFilePos64({pos}) failed, NewPos={new_pos}"
+        ));
     }
 }
 
@@ -454,8 +619,11 @@ pub fn read_stdio_file_no_fail(f: &mut std::fs::File, bytes: uint32) -> Vec<byte
 pub fn read_stdio_file_l395(f: &mut std::fs::File, pos: uint32, bytes: uint32) -> Vec<byte> {
     set_stdio_file_pos(f, pos);
     let mut buffer = vec![0; bytes as usize];
-    std::io::Read::read_exact(f, &mut buffer)
-        .unwrap_or_else(|e| panic!("ReadStdioFile failed, attempted {bytes} bytes, errno={e}"));
+    std::io::Read::read_exact(f, &mut buffer).unwrap_or_else(|e| {
+        die(&format!(
+            "ReadStdioFile failed, attempted {bytes} bytes, errno={e}"
+        ))
+    });
     buffer
 }
 
@@ -466,11 +634,16 @@ pub fn read_stdio_file64_l408(f: &mut std::fs::File, pos: uint64, bytes: uint64)
     assert_eq!(bytes32 as uint64, bytes);
     set_stdio_file_pos64(f, pos);
     let mut buffer = vec![0; bytes as usize];
-    std::io::Read::read_exact(f, &mut buffer)
-        .unwrap_or_else(|e| panic!("ReadStdioFile64 failed, attempted {bytes} bytes, errno={e}"));
+    std::io::Read::read_exact(f, &mut buffer).unwrap_or_else(|e| {
+        die(&format!(
+            "ReadStdioFile64 failed, attempted {bytes} bytes, errno={e}"
+        ))
+    });
     if bytes > 1 {
         log_stdio_file_state(f);
-        panic!("ReadStdioFile64 failed, attempted {bytes} bytes, errno=0");
+        die(&format!(
+            "ReadStdioFile64 failed, attempted {bytes} bytes, errno=0"
+        ));
     }
     buffer
 }
@@ -479,8 +652,11 @@ pub fn read_stdio_file64_l408(f: &mut std::fs::File, pos: uint64, bytes: uint64)
 #[track_caller]
 pub fn read_stdio_file_l423(f: &mut std::fs::File, bytes: uint32) -> Vec<byte> {
     let mut buffer = vec![0; bytes as usize];
-    std::io::Read::read_exact(f, &mut buffer)
-        .unwrap_or_else(|e| panic!("ReadStdioFile64 failed, attempted {bytes} bytes, errno={e}"));
+    std::io::Read::read_exact(f, &mut buffer).unwrap_or_else(|e| {
+        die(&format!(
+            "ReadStdioFile64 failed, attempted {bytes} bytes, errno={e}"
+        ))
+    });
     buffer
 }
 
@@ -488,8 +664,11 @@ pub fn read_stdio_file_l423(f: &mut std::fs::File, bytes: uint32) -> Vec<byte> {
 #[track_caller]
 pub fn read_stdio_file64_l435(f: &mut std::fs::File, bytes: uint64) -> Vec<byte> {
     let mut buffer = vec![0; bytes as usize];
-    std::io::Read::read_exact(f, &mut buffer)
-        .unwrap_or_else(|e| panic!("ReadStdioFile64 failed, attempted {bytes} bytes, errno={e}"));
+    std::io::Read::read_exact(f, &mut buffer).unwrap_or_else(|e| {
+        die(&format!(
+            "ReadStdioFile64 failed, attempted {bytes} bytes, errno={e}"
+        ))
+    });
     buffer
 }
 
@@ -501,7 +680,7 @@ pub fn read_all_stdio_file(f: &mut std::fs::File) -> Vec<byte> {
     let file_size = file_size64 as uint32;
     #[cfg(target_pointer_width = "32")]
     if file_size as uint64 != file_size64 {
-        panic!("ReadAllStdioFile (32-bit): file too big");
+        die("ReadAllStdioFile (32-bit): file too big");
     }
     set_stdio_file_pos(f, 0);
     let mut buffer = vec![0; file_size as usize];
@@ -523,10 +702,10 @@ pub fn read_all_stdio_file64_l476(f: &mut std::fs::File) -> Vec<byte> {
     let saved_pos = get_stdio_file_pos64(f);
     let file_size = get_stdio_file_size64(f);
     if file_size > uint::MAX as uint64 {
-        panic!(
+        die(&format!(
             "ReadAllStdioFile64, file too big {}",
             mem_bytes_to_str(file_size as f64)
-        );
+        ));
     }
     let mut buffer = vec![0; file_size as usize];
     let pos = 0_u64;
@@ -546,17 +725,17 @@ pub fn read_all_stdio_file64_l476(f: &mut std::fs::File) -> Vec<byte> {
 #[track_caller]
 pub fn read_all_stdio_file32(file_name: &str) -> Vec<byte> {
     let mut f = std::fs::File::open(file_name)
-        .unwrap_or_else(|_| panic!("ReadAllStdioFile:Cannot open {file_name}"));
+        .unwrap_or_else(|_| die(&format!("ReadAllStdioFile:Cannot open {file_name}")));
     let file_size = std::io::Seek::seek(&mut f, std::io::SeekFrom::End(0))
-        .unwrap_or_else(|_| panic!("ReadAllStdioFile:Error seeking {file_name}"))
+        .unwrap_or_else(|_| die(&format!("ReadAllStdioFile:Error seeking {file_name}")))
         as uint32;
     set_stdio_file_pos(&mut f, 0);
     let mut buffer = vec![0; file_size as usize];
     std::io::Read::read_exact(&mut f, &mut buffer).unwrap_or_else(|_| {
-        panic!(
+        die(&format!(
             "ReadAllStdioFile, Error reading {file_name}, attempted {} got short read",
             file_size
-        )
+        ))
     });
     buffer
 }
@@ -566,10 +745,10 @@ pub fn read_all_stdio_file32(file_name: &str) -> Vec<byte> {
 pub fn write_stdio_file_l558(f: &mut std::fs::File, pos: uint32, buffer: &[byte]) {
     set_stdio_file_pos(f, pos);
     std::io::Write::write_all(f, buffer).unwrap_or_else(|e| {
-        panic!(
+        die(&format!(
             "WriteStdioFile failed, attempted {} bytes, errno={e}",
             buffer.len()
-        )
+        ))
     });
 }
 
@@ -583,10 +762,10 @@ pub fn write_stdio_file_str(f: &mut std::fs::File, s: &str) {
 #[track_caller]
 pub fn write_stdio_file_l578(f: &mut std::fs::File, buffer: &[byte]) {
     std::io::Write::write_all(f, buffer).unwrap_or_else(|e| {
-        panic!(
+        die(&format!(
             "WriteStdioFile failed, attempted {} bytes, errno={e}",
             buffer.len()
-        )
+        ))
     });
 }
 
@@ -594,10 +773,10 @@ pub fn write_stdio_file_l578(f: &mut std::fs::File, buffer: &[byte]) {
 #[track_caller]
 pub fn write_stdio_file64(f: &mut std::fs::File, buffer: &[byte]) {
     std::io::Write::write_all(f, buffer).unwrap_or_else(|e| {
-        panic!(
+        die(&format!(
             "WriteStdioFile failed, attempted {} bytes, errno={e}",
             buffer.len()
-        )
+        ))
     });
 }
 
@@ -605,7 +784,7 @@ pub fn write_stdio_file64(f: &mut std::fs::File, buffer: &[byte]) {
 #[track_caller]
 pub fn read_line_stdio_file_l605(f: &mut std::fs::File, bytes: uint32) -> Option<String> {
     if (bytes as i32) < 0 {
-        panic!("ReadLineStdioFile: Bytes < 0");
+        die("ReadLineStdioFile: Bytes < 0");
     }
     let mut line = Vec::new();
     let mut buf = [0_u8; 1];
@@ -615,22 +794,22 @@ pub fn read_line_stdio_file_l605(f: &mut std::fs::File, bytes: uint32) -> Option
                 if line.is_empty() {
                     return None;
                 }
-                panic!("ReadLineStdioFile: line too long or missing end-of-line");
+                die("ReadLineStdioFile: line too long or missing end-of-line");
             }
             Ok(_) => {
                 line.push(buf[0]);
                 if line.len() >= bytes as usize {
-                    panic!("ReadLineStdioFile: line too long or missing end-of-line");
+                    die("ReadLineStdioFile: line too long or missing end-of-line");
                 }
                 if buf[0] == b'\n' {
                     break;
                 }
             }
-            Err(e) => panic!("ReadLineStdioFile: errno={e}"),
+            Err(e) => die(&format!("ReadLineStdioFile: errno={e}")),
         }
     }
     if line.is_empty() || *line.last().unwrap() != b'\n' {
-        panic!("ReadLineStdioFile: line too long or missing end-of-line");
+        die("ReadLineStdioFile: line too long or missing end-of-line");
     }
     if line.last() == Some(&b'\n') || line.last() == Some(&b'\r') {
         line.pop();
@@ -648,7 +827,7 @@ pub fn read_tabbed_line(f: &mut std::fs::File, field_count: uint) -> Vec<String>
     let fields = split(&line, '\t');
     let n = fields.len() as uint;
     if field_count != uint::MAX && n != field_count {
-        panic!("Expected {field_count} tabbed fields, got {n}");
+        die(&format!("Expected {field_count} tabbed fields, got {n}"));
     }
     fields
 }
@@ -676,7 +855,7 @@ pub fn read_line_stdio_file_l650(f: &mut std::fs::File) -> Option<String> {
                 }
                 line.push(c as char);
             }
-            Err(e) => panic!("ReadLineStdioFile, errno={e}"),
+            Err(e) => die(&format!("ReadLineStdioFile, errno={e}")),
         }
     }
 }
@@ -685,14 +864,16 @@ pub fn read_line_stdio_file_l650(f: &mut std::fs::File) -> Option<String> {
 #[track_caller]
 pub fn rename_stdio_file(file_name_from: &str, file_name_to: &str) {
     std::fs::rename(file_name_from, file_name_to).unwrap_or_else(|e| {
-        panic!("RenameStdioFile({file_name_from},{file_name_to}) failed, errno={e}")
+        die(&format!(
+            "RenameStdioFile({file_name_from},{file_name_to}) failed, errno={e}"
+        ))
     });
 }
 
 /// Flushes pending writes on `f`.
 #[track_caller]
 pub fn flush_stdio_file(f: &mut std::fs::File) {
-    std::io::Write::flush(f).unwrap_or_else(|e| panic!("fflush failed: {e}"));
+    std::io::Write::flush(f).unwrap_or_else(|e| die(&format!("fflush failed: {e}")));
 }
 
 /// Drops `f` (if `Some`), closing the underlying file.
@@ -710,9 +891,10 @@ pub fn close_stdio_file(f: Option<std::fs::File>) {
 /// Returns the current 32-bit position of `f`.
 #[track_caller]
 pub fn get_stdio_file_pos32(f: &mut std::fs::File) -> uint32 {
-    let file_pos = std::io::Seek::stream_position(f).unwrap_or_else(|e| panic!("ftello={e}"));
+    let file_pos =
+        std::io::Seek::stream_position(f).unwrap_or_else(|e| die(&format!("ftello={e}")));
     if file_pos > uint32::MAX as u64 {
-        panic!("File offset too big for 32-bit version");
+        die("File offset too big for 32-bit version");
     }
     file_pos as uint32
 }
@@ -720,7 +902,7 @@ pub fn get_stdio_file_pos32(f: &mut std::fs::File) -> uint32 {
 /// Returns the current 64-bit position of `f`.
 #[track_caller]
 pub fn get_stdio_file_pos64(f: &mut std::fs::File) -> uint64 {
-    std::io::Seek::stream_position(f).unwrap_or_else(|e| panic!("ftello={e}"))
+    std::io::Seek::stream_position(f).unwrap_or_else(|e| die(&format!("ftello={e}")))
 }
 
 /// Returns the total size of `f` as a 32-bit value, matching C++ wrap behavior on 64-bit builds.
@@ -731,7 +913,7 @@ pub fn get_stdio_file_size32(f: &mut std::fs::File) -> uint32 {
     set_stdio_file_pos(f, current_pos);
     #[cfg(target_pointer_width = "32")]
     if length > uint32::MAX as u64 {
-        panic!("File size too big for 32-bit version");
+        die("File size too big for 32-bit version");
     }
     length as uint32
 }
@@ -758,7 +940,7 @@ pub fn move_stdio_file(file_name1: &str, file_name2: &str) {
 #[track_caller]
 pub fn delete_stdio_file(file_name: &str) {
     std::fs::remove_file(file_name)
-        .unwrap_or_else(|e| panic!("remove({file_name}) failed, errno={e}"));
+        .unwrap_or_else(|e| die(&format!("remove({file_name}) failed, errno={e}")));
 }
 
 /// Returns the OS-reported usable physical-memory size in bytes.
@@ -847,14 +1029,14 @@ pub fn psasc(str_: &mut String, s: &str) {
 /// Opens the given path as the global log file, creating/truncating it.
 #[track_caller]
 pub fn set_log_file_name(file_name: &str) {
-    let mut log_file = G_LOG_FILE.lock().unwrap();
-    *log_file = None;
+    *G_LOG_FILE.lock().unwrap() = None;
     if file_name.is_empty() {
         return;
     }
+    // die() logs, so the log mutex must not be held here.
     let file = std::fs::File::create(file_name)
-        .unwrap_or_else(|err| panic!("CreateStdioFile({file_name}): {err}"));
-    *log_file = Some(file);
+        .unwrap_or_else(|e| die(&format!("Cannot create {file_name}, {}", errno_msg(&e))));
+    *G_LOG_FILE.lock().unwrap() = Some(file);
 }
 
 /// Writes `s` to the global log file and to stderr.
@@ -1216,8 +1398,8 @@ pub fn mylistdir_l1122(dir_name: &str) -> Vec<String> {
     let mut file_names = Vec::new();
     file_names.push(".".to_string());
     file_names.push("..".to_string());
-    let entries =
-        std::fs::read_dir(dir_name).unwrap_or_else(|_| panic!("Directory not found: {dir_name}"));
+    let entries = std::fs::read_dir(dir_name)
+        .unwrap_or_else(|_| die(&format!("Directory not found: {dir_name}")));
     for entry in entries {
         let entry = entry.expect("failed to read directory entry");
         file_names.push(entry.file_name().to_string_lossy().to_string());
@@ -1317,7 +1499,10 @@ pub fn mem_bytes_to_str(bytes: f64) -> String {
 /// Returns true if `s` parses as a finite floating-point literal.
 #[track_caller]
 pub fn is_valid_float_str_l1191(s: &str) -> bool {
-    !s.is_empty() && s.parse::<f64>().is_ok()
+    // C++: `strtod(s, &p)` must consume the whole string (an empty string,
+    // where nothing is converted and `*p == 0`, counts as valid).
+    let (_, n) = c_strtod(s);
+    s[n..].is_empty()
 }
 
 /// Variant of `is_valid_float_str_l1191`.
@@ -1339,9 +1524,9 @@ pub fn str_to_float_l1209(s: &str, star_is_dbl_max: bool) -> f64 {
         return f64::MAX;
     }
     if !is_valid_float_str_l1191(s) {
-        panic!("Invalid floating-point number '{s}'");
+        die(&format!("Invalid floating-point number '{s}'"));
     }
-    s.parse::<f64>().unwrap()
+    c_atof(s)
 }
 
 /// Parses a memory size string (e.g. `1.5G`, `200M`) to a byte count.
@@ -1356,7 +1541,7 @@ pub fn str_to_mem_bytes(s: &str) -> f64 {
         b'K' => 1000.0 * d,
         b'M' => 1e6 * d,
         b'G' => 1e9 * d,
-        _ => panic!("Invalid amount of memory '{s}'"),
+        _ => die(&format!("Invalid amount of memory '{s}'")),
     }
 }
 
@@ -1401,7 +1586,7 @@ pub fn str_to_uint_l1278(s: &str, star_is_uint_max: bool) -> uint {
         return uint::MAX;
     }
     if !is_uint_str(s) {
-        panic!("Invalid integer '{s}'");
+        die(&format!("Invalid integer '{s}'"));
     }
     let mut n: uint = 0;
     for c in s.bytes() {
@@ -1417,7 +1602,7 @@ pub fn str_to_uint_l1278(s: &str, star_is_uint_max: bool) -> uint {
 #[track_caller]
 pub fn str_to_uint64_l1294(s: &str) -> uint64 {
     if !is_uint_str(s) {
-        panic!("Invalid integer '{s}'");
+        die(&format!("Invalid integer '{s}'"));
     }
     let mut n: uint64 = 0;
     for c in s.bytes() {
@@ -2357,7 +2542,7 @@ pub fn split(str_: &str, sep: char) -> Vec<String> {
     let mut fields = Vec::new();
     let mut s = String::new();
     for c in str_.chars() {
-        if (sep == '\0' && c.is_whitespace()) || c == sep {
+        if (sep == '\0' && c.is_ascii() && is_c_space(c as u8)) || c == sep {
             if !s.is_empty() || sep != '\0' {
                 fields.push(s);
             }
@@ -2462,7 +2647,7 @@ pub fn myipow(x: uint, y: uint) -> uint {
     let mut result: uint = 1;
     for _ in 0..y {
         if result > uint::MAX / x {
-            panic!("myipow({x}, {y}), overflow");
+            die(&format!("myipow({x}, {y}), overflow"));
         }
         result *= x;
     }
@@ -2475,7 +2660,7 @@ pub fn myipow64(x: uint, y: uint) -> uint64 {
     let mut result: uint64 = 1;
     for _ in 0..y {
         if result > uint64::MAX / uint64::from(x) {
-            panic!("myipow({x}, {y}), overflow");
+            die(&format!("myipow({x}, {y}), overflow"));
         }
         result *= uint64::from(x);
     }
@@ -2773,8 +2958,13 @@ pub enum CppLifecycleAction {
 /// Reads whitespace-separated args from `file_name`.
 #[track_caller]
 pub fn get_args_from_file(file_name: &str) -> Vec<String> {
-    let text = std::fs::read_to_string(file_name)
-        .unwrap_or_else(|err| panic!("OpenStdioFile({file_name}): {err}"));
+    if file_name.is_empty() {
+        die("Missing input file name");
+    }
+    let bytes = std::fs::read(file_name)
+        .unwrap_or_else(|e| die(&format!("Cannot open {file_name}, {}", errno_msg(&e))));
+    // C++ ReadLineStdioFile drops every '\r'.
+    let text = String::from_utf8_lossy(&bytes).replace('\r', "");
     let mut args = Vec::new();
     for line in text.lines() {
         let line = match line.find('#') {
@@ -2785,6 +2975,29 @@ pub fn get_args_from_file(file_name: &str) -> Vec<String> {
         args.extend(fields);
     }
     args
+}
+
+/// Expands each `file: NAME` argument pair into the arguments read from NAME
+/// (C++ `MyCmdLine`).
+#[track_caller]
+pub fn expand_file_args(args: &[String]) -> Vec<String> {
+    let mut expanded_argv = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        let arg = &args[i];
+        if arg == "file:" && i + 1 < args.len() {
+            let file_name = &args[i + 1];
+            let args_from_file = get_args_from_file(file_name);
+            for arg_from_file in args_from_file {
+                expanded_argv.push(arg_from_file);
+            }
+            i += 2;
+        } else {
+            expanded_argv.push(arg.clone());
+            i += 1;
+        }
+    }
+    expanded_argv
 }
 
 /// Looks up a flag option by name.
@@ -2904,22 +3117,7 @@ pub fn my_cmd_line(args: &[String]) {
     if args.len() == 1 {
         return;
     }
-    let mut expanded_argv = Vec::new();
-    let mut i = 0;
-    while i < args.len() {
-        let arg = &args[i];
-        if arg == "file:" && i + 1 < args.len() {
-            let file_name = &args[i + 1];
-            let args_from_file = get_args_from_file(file_name);
-            for arg_from_file in args_from_file {
-                expanded_argv.push(arg_from_file);
-            }
-            i += 2;
-        } else {
-            expanded_argv.push(arg.clone());
-            i += 1;
-        }
-    }
+    let expanded_argv = expand_file_args(args);
     {
         let mut argv = G_ARGV.lock().unwrap();
         argv.clear();
@@ -2980,22 +3178,7 @@ pub fn my_cmd_line_cpp_literal_action(args: &[String]) -> CppLifecycleAction {
         };
     }
 
-    let mut expanded_argv = Vec::new();
-    let mut i = 0;
-    while i < args.len() {
-        let arg = &args[i];
-        if arg == "file:" && i + 1 < args.len() {
-            let file_name = &args[i + 1];
-            let args_from_file = get_args_from_file(file_name);
-            for arg_from_file in args_from_file {
-                expanded_argv.push(arg_from_file);
-            }
-            i += 2;
-        } else {
-            expanded_argv.push(arg.clone());
-            i += 1;
-        }
-    }
+    let expanded_argv = expand_file_args(args);
     {
         let mut argv = G_ARGV.lock().unwrap();
         argv.clear();

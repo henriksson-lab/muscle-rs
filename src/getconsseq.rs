@@ -65,6 +65,6 @@ pub fn cmd_consseq(msa_file_name: &str, output_file_name: &str, label: Option<&s
     let cons_seq = get_consensus_sequence(&msa);
     let out = seq_to_fasta_l2561(&cons_seq, label);
     if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, out).expect("failed to write consensus FASTA");
+        write_output_file(output_file_name, out);
     }
 }

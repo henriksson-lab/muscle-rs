@@ -118,7 +118,7 @@ pub fn cmd_addletterconfseq(
     let mut out = seq_to_fasta_l2561(&conf_row, "_letterconf_");
     out.push_str(&msa_to_fasta_file_l112(&ref_pc));
     if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, &out).expect("failed to write addletterconfseq output");
+        write_output_file(output_file_name, &out);
     }
     out
 }

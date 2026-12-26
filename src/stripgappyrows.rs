@@ -32,7 +32,7 @@ pub fn cmd_strip_gappy_rows(
     }
     assert!(discard_count <= seq_count);
     if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, out).expect("failed to write strip_gappy_rows output");
+        write_output_file(output_file_name, out);
     }
     discard_count
 }

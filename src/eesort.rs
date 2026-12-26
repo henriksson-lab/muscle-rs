@@ -170,10 +170,10 @@ where
     }
 
     if !tsv_out_file_name.is_empty() {
-        std::fs::write(tsv_out_file_name, &tsv_out).expect("failed to write eesort TSV");
+        write_output_file(tsv_out_file_name, &tsv_out);
     }
     if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, &fa_out).expect("failed to write eesort FASTA");
+        write_output_file(output_file_name, &fa_out);
     }
     (eas, order, tsv_out, fa_out)
 }

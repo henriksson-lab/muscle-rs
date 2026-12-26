@@ -40,7 +40,7 @@ pub fn cmd_core_blocks(
     }
 
     if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, &out).expect("failed to write core_blocks output");
+        write_output_file(output_file_name, &out);
     }
     out
 }

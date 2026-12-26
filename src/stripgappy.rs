@@ -51,7 +51,7 @@ pub fn cmd_strip_gappy(
     }
 
     if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, out).expect("failed to write strip_gappy output");
+        write_output_file(output_file_name, out);
     }
     (discard_col_count, discard_row_count)
 }

@@ -8,7 +8,7 @@ pub fn pair_hmm_write_params_report_l4(file_name: &str) {
     if file_name.is_empty() {
         return;
     }
-    std::fs::write(file_name, pair_hmm_write_params_report_l13()).unwrap();
+    write_output_file(file_name, pair_hmm_write_params_report_l13());
 }
 
 /// Renders the current pair-HMM probabilities and scores as a C-style report string.

@@ -66,7 +66,7 @@ pub fn cmd_make_a2m(
     }
 
     if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, &out).expect("failed to write A2M output");
+        write_output_file(output_file_name, &out);
     }
     out
 }

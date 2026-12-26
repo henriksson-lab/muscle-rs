@@ -160,7 +160,7 @@ pub fn ensemble_to_efa(e: &Ensemble, file_name: &str) {
         out.push('\n');
         out.push_str(&msa_to_fasta_file_l112(&e.msas[msa_index]));
     }
-    std::fs::write(file_name, out).expect("failed to write EFA");
+    write_output_file(file_name, out);
 }
 
 /// Loads an Ensemble, auto-detecting EFA (`<`-prefixed) vs. a list of MSA file paths.

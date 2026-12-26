@@ -259,7 +259,7 @@ pub fn cmd_guide_tree_join_order(tree_file_name: &str, output_file_name: Option<
     }
 
     if let Some(file_name) = output_file_name {
-        std::fs::write(file_name, output.as_bytes()).unwrap();
+        write_output_file(file_name, output.as_bytes());
     }
 
     log
