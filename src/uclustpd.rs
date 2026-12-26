@@ -206,10 +206,13 @@ where
             100.0 * f64::from(done_count) / f64::from(subset_size)
         };
         let done_pct_s = format_g3(done_pct);
-        out.push_str(&format!(
+        let iter_line = format!(
             "Iter [{iter}] {} clusters, (assigned {done_pct_s}%, remaining {pending_count})\n",
             uc.centroid_seq_indexes.len()
-        ));
+        );
+        // C++ Progress(): shown live, interleaved with the ProgressStep lines.
+        let _ = progress(&iter_line);
+        out.push_str(&iter_line);
         let begin_size = uc.pending_subset_indexes.len() as uint;
         if begin_size == 0 {
             break;
@@ -218,6 +221,11 @@ where
         let mut new_seeds = Vec::new();
         let mut done_vec1 = Vec::new();
         for p_index in 0..uc.pending_subset_indexes.len() {
+            let _ = progress_step(
+                p_index as uint,
+                pending_count,
+                &format!("New seeds ({})", new_seeds.len()),
+            );
             let subset_index = uc.pending_subset_indexes[p_index];
             assert!((subset_index as usize) < uc.subset_seq_indexes.len());
             let seq_index = uc.subset_seq_indexes[subset_index as usize];
@@ -239,6 +247,11 @@ where
                 done_vec1.push(p_index);
             }
             if new_seeds.len() as uint >= uc.thread_count {
+                let _ = progress_step(
+                    pending_count - 1,
+                    pending_count,
+                    &format!("New seeds ({})", new_seeds.len()),
+                );
                 break;
             }
         }
@@ -259,6 +272,11 @@ where
         let mut new_hit_count = 0;
         let mut done_vec2 = Vec::new();
         for p_index in 0..uc.pending_subset_indexes.len() {
+            let _ = progress_step(
+                p_index as uint,
+                pending_count,
+                &format!("Align ({new_hit_count})"),
+            );
             let subset_index = uc.pending_subset_indexes[p_index];
             assert!((subset_index as usize) < uc.subset_seq_indexes.len());
             let seq_index = uc.subset_seq_indexes[subset_index as usize];
@@ -497,4 +515,17 @@ where
     u_clust_pd_to_tsv_l260(&ud, tsv_out_file_name);
     let stats = u_clust_pd_log_stats(&ud);
     (ud, run_log, stats)
+}
+
+/// C++ `UClustPD::LogStats` output: `Log("\n")` then `ProgressLog` lines.
+pub fn u_clust_pd_stats_out(stats: &str) {
+    match stats.strip_prefix('\n') {
+        Some(rest) => {
+            log("\n");
+            let _ = progress_log(rest);
+        }
+        None => {
+            let _ = progress_log(stats);
+        }
+    }
 }

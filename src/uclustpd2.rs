@@ -17,6 +17,7 @@ where
     );
     let mut selected_hit_counts = Vec::new();
     for cluster_index in 0..cluster_count {
+        let _ = progress_step(cluster_index, cluster_count, "Select candidates");
         let cluster_size = u_clust_pd_get_cluster_size(uc, cluster_index);
         if cluster_size < 8 {
             continue;
@@ -130,6 +131,7 @@ where
         },
     );
     let stats1 = u_clust_pd_log_stats(&ud);
+    u_clust_pd_stats_out(&stats1);
     u_clust_pd_to_tsv_l260(&ud, output1_file_name);
 
     let sis = u_clust_pd_select_candidate_good_centroids(&ud, |uc, subset_index| {
@@ -163,6 +165,7 @@ where
         },
     );
     let stats2 = u_clust_pd_log_stats(&ud);
+    u_clust_pd_stats_out(&stats2);
     u_clust_pd_to_tsv_l260(&ud, output2_file_name);
     u_clust_pd_centroids_to_fasta(&ud, centroids_file_name);
 

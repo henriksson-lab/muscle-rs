@@ -278,7 +278,13 @@ where
     // C++ mpcflat.cpp:196-204: when -guidetreeout is set, write the freshly
     // built (permuted) guide tree and exit before any alignment work.
     if let Some(file_name) = guidetreeout_path() {
+        let _ = progress(&format!(
+            "Saving guide tree [{}] to {}\n",
+            treeperm_to_str(mpc.tree_perm),
+            file_name
+        ));
         tree_to_file_l13(&mpc.guide_tree, &file_name);
+        let _ = progress("Quitting.\n");
         std::process::exit(0);
     }
 }

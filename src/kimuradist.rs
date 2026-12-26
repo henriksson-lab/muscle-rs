@@ -112,10 +112,14 @@ pub fn get_kimura_dist_mx(msa: &MultiSequence) -> Vec<Vec<f32>> {
     let seq_count = msa.seqs.len();
     let mut dist_mx = vec![vec![f32::MAX; seq_count]; seq_count];
 
+    let pair_count = ((seq_count as uint).wrapping_mul((seq_count as uint).wrapping_sub(1))) / 2;
+    let mut pair_index: uint = 0;
     for i in 0..seq_count {
         dist_mx[i][i] = 0.0;
         let seqi = &msa.seqs[i];
         for j in 0..i {
+            let _ = progress_step(pair_index, pair_count, "Kimura dist mx");
+            pair_index += 1;
             let seqj = &msa.seqs[j];
             let fract_id = get_fract_id(seqi, seqj);
             let d = get_kimura_dist(fract_id);
@@ -138,6 +142,8 @@ where
     let seq_count = ms.seqs.len();
     let mut dist_mx = vec![vec![f32::MAX; seq_count]; seq_count];
 
+    let pair_count = ((seq_count as uint).wrapping_mul((seq_count as uint).wrapping_sub(1))) / 2;
+    let mut pair_index: uint = 0;
     for i in 0..seq_count {
         dist_mx[i][i] = 0.0;
         let seqi = &ms.seqs[i];
@@ -145,6 +151,8 @@ where
         let byte_seqi = seqi_string.as_bytes();
         let li = byte_seqi.len() as uint;
         for j in 0..i {
+            let _ = progress_step(pair_index, pair_count, "Kimura dist mx (pair-wise aln)");
+            pair_index += 1;
             let seqj = &ms.seqs[j];
             let seqj_string = sequence_get_seq_as_string(seqj);
             let byte_seqj = seqj_string.as_bytes();

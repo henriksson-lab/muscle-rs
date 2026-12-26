@@ -299,6 +299,11 @@ pub fn super4_get_consensus_seqs(s4: &mut Super4) {
     multi_sequence_clear(&mut s4.consensus_seqs);
     let cluster_count = s4.cluster_msas.len();
     for cluster_index in 0..cluster_count {
+        let _ = progress_step(
+            cluster_index as uint,
+            cluster_count as uint,
+            "Consensus sequences",
+        );
         let cluster_msa = &s4.cluster_msas[cluster_index];
         let label = format!("Cluster{cluster_index}");
         let cons_seq = get_consensus_sequence(cluster_msa);

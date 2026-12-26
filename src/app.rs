@@ -508,19 +508,6 @@ fn log_out(text: String) -> String {
     String::new()
 }
 
-/// C++ `UClustPD::LogStats`: `Log("\n")` then `ProgressLog` lines.
-fn uclustpd_stats_out(stats: &str) {
-    match stats.strip_prefix('\n') {
-        Some(rest) => {
-            log("\n");
-            progress_log(rest);
-        }
-        None => {
-            progress_log(stats);
-        }
-    }
-}
-
 fn is_cpp_option_name(name: &str) -> bool {
     name == "version"
         || FLAG_OPT_NAMES.contains(&name)
@@ -702,7 +689,6 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
             "stratified",
             "diversified",
             "replicates",
-            "perturb",
             "perm",
             "s_is",
             "s_il",
@@ -720,6 +706,7 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
         ],
         "profalign" => &[
             "input2", "output", "perturb", "s_is", "s_il", "m_is", "m_il", "is_is", "il_il",
+            "threads",
         ],
         "profseq" => &[
             "input2", "perturb", "s_is", "s_il", "m_is", "m_il", "is_is", "il_il",
@@ -751,7 +738,7 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
         ],
         "protdists" => &["output", "threads"],
         "searchpd" => &["output", "db", "maxpd", "tsvout", "threads"],
-        "eacluster" => &["minea", "output", "nt", "amino"],
+        "eacluster" => &["minea", "output", "nt", "amino", "threads"],
         "eesort" => &["db", "output", "tsvout"],
         "maxcc" => &["output"],
         "mustang_core" => &["output"],
@@ -897,6 +884,7 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
             "guidetreein",
             "distmxin",
             "input_order",
+            "threads",
         ],
         "sweep" => &[
             "gridspec",
@@ -1501,6 +1489,17 @@ pub fn main_with_args(raw_args: Vec<String>) {
         );
         String::new()
     } else if let Some(input_file_name) = &cli.align {
+        // C++ align.cpp reads opt(perturb) only when there is one replicate.
+        let rep_count = cli.replicates.unwrap_or(if cli.stratified {
+            4
+        } else if cli.diversified {
+            100
+        } else {
+            1
+        });
+        if rep_count == 1 {
+            set_cmd_opt_used("perturb");
+        }
         let perm = cli.perm.as_deref().map(str_to_treeperm);
         let (_mpc, _files, log) = cmd_align(
             input_file_name,
@@ -1733,7 +1732,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
         let _ = m3_aln_params_set_from_cmd_line(
             &mut ap,
             false,
-            false,
+            true,
             cli.substmx.as_deref(),
             cli.gapopen,
             cli.center,
@@ -1758,7 +1757,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
         let _ = m3_aln_params_set_from_cmd_line(
             &mut ap,
             false,
-            false,
+            true,
             cli.substmx.as_deref(),
             cli.gapopen,
             cli.center,
@@ -1922,7 +1921,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
         let _ = m3_aln_params_set_from_cmd_line(
             &mut ap,
             false,
-            false,
+            true,
             cli.substmx.as_deref(),
             cli.gapopen,
             cli.center,
@@ -2254,7 +2253,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
         if cli.output.is_some() {
             die("Use -tsvout not -output");
         }
-        let (_ud, run_log, stats) = cmd_uclustpd(
+        let (_ud, _run_log, stats) = cmd_uclustpd(
             input_file_name,
             cli.tsvout.as_deref().unwrap_or(""),
             max_pd,
@@ -2278,9 +2277,8 @@ pub fn main_with_args(raw_args: Vec<String>) {
                 )
             },
         );
-        // C++: Progress for the iteration lines, LogStats for the summary.
-        progress(&run_log);
-        uclustpd_stats_out(&stats);
+        // Iteration lines were shown live by u_clust_pd_run.
+        u_clust_pd_stats_out(&stats);
         String::new()
     } else if let Some(input_file_name) = &cli.uclustpd2 {
         let max_pd = cli.maxpd.unwrap_or_else(|| {
@@ -2289,7 +2287,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
         if cli.output.is_some() || cli.tsvout.is_some() {
             die("Use -output1/2");
         }
-        let (_ud, _selected, _reordered, run_log1, stats1, run_log2, stats2) = cmd_uclustpd2(
+        let (_ud, _selected, _reordered, _run_log1, _stats1, _run_log2, _stats2) = cmd_uclustpd2(
             input_file_name,
             cli.output1.as_deref().unwrap_or(""),
             cli.output2.as_deref().unwrap_or(""),
@@ -2335,10 +2333,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
                 })
             },
         );
-        progress(&run_log1);
-        uclustpd_stats_out(&stats1);
-        progress(&run_log2);
-        uclustpd_stats_out(&stats2);
+        // Run and stats lines were shown live by cmd_uclustpd2.
         String::new()
     } else if let Some(input_file_name) = &cli.uclust {
         let (_u, _centroids) = cmd_uclust(

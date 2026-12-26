@@ -270,6 +270,9 @@ where
         tree_create_rooted(&mut s6.guide_tree);
         tree_set_leaf_id(&mut s6.guide_tree, 0, 0);
         tree_set_leaf_name(&mut s6.guide_tree, 0, &s6.cluster_labels[0]);
+        // C++ runs UPGMA on the single leaf, then LogMe and ToFile.
+        log(&tree_log_me(&s6.guide_tree));
+        tree_to_file_l13(&s6.guide_tree, "guide.newick");
         return;
     }
 

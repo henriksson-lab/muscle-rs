@@ -219,10 +219,11 @@ where
         input_file_name,
         |u5, tree| upgma5_run_l75(u5, "biased", tree),
         |ap| {
+            // C++ SetFromCmdLine(false): DoLog defaults to true.
             let _ = m3_aln_params_set_from_cmd_line(
                 ap,
                 false,
-                false,
+                true,
                 subst_mx_file_name,
                 gap_open,
                 center,
