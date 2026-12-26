@@ -728,6 +728,26 @@ where
     if ref_seq_count == 0 {
         die(&format!("No sequences in {ref_file_name}"));
     }
+    if !multi_sequence_is_aligned(&ref_msa) {
+        die(&format!("{ref_file_name} is not aligned"));
+    }
+    // The sequences to add are aligned ungapped (D15), so their gaps
+    // must go; a sequence without letters can't be aligned.
+    for seq in &mut input_seqs.seqs {
+        // Same gap set as sequence_copy_delete_gaps below.
+        seq.char_vec.retain(|&c| c != '-');
+        if seq.char_vec.is_empty() {
+            die(&format!(
+                "Empty sequence >{} in {input_file_name}",
+                seq.label
+            ));
+        }
+    }
+    for seq in &ref_msa.seqs {
+        if seq.char_vec.iter().all(|&c| c == '-') {
+            die(&format!("Empty sequence >{} in {ref_file_name}", seq.label));
+        }
+    }
 
     // Upstream calls AlignPairFlat without setting the global input, so
     // -transaln always dies in GetGlobalInputSeqByLabel(). Register both

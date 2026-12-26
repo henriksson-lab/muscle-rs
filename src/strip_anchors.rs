@@ -3,38 +3,19 @@
 use crate::*;
 
 /// `strip_anchors` command: remove anchor digit columns from a MUSCLE alignment, validating they match across rows.
-/// C++ loads via `MSA::FromFASTAFile` which honours `g_FASTA_Upper=true` (the
-/// default) and uppercases all letters; the Rust `sequence_from_file_buffer`
-/// only uppercases when `strip_gaps` is set, so we force the case here.
+/// C++ loads via `MSA::FromFASTAFile` (uppercases letters, keeps duplicate
+/// labels); `msa_from_fasta_file_l95` does the same and dies on empty or
+/// unaligned input.
 #[track_caller]
 pub fn cmd_strip_anchors(input_file_name: &str, output_file_name: &str) -> uint {
     progress(&format!("Reading {input_file_name} ..."));
-    let mut aln = MultiSequence::default();
-    multi_sequence_load_mfa_l8(&mut aln, input_file_name, false);
+    let aln = msa_from_fasta_file_l95(input_file_name);
     progress("done.\n");
-    for seq in &mut aln.seqs {
-        for c in &mut seq.char_vec {
-            if c.is_ascii_alphabetic() {
-                *c = c.to_ascii_uppercase();
-            }
-        }
-    }
 
     let seq_count = aln.seqs.len() as uint;
-    if seq_count == 0 {
-        myassertfail("SeqCount > 0", "strip_anchors.cpp", 15);
-    }
     let col_count = multi_sequence_get_col_count(&aln);
-    for seq in &aln.seqs {
-        if seq.char_vec.len() != col_count as usize {
-            die(&format!(
-                "MSA not aligned, seq lengths {col_count}, {}",
-                seq.char_vec.len()
-            ));
-        }
-    }
     if col_count == 0 {
-        myassertfail("ColCount > 0", "strip_anchors.cpp", 16);
+        die("Zero-length MSA");
     }
 
     let seq0 = &aln.seqs[0].char_vec;

@@ -16,15 +16,10 @@ pub fn cmd_qscore_oldcode_with_options(
     ref_file_name: &str,
     verbose: bool,
 ) -> (f64, f64, String) {
-    let mut msa_test = MultiSequence::default();
-    let mut msa_ref = MultiSequence::default();
-    multi_sequence_load_mfa_l8(&mut msa_test, test_file_name, false);
-    multi_sequence_load_mfa_l8(&mut msa_ref, ref_file_name, false);
-    for seq in &mut msa_test.seqs {
-        for c in &mut seq.char_vec {
-            *c = c.to_ascii_uppercase();
-        }
-    }
+    // C++ `MSA::FromFASTAFile` keeps duplicate labels; the test MSA is
+    // uppercased, the reference keeps its case (qscore_oldcode.cpp:17-23).
+    let msa_test = msa_from_fasta_file_l95(test_file_name);
+    let msa_ref = msa_from_fasta_file_preserve_case(ref_file_name);
     for (msa, name) in [(&msa_test, test_file_name), (&msa_ref, ref_file_name)] {
         if !multi_sequence_is_aligned(msa) {
             die(&format!("{name} is empty or not aligned"));

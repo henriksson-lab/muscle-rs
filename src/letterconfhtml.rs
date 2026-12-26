@@ -217,13 +217,21 @@ pub fn write_letter_conf_html(file_name: &str, ref_msa: &MultiSequence, conf_aln
 /// Implements `cmd_letterconf_html`: loads conf and ref MSAs and writes the HTML view.
 #[track_caller]
 pub fn cmd_letterconf_html(letterconf_html: &str, ref_file_name: &str, output_file_name: &str) {
-    let mut conf_aln = MultiSequence::default();
+    // Keep the confidence symbols (D14) and, like C++ `MSA::FromFASTAFile`,
+    // duplicate labels.
+    let mut conf_aln = MultiSequence {
+        dupe_labels_ok: true,
+        ..Default::default()
+    };
     multi_sequence_load_mfa_l8(&mut conf_aln, letterconf_html, false);
     // Upstream tests opt(output) here (copy-paste slip); test -ref.
     if ref_file_name.is_empty() {
         die("Must set -ref");
     }
-    let mut ref_msa = MultiSequence::default();
+    let mut ref_msa = MultiSequence {
+        dupe_labels_ok: true,
+        ..Default::default()
+    };
     multi_sequence_load_mfa_l8(&mut ref_msa, ref_file_name, false);
     if output_file_name.is_empty() {
         die("Must set -output");

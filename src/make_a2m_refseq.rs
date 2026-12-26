@@ -10,14 +10,17 @@ pub fn cmd_make_a2m_refseq(
     label: Option<&str>,
     fasta_allow_digits: bool,
 ) {
-    let mut aln = MultiSequence::default();
-    multi_sequence_load_mfa_l8(&mut aln, input_file_name, false);
+    // C++ `MSA::FromFASTAFile`: keeps duplicate labels as they are. The
+    // loader dies on empty or unaligned input.
+    progress(&format!("Reading {input_file_name} ..."));
+    let aln = msa_from_fasta_file_l95(input_file_name);
+    progress("done.\n");
 
     let seq_count = aln.seqs.len() as uint;
-    assert!(seq_count > 0);
-    assert!(multi_sequence_is_aligned(&aln));
     let col_count = multi_sequence_get_col_count(&aln);
-    assert!(col_count > 0);
+    if col_count == 0 {
+        die("Zero-length MSA");
+    }
 
     let ref_seq_index = if let Some(ref_label) = label {
         multi_sequence_get_seq_index(&aln, ref_label, true)
@@ -41,7 +44,13 @@ pub fn cmd_make_a2m_refseq(
     }
 
     let rl = ref_pos_to_col.len() as uint;
-    assert!(rl > 0);
+    if rl == 0 {
+        // Upstream indexes RefPosToCol[0] of an empty vector (out of bounds).
+        die(&format!(
+            "Reference sequence >{} has no letters",
+            ref_seq.label
+        ));
+    }
     let mut is_inserts = vec![false; col_count as usize];
 
     let first_col = ref_pos_to_col[0];

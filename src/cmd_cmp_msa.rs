@@ -105,10 +105,11 @@ pub fn get_color(ref_col: uint) -> String {
 pub fn cmd_cmp_msa(test_file_name: &str, ref_file_name: &str, output_file_name: &str) -> QScorer {
     let name = get_base_name(ref_file_name);
 
-    let mut test = MultiSequence::default();
-    let mut ref_msa = MultiSequence::default();
-    multi_sequence_load_mfa_l8(&mut test, test_file_name, false);
-    multi_sequence_load_mfa_l8(&mut ref_msa, ref_file_name, false);
+    // C++ `MSA::FromFASTAFile`: duplicate labels are kept (QScorer then
+    // reports them); empty or unaligned input dies in the loader.
+    // C++ clears g_FASTA_Upper first (cmd_cmp_msa.cpp:139): case is kept.
+    let test = msa_from_fasta_file_preserve_case(test_file_name);
+    let ref_msa = msa_from_fasta_file_preserve_case(ref_file_name);
 
     let mut qs = QScorer::default();
     q_scorer_run_l337(&mut qs, &name, &test, &ref_msa);
