@@ -88,9 +88,7 @@ pub fn m3_aln_params_perturb1_l17(ap: &mut M3AlnParams, param: &mut f32, max_del
 pub fn m3_aln_params_print(ap: &M3AlnParams) -> String {
     let state = ALPHA_STATE.lock().unwrap();
     let mut out = String::new();
-    let format_g = |d: f32, precision: usize| -> String {
-        c_fmt_g(f64::from(d), precision)
-    };
+    let format_g = |d: f32, precision: usize| -> String { c_fmt_g(f64::from(d), precision) };
     out.push('\n');
     out.push_str(&format!(
         "m_GapOpen={} m_Center={}",

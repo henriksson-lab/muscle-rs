@@ -12,9 +12,7 @@ pub const OPT_ZERO_BASED: i32 = 0x04;
 #[track_caller]
 pub fn log_tom_mx(name: &str, mx: &[f32], lx: uint, ly: uint) -> String {
     let mut out = String::new();
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     out.push('\n');
     out.push_str(&format!("Tom {name}: LX={lx} LY={ly}\n"));
     out.push_str("       ");
@@ -40,9 +38,7 @@ pub fn log_tom_mx(name: &str, mx: &[f32], lx: uint, ly: uint) -> String {
 #[track_caller]
 pub fn log_flat_mx1(name: &str, my_post: &[f32], lx: uint, ly: uint) -> String {
     let mut out = String::new();
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     out.push('\n');
     out.push_str(&format!("Flat1 {name}: LX={lx} LY={ly}\n"));
     out.push_str("       ");
@@ -68,9 +64,7 @@ pub fn log_flat_mx1(name: &str, my_post: &[f32], lx: uint, ly: uint) -> String {
 #[track_caller]
 pub fn log_flat_mx(name: &str, my_post: &[f32], lx: uint, ly: uint) -> String {
     let mut out = String::new();
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     out.push('\n');
     out.push_str(&format!("Flat {name}: LX={lx} LY={ly}\n"));
     out.push_str("       ");
@@ -96,9 +90,7 @@ pub fn log_flat_mx(name: &str, my_post: &[f32], lx: uint, ly: uint) -> String {
 #[track_caller]
 pub fn log_flat_mxs(name: &str, mxs: &[f32], lx: uint, ly: uint) -> String {
     let mut out = String::new();
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     out.push('\n');
 
     for state in 0..HMMSTATE_COUNT as uint {

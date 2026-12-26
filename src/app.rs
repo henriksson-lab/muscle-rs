@@ -1373,7 +1373,13 @@ pub fn main_with_args(raw_args: Vec<String>) {
                     input_file_name,
                     cli.output.as_deref().unwrap_or(""),
                     // C++ super5.cpp: -nt / -amino override GuessIsNucleo.
-                    if cli.nt { Some(true) } else if cli.amino { Some(false) } else { None },
+                    if cli.nt {
+                        Some(true)
+                    } else if cli.amino {
+                        Some(false)
+                    } else {
+                        None
+                    },
                     perm,
                     cli.perturb,
                     cli.super5_minea1,
@@ -2124,7 +2130,13 @@ pub fn main_with_args(raw_args: Vec<String>) {
         let (_s4, log) = cmd_super4(
             input_file_name,
             cli.output.as_deref().unwrap_or(""),
-            if cli.nt { Some(true) } else if cli.amino { Some(false) } else { None },
+            if cli.nt {
+                Some(true)
+            } else if cli.amino {
+                Some(false)
+            } else {
+                None
+            },
             perm,
             cli.mega,
             |s4, input_seqs, tree_perm| {
@@ -2216,7 +2228,13 @@ pub fn main_with_args(raw_args: Vec<String>) {
         let (_s5, _files, log) = cmd_super5(
             input_file_name,
             cli.output.as_deref().unwrap_or(""),
-            if cli.nt { Some(true) } else if cli.amino { Some(false) } else { None },
+            if cli.nt {
+                Some(true)
+            } else if cli.amino {
+                Some(false)
+            } else {
+                None
+            },
             perm,
             cli.perturb,
             cli.super5_minea1,

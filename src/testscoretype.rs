@@ -27,9 +27,7 @@ pub fn test2_l4(p1d: f64, p2d: f64) -> String {
     pe = sum_log_prob(pe, log_p2);
     assert!(myfeq(pe as f64, log_sum as f64));
 
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     format!("P1={} P2={} ok\n", format_g3(p1), format_g3(p2))
 }
 

@@ -105,9 +105,7 @@ pub fn tree_assert_are_neighbors(t: &Tree, node_index1: uint, node_index2: uint)
         let d12 = tree_get_edge_length(t, node_index1, node_index2);
         let d21 = tree_get_edge_length(t, node_index2, node_index1);
         if d12 != d21 {
-            let format_g3 = |d: f64| -> String {
-                c_fmt_g(d, 3)
-            };
+            let format_g3 = |d: f64| -> String { c_fmt_g(d, 3) };
             panic!(
                 "Tree::AssertAreNeighbors, Edge length disagrees {node_index1}-{node_index2}={}, {node_index2}-{node_index1}={}",
                 format_g3(d12),

@@ -96,9 +96,7 @@ pub fn cmp_mx(c: char, sm: &[Vec<f32>], m: &[Vec<f32>]) {
             let sx = sm[i][j];
             let x = m[i][j];
             if !myfeq(sx as f64, x as f64) {
-                let format_g3 = |d: f32| -> String {
-                    c_fmt_g(f64::from(d), 3)
-                };
+                let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
                 panic!("{c} i={i} j={j} {} {}", format_g3(sx), format_g3(x));
             }
         }

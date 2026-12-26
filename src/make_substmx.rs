@@ -233,9 +233,7 @@ pub fn cmd_make_substmx(
     }
 
     log.push_str("\nPctId distribution\n");
-    let format_g4 = |d: f64| -> String {
-        c_fmt_g(d, 4)
-    };
+    let format_g4 = |d: f64| -> String { c_fmt_g(d, 4) };
     for pct_id in (0..=100).rev() {
         let n = state.pct_id_counts[pct_id];
         let freq = f64::from(n) / f64::from(state.aln_count);

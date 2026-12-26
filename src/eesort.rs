@@ -130,9 +130,7 @@ where
             .unwrap_or(std::cmp::Ordering::Equal)
     });
 
-    let format_g3 = |d: f64| -> String {
-        c_fmt_g(d, 3)
-    };
+    let format_g3 = |d: f64| -> String { c_fmt_g(d, 3) };
 
     let mut tsv_out = String::new();
     let mut fa_out = String::new();

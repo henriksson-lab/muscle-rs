@@ -329,9 +329,7 @@ pub fn profile3_log_diffs(prof: &Profile3, prof2: &Profile3) -> (uint, String) {
     }
 
     let state = ALPHA_STATE.lock().unwrap().clone();
-    let format_g4 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 4)
-    };
+    let format_g4 = |d: f32| -> String { c_fmt_g(f64::from(d), 4) };
     let mut diff_count = 0_u32;
     for col_index in 0..col_count {
         let pp = profile3_get_pp(prof, col_index as uint);

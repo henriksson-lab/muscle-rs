@@ -217,9 +217,7 @@ pub fn masm_to_file_l150(masm: &MASM, file_name: &str) {
 /// Write a MASM header and all columns to an open text file.
 #[track_caller]
 pub fn masm_to_file_l159(masm: &MASM, file: &mut TextFile) {
-    let format_g4 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 4)
-    };
+    let format_g4 = |d: f32| -> String { c_fmt_g(f64::from(d), 4) };
     text_file_put_format(
         file,
         &format!(
@@ -249,9 +247,7 @@ pub fn masm_to_file_l159(masm: &MASM, file: &mut TextFile) {
 /// Return a human-readable dump of a MASM for logging.
 #[track_caller]
 pub fn masm_log_me(masm: &MASM) -> String {
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     let mut out = format!(
         "MASM {} seqs, {} cols, {} features, open {}, ext {}, label {}\n",
         masm.seq_count,

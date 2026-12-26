@@ -5,9 +5,7 @@ use crate::*;
 /// Compute and report the LP and column dispersion metrics of an ensemble FASTA.
 #[track_caller]
 pub fn cmd_disperse(file_name: &str, max_gap_fract: f64) -> String {
-    let format_g4 = |d: f64| -> String {
-        c_fmt_g(d, 4)
-    };
+    let format_g4 = |d: f64| -> String { c_fmt_g(d, 4) };
     let mut e = Ensemble::default();
     ensemble_from_file(&mut e, file_name);
 

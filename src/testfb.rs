@@ -30,9 +30,7 @@ pub fn calc_fwd_flat_l31(x: &str, y: &str, flat: &mut [f32]) {
 #[track_caller]
 pub fn log_tba(a: &[Vec<f32>], tb: &[Vec<char>], lx: uint, ly: uint) -> String {
     let mut out = String::new();
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     out.push('\n');
     out.push_str("       ");
     for j in 0..=ly {
@@ -77,9 +75,7 @@ pub fn log_tba(a: &[Vec<f32>], tb: &[Vec<char>], lx: uint, ly: uint) -> String {
 #[track_caller]
 pub fn log_tom_post(tom_posterior: &[f32], lx: uint, ly: uint) -> String {
     let mut out = String::new();
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     out.push('\n');
     out.push_str(&format!("TomPost LX={lx} LY={ly}\n"));
     out.push_str("       ");
@@ -105,9 +101,7 @@ pub fn log_tom_post(tom_posterior: &[f32], lx: uint, ly: uint) -> String {
 #[track_caller]
 pub fn log_flat_post(my_post: &[f32], lx: uint, ly: uint) -> String {
     let mut out = String::new();
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     out.push('\n');
     out.push_str(&format!("MyPost LX={lx} LY={ly}\n"));
     out.push_str("       ");
@@ -154,9 +148,7 @@ pub fn cmp_post(tom_posterior: &[f32], post_flat: &[f32], lx: uint, ly: uint) {
             let tom_p = tom_posterior[((ly + 1) * (i + 1) + j + 1) as usize];
             let my_p = post_flat[(ly * i + j) as usize];
             if !post_eq(tom_p, my_p) {
-                let format_g5 = |d: f32| -> String {
-                    c_fmt_g(f64::from(d), 5)
-                };
+                let format_g5 = |d: f32| -> String { c_fmt_g(f64::from(d), 5) };
                 panic!(
                     "CmpPost i={i} j={j} Tom={} My={}",
                     format_g5(tom_p),

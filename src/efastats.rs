@@ -30,9 +30,7 @@ pub fn cmd_efastats(
     max_gap_fract: f64,
     ref_file_name: Option<&str>,
 ) -> String {
-    let format_g3 = |d: f64| -> String {
-        c_fmt_g(d, 3)
-    };
+    let format_g3 = |d: f64| -> String { c_fmt_g(d, 3) };
     let mut e = Ensemble::default();
     ensemble_from_file(&mut e, input_file_name);
 

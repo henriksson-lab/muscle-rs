@@ -1424,9 +1424,7 @@ pub fn c_fmt_g(d: f64, precision: usize) -> String {
 /// Formats seconds (with fractions) using compact unit suffixes.
 #[track_caller]
 pub fn secs_to_str(secs: f64) -> String {
-    let format_g2 = |d: f64| -> String {
-        c_fmt_g(d, 2)
-    };
+    let format_g2 = |d: f64| -> String { c_fmt_g(d, 2) };
     if secs >= 60.0 {
         return secs_to_hhmmss(secs as uint);
     }
@@ -1603,9 +1601,7 @@ pub fn int_to_str2(i: uint64) -> String {
 /// Formats a percentage with adaptive precision.
 #[track_caller]
 pub fn pct_to_str(pct: f64) -> String {
-    let format_g3 = |d: f64| -> String {
-        c_fmt_g(d, 3)
-    };
+    let format_g3 = |d: f64| -> String { c_fmt_g(d, 3) };
     if pct == 0.0 {
         "0%".to_string()
     } else if pct < 0.1 {
@@ -1618,9 +1614,7 @@ pub fn pct_to_str(pct: f64) -> String {
 /// Formats `i` as a comma-separated decimal string.
 #[track_caller]
 pub fn int_to_str(i: uint64) -> String {
-    let format_g3 = |d: f64| -> String {
-        c_fmt_g(d, 3)
-    };
+    let format_g3 = |d: f64| -> String { c_fmt_g(d, 3) };
     let d = i as f64;
     if i < 10000 {
         format!("{}", i as uint)
@@ -1642,9 +1636,7 @@ pub fn int_to_str(i: uint64) -> String {
 /// Formats a 64-bit `i` as a comma-separated decimal string.
 #[track_caller]
 pub fn int64_to_str(i: uint64) -> String {
-    let format_g3 = |d: f64| -> String {
-        c_fmt_g(d, 3)
-    };
+    let format_g3 = |d: f64| -> String { c_fmt_g(d, 3) };
     let d = i as f64;
     if i < 10000 {
         format!("{}", i as uint)
@@ -1666,9 +1658,7 @@ pub fn int64_to_str(i: uint64) -> String {
 /// Formats `d` with `%g`-like compact notation.
 #[track_caller]
 pub fn float_to_str_l1385(d: f64) -> String {
-    let format_g3 = |d: f64| -> String {
-        c_fmt_g(d, 3)
-    };
+    let format_g3 = |d: f64| -> String { c_fmt_g(d, 3) };
     let a = d.abs();
     if a < 0.01 {
         format_g3(a)
@@ -1706,9 +1696,7 @@ pub fn float_to_str_l1417(u: uint64) -> String {
 /// Formats `d` as an integer when whole, otherwise as a compact float string.
 #[track_caller]
 pub fn int_float_to_str(d: f64) -> String {
-    let format_g3 = |d: f64| -> String {
-        c_fmt_g(d, 3)
-    };
+    let format_g3 = |d: f64| -> String { c_fmt_g(d, 3) };
     let a = d.abs();
     if a < 1.0 {
         format_g3(a)

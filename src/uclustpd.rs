@@ -195,9 +195,7 @@ where
     uc.subset_index_to_centroid_index
         .resize(subset_size as usize, uint::MAX);
     uc.subset_index_to_dist.resize(subset_size as usize, 0.0);
-    let format_g3 = |d: f64| -> String {
-        c_fmt_g(d, 3)
-    };
+    let format_g3 = |d: f64| -> String { c_fmt_g(d, 3) };
     let mut iter = 0;
     let mut out = String::new();
     loop {

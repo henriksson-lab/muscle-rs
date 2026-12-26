@@ -51,9 +51,7 @@ pub fn tree_to_file_l22(t: &Tree, file: &mut TextFile) {
 #[track_caller]
 pub fn tree_to_file_node_unrooted(t: &Tree, file: &mut TextFile, node_index: uint, parent: uint) {
     assert!(!t.rooted);
-    let format_g = |d: f64| -> String {
-        c_fmt_g(d, 6)
-    };
+    let format_g = |d: f64| -> String { c_fmt_g(d, 6) };
 
     let i = node_index as usize;
     let neighbor_count = (t.neighbor1[i] != NULL_NEIGHBOR) as uint
@@ -99,9 +97,7 @@ pub fn tree_to_file_node_unrooted(t: &Tree, file: &mut TextFile, node_index: uin
 #[track_caller]
 pub fn tree_to_file_node_rooted(t: &Tree, file: &mut TextFile, node_index: uint) {
     assert!(t.rooted);
-    let format_g = |d: f64| -> String {
-        c_fmt_g(d, 6)
-    };
+    let format_g = |d: f64| -> String { c_fmt_g(d, 6) };
 
     let i = node_index as usize;
     let neighbor_count = (t.neighbor1[i] != NULL_NEIGHBOR) as uint

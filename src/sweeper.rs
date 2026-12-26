@@ -228,9 +228,7 @@ pub fn sweeper_run1(s: &mut Sweeper, param_values: &[f32], q: f64, tc: f64) -> S
     }
 
     let mut fev = String::new();
-    let format_g8 = |d: f64| -> String {
-        c_fmt_g(d, 8)
-    };
+    let format_g8 = |d: f64| -> String { c_fmt_g(d, 8) };
     fev.push_str(&format!("{index}"));
     fev.push_str(&format!("\tscore={}", format_g8(f64::from(score))));
     fev.push_str(&format!("\tQ={}", format_g8(q)));
@@ -293,9 +291,7 @@ pub fn sweeper_log_distinct_top(
     max_cloud_param_dist: f32,
     n: uint,
 ) -> String {
-    let format_g8 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 8)
-    };
+    let format_g8 = |d: f32| -> String { c_fmt_g(f64::from(d), 8) };
     let indexes = sweeper_get_distinct_top_indexes(
         s,
         n,
@@ -368,9 +364,7 @@ pub fn sweeper_log_distinct_top(
 #[track_caller]
 pub fn sweeper_log_indexes(s: &Sweeper, indexes: &[uint]) -> String {
     let mut out = String::new();
-    let format_g4 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 4)
-    };
+    let format_g4 = |d: f32| -> String { c_fmt_g(f64::from(d), 4) };
     let n = indexes.len();
     out.push_str(" Score");
     out.push_str("       Q");
@@ -401,9 +395,7 @@ pub fn sweeper_log_indexes(s: &Sweeper, indexes: &[uint]) -> String {
 /// Format the top-`n` highest-scoring parameter vectors as a table.
 #[track_caller]
 pub fn sweeper_log_top(s: &Sweeper, n: uint) -> String {
-    let format_g8 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 8)
-    };
+    let format_g8 = |d: f32| -> String { c_fmt_g(f64::from(d), 8) };
     let total = s.scores.len() as uint;
     let order = sweeper_get_sort_order(s);
     let m = std::cmp::min(total, n);
@@ -623,9 +615,7 @@ pub fn sweeper_spatter_update_deltas_shrink(s: &mut Sweeper, shrink: f32) {
 #[track_caller]
 pub fn sweeper_printf_spatter_deltas(s: &Sweeper) -> String {
     let mut out = String::new();
-    let format_g4 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 4)
-    };
+    let format_g4 = |d: f32| -> String { c_fmt_g(f64::from(d), 4) };
     for param_index in 0..s.param_count as usize {
         out.push_str(&format!("  {}", s.param_names[param_index]));
         out.push_str(&format!("+{}", format_g4(s.spatter_deltas[param_index])));
@@ -638,9 +628,7 @@ pub fn sweeper_printf_spatter_deltas(s: &Sweeper) -> String {
 #[track_caller]
 pub fn sweeper_log_spatter_deltas(s: &Sweeper) -> String {
     let mut out = String::from("Deltas:");
-    let format_g4 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 4)
-    };
+    let format_g4 = |d: f32| -> String { c_fmt_g(f64::from(d), 4) };
     for param_index in 0..s.param_count as usize {
         out.push_str(&format!("  {}", s.param_names[param_index]));
         out.push_str(&format!("={}", format_g4(s.spatter_deltas[param_index])));

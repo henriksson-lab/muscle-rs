@@ -98,9 +98,7 @@ pub fn test_masm_mega<F>(a: &str, b: &str, sw_fast_masm_mega_prof: F) -> String
 where
     F: Fn(&MASM, &[Vec<byte>], f32, f32) -> (f32, uint, uint, uint, uint, String),
 {
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     let ma = make_masm_aa(a);
     let pb = make_mega_profile_aa(b);
     let (score, loi, loj, _leni, _lenj, path) = sw_fast_masm_mega_prof(&ma, &pb, -3.0, -1.0);
@@ -123,9 +121,7 @@ where
     FSw: Fn(&str, &str, f32, f32) -> (f32, uint, uint, uint, uint, String),
     FMm: Fn(&MASM, &[Vec<byte>], f32, f32) -> (f32, uint, uint, uint, uint, String),
 {
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     let mut brute = TestSwMmBruteState::default();
     clear_brute_l24(&mut brute);
 
@@ -195,9 +191,7 @@ where
     FSw: Fn(&str, &str, f32, f32) -> (f32, uint, uint, uint, uint, String),
     FMm: Fn(&MASM, &[Vec<byte>], f32, f32) -> (f32, uint, uint, uint, uint, String),
 {
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     let mut brute = TestSwMmBruteState::default();
     clear_brute_l24(&mut brute);
     stats.n += 1;
@@ -274,9 +268,7 @@ pub fn test_path<F>(
 where
     F: Fn(uint, uint, &str, &str, uint, uint, &str) -> f32,
 {
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     let la = a.len() as uint;
     let lb = b.len() as uint;
     let score = get_local_score(la, lb, a, b, pos_a, pos_b, path);

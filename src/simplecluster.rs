@@ -205,9 +205,7 @@ pub fn simple_cluster_get_label(sc: &SimpleCluster, node: uint) -> &str {
 #[track_caller]
 pub fn simple_cluster_log_me(sc: &SimpleCluster) -> String {
     let mut s = String::new();
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     s.push_str(&format!("{:>8.8}", "DistMx"));
     let node_count = sc.dist_mx.len();
     for node in 0..node_count {

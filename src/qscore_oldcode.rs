@@ -200,9 +200,7 @@ pub fn cmd_qscore_oldcode_with_options(
     if seq_diff_count > 0 {
         diagnostics.push_str(&warning(&format!("{seq_diff_count} seq diffs ignored")));
     }
-    let format_g3 = |d: f64| -> String {
-        c_fmt_g(d, 3)
-    };
+    let format_g3 = |d: f64| -> String { c_fmt_g(d, 3) };
     let final_log = format!(
         "{test_file_name} Q={}, TC={}\n",
         format_g3(q),

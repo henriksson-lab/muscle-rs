@@ -19,9 +19,7 @@ pub fn cmd_m3ensemble(
     assert!(replicates > 0);
     let delta = 0.1_f32;
     let mut out = String::new();
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     for ii in 0..replicates {
         let perturb_seed = ii / 4;
         let param_group = if replicates == 4 { 0 } else { (ii * 7) % 4 };

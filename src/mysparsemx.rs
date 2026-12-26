@@ -172,9 +172,7 @@ pub fn my_sparse_mx_log_stats(mx: &MySparseMx, msg: &str) -> String {
 #[track_caller]
 pub fn my_sparse_mx_log_me(mx: &MySparseMx) -> String {
     let mut out = String::new();
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     out.push('\n');
     out.push_str(&format!(
         "MySparseMx({:p}) LX={}, LY={}\n",

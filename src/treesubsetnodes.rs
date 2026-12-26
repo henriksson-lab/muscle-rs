@@ -57,7 +57,9 @@ pub fn make_subset_nodes(
     for i in 0..subset_node_count {
         let subset_node = subset_nodes[i];
         if subset_node >= node_count {
-            die(&format!("Node {subset_node} out of range, tree has {node_count} nodes"));
+            die(&format!(
+                "Node {subset_node} out of range, tree has {node_count} nodes"
+            ));
         }
         subset_set.insert(subset_node);
         old_node_to_new_label.insert(subset_node, subset_labels[i].clone());

@@ -93,9 +93,7 @@ pub fn masm_col_get_aa_scores(col: &MASMCol) -> &[f32] {
 #[track_caller]
 pub fn masm_col_log_me(col: &MASMCol) -> String {
     let mut out = format!("  MSAMCol[{}]", col.col_index);
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     let feature_count = col.freqs_vec.len();
     let mega = MEGA_STATE.lock().unwrap();
     if feature_count == 1 {
@@ -149,9 +147,7 @@ pub fn masm_col_to_file(col: &MASMCol, file: &mut TextFile) {
     assert_eq!(col.scores_vec.len(), feature_count);
     text_file_put_format(file, &format!("col\t{}\n", col.col_index));
     let mega = MEGA_STATE.lock().unwrap();
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     for feature_idx in 0..feature_count {
         assert!(feature_idx < mega.alpha_sizes.len());
         let alpha_size = mega.alpha_sizes[feature_idx] as usize;

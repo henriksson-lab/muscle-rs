@@ -103,7 +103,8 @@ pub fn mega_get_profile_by_label(label: &str) -> Vec<Vec<byte>> {
     let idx = *mega
         .label_to_idx
         .get(label)
-        .unwrap_or_else(|| die(&format!("Mega::GetProfileByLabel({label})"))) as usize;
+        .unwrap_or_else(|| die(&format!("Mega::GetProfileByLabel({label})")))
+        as usize;
     assert!(idx < mega.profiles.len());
     mega.profiles[idx].clone()
 }
@@ -322,14 +323,6 @@ pub fn mega_from_file(file_name: &str) {
         );
         let feature_name = flds[1].clone();
         let alpha_size = str_to_uint_l1278(&flds[2], false);
-        // Profile letters are 0..19 for feature 0 (amino) and 0..15 for others;
-        // every letter must index this feature's tables.
-        if (feature_idx == 0 && alpha_size < 20) || alpha_size == 0 {
-            die(&format!(
-                "Invalid mega file {file_name}, feature {} alphabet size {}",
-                feature_idx, alpha_size
-            ));
-        }
         let weight = str_to_float_l1204(&flds[3], false) as f32;
         local.feature_names.push(feature_name);
         local.alpha_sizes.push(alpha_size);
@@ -350,7 +343,10 @@ pub fn mega_from_file(file_name: &str) {
         let mut log_prob_mx = vec![vec![0.0_f32; alpha_size as usize]; alpha_size as usize];
         for letter1 in 0..alpha_size {
             let flds = get_next_fields(&mut local, letter1 + 2);
-            check(str_to_uint_l1278(&flds[0], false) == letter1, "bad letter index");
+            check(
+                str_to_uint_l1278(&flds[0], false) == letter1,
+                "bad letter index",
+            );
             for letter2 in 0..=letter1 {
                 let mut prob = str_to_float_l1204(&flds[letter2 as usize + 1], false) as f32;
                 if prob < 1e-6 {
@@ -368,7 +364,10 @@ pub fn mega_from_file(file_name: &str) {
         let mut log_odds_mx = vec![vec![0.0_f32; alpha_size as usize]; alpha_size as usize];
         for letter1 in 0..alpha_size {
             let flds = get_next_fields(&mut local, letter1 + 3);
-            check(str_to_uint_l1278(&flds[0], false) == letter1, "bad letter index");
+            check(
+                str_to_uint_l1278(&flds[0], false) == letter1,
+                "bad letter index",
+            );
             let letter_str = &flds[1];
             check(
                 letter_str.len() == 1 && letter_str.as_bytes()[0].is_ascii_alphabetic(),
@@ -448,6 +447,14 @@ pub fn mega_from_file(file_name: &str) {
                     };
                     if letter >= 20 {
                         letter = 0;
+                    }
+                    // Every letter must index this feature's tables (C++ reads
+                    // out of bounds in GetInsScore/GetMatchScore otherwise).
+                    if letter >= local.alpha_sizes[0] {
+                        die(&format!(
+                            "Invalid mega file {}, symbol '{}' out of range for feature 0 >{}",
+                            file_name, sym as char, local.labels[profile_idx as usize]
+                        ));
                     }
                     profile[pos as usize].push(letter as byte);
                     s.push(sym as char);

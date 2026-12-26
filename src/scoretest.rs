@@ -63,12 +63,8 @@ pub fn inner_test(
     lca: &[uint],
     lcb: &[uint],
 ) -> (f32, String) {
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
-    let format_g4 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 4)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
+    let format_g4 = |d: f32| -> String { c_fmt_g(f64::from(d), 4) };
 
     let mut subst_mx = get_subst_mx_letter_blosum(62);
     let subst_center = (if center != f32::MAX { center } else { 0.0 })
@@ -124,9 +120,7 @@ pub fn inner_test(
 /// Run a single Center vs AddCenter equivalence test on a pair of columns.
 #[track_caller]
 pub fn test1_l87(col_a: &str, col_b: &str, c: f32) -> String {
-    let format_g5 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 5)
-    };
+    let format_g5 = |d: f32| -> String { c_fmt_g(f64::from(d), 5) };
 
     let na = col_a.len() as uint;
     let nb = col_b.len() as uint;

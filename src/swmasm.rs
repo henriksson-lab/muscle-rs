@@ -38,9 +38,7 @@ where
     let mut mem = XDPMem::default();
     let mut out = String::new();
     let mut tab = String::new();
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     for i in 0..query_profile_count {
         let _ = progress_step(i, query_profile_count, "Aligning");
         let q = mega_get_profile(i);

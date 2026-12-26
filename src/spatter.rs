@@ -21,9 +21,7 @@ where
     let mut gap_open = f32::MAX;
     let mut center = f32::MAX;
     let mut out = format!("{}  ", get_progress_prefix_c_str());
-    let format_g4 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 4)
-    };
+    let format_g4 = |d: f32| -> String { c_fmt_g(f64::from(d), 4) };
     for param_index in 0..s.param_count {
         let name = &s.param_names[param_index as usize];
         let value = param_values[param_index as usize];

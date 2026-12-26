@@ -209,9 +209,7 @@ where
         return None;
     }
     let score_ps = get_local_score(swt.x_lo_a, swt.x_lo_b, &swt.x_path, trace);
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     let mut out = String::new();
     out.push_str(&format!("\nRunXAB({x_name})\n"));
     out.push_str(&format!("A {a}\n"));
@@ -295,9 +293,7 @@ pub fn sw_tester_cmp_xy(swt: &mut SWTester) -> Option<String> {
 pub fn sw_tester_log_result(swt: &SWTester, msg: &str) -> String {
     let x_name = sw_tester_x_name(swt);
     let y_name = sw_tester_y_name(swt);
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     let mut out = String::new();
     out.push_str(&format!("{msg} {x_name} {y_name}\n"));
     out.push_str(&format!("A: {}\n", swt.a));

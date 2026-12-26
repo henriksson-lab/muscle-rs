@@ -46,9 +46,7 @@ where
 
     let mut mem = XDPMem::default();
     let mut out = String::new();
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     for q in &query.seqs {
         let (score, loi, loj, _leni, _lenj, path) =
             sw_fast_masm_seq(&mut mem, &m, q, gap_open, gap_ext);

@@ -138,7 +138,9 @@ pub fn mpc_flat_calc_posterior_result_for_pair_with_scratch(
     if f64::from(lx) * f64::from(ly) * 5.0 + 100.0 > f64::from(i32::MAX) {
         progress_log(&format!("\nSequence length {} >{}\n", lx, seq_x.label));
         progress_log(&format!("Sequence length {} >{}\n", ly, seq_y.label));
-        die(&format!("HMM overflow, sequence lengths {lx}, {ly} (max ~21k)"));
+        die(&format!(
+            "HMM overflow, sequence lengths {lx}, {ly} (max ~21k)"
+        ));
     }
 
     let x: Vec<byte> = seq_x.char_vec.iter().map(|&c| c as byte).collect();

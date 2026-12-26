@@ -108,7 +108,13 @@ impl CppMxRaw {
         assert!((row as usize + 1) * ptr_size <= buffer.len());
         // SAFETY: in bounds (checked above); the row-pointer table is at the
         // start of the pointer-aligned allocation written by cpp_alloc_data.
-        unsafe { buffer.as_ptr().cast::<*mut byte>().add(row as usize).read_unaligned() }
+        unsafe {
+            buffer
+                .as_ptr()
+                .cast::<*mut byte>()
+                .add(row as usize)
+                .read_unaligned()
+        }
     }
 
     #[track_caller]
@@ -253,9 +259,7 @@ pub fn cpp_mx_base_alloc<M: CppMxBaseVirtual>(
 
 /// Parses `s` as a float, takes its natural log, and formats the result for matrix display.
 pub fn logize_str(s: &str) -> String {
-    let format_g4 = |d: f64| -> String {
-        c_fmt_g(d, 4)
-    };
+    let format_g4 = |d: f64| -> String { c_fmt_g(d, 4) };
     let f = (s.parse::<f64>().unwrap_or(0.0).ln()) as f32;
     if f == -8e8_f32 {
         format!("{:>12.12}", "?")
@@ -272,9 +276,7 @@ pub fn logize_str(s: &str) -> String {
 
 /// Parses `s` as a float, exponentiates it, and formats the result for matrix display.
 pub fn expize_str(s: &str) -> String {
-    let format_g4 = |d: f64| -> String {
-        c_fmt_g(d, 4)
-    };
+    let format_g4 = |d: f64| -> String { c_fmt_g(d, 4) };
     let f = (s.parse::<f64>().unwrap_or(0.0).exp()) as f32;
     if f == -8e8_f32 {
         format!("{:>12.12}", "?")
@@ -342,9 +344,7 @@ pub fn mx_base_alloc(mx: &mut MxBase, row_count: uint, col_count: uint, name: &s
 #[track_caller]
 pub fn mx_base_log_me(mx: &MxBase, with_data: bool, opts: i32) -> String {
     let get_as_str = |i: uint, j: uint| -> String {
-        let format_g4 = |d: f64| -> String {
-            c_fmt_g(d, 4)
-        };
+        let format_g4 = |d: f64| -> String { c_fmt_g(d, 4) };
         let f = mx.data[i as usize][j as usize];
         if f == UNINIT {
             format!("{:>12.12}", "?")

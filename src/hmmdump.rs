@@ -14,9 +14,7 @@ pub fn pair_hmm_write_params_report_l4(file_name: &str) {
 /// Renders the current pair-HMM probabilities and scores as a C-style report string.
 #[track_caller]
 pub fn pair_hmm_write_params_report_l13() -> String {
-    let fmt5 = |x: f32| -> String {
-        c_fmt_g(f64::from(x), 5)
-    };
+    let fmt5 = |x: f32| -> String { c_fmt_g(f64::from(x), 5) };
     let start_score = *PAIR_HMM_START_SCORE.lock().unwrap();
     let trans_score = *PAIR_HMM_TRANS_SCORE.lock().unwrap();
     let ins_score = *PAIR_HMM_INS_SCORE.lock().unwrap();

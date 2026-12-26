@@ -291,9 +291,7 @@ pub fn hmm_params_to_file(params: &HMMParams, file_name: &str) -> Option<String>
         panic!("HMMParams::ToFile alpha='{}'", params.alpha);
     }
 
-    let format_g5 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 5)
-    };
+    let format_g5 = |d: f32| -> String { c_fmt_g(f64::from(d), 5) };
 
     for t in [
         HMMTRANS::HMMTRANS_START_M,

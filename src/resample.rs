@@ -20,9 +20,7 @@ pub fn cmd_resample(
 
     let site_count = ensemble_get_median_hi_qual_col_count(&e, max_gap_fract, min_conf);
     if site_count == 0 {
-        let format_g3 = |d: f64| -> String {
-            c_fmt_g(d, 3)
-        };
+        let format_g3 = |d: f64| -> String { c_fmt_g(d, 3) };
         die(&format!(
             "All columns low qual (max fract {}, min conf {})",
             format_g3(max_gap_fract),

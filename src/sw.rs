@@ -331,9 +331,7 @@ pub fn cmd_sw(input_file_name: &str) -> String {
     let mut pair_idx = 0;
     let mut mem = XDPMem::default();
     let mut out = String::new();
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     for i in 0..seq_count {
         let seq_i = &input.seqs[i as usize];
         let label_i = seq_i.label.clone();

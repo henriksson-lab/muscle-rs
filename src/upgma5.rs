@@ -44,9 +44,7 @@ pub fn upgma5_log_me(u: &UPGMA5) -> String {
         assert!(v < (u.leaf_count * (u.leaf_count - 1)) / 2);
         v
     };
-    let format_g2 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 2)
-    };
+    let format_g2 = |d: f32| -> String { c_fmt_g(f64::from(d), 2) };
 
     let mut out = String::new();
     out.push_str("Dist matrix\n");

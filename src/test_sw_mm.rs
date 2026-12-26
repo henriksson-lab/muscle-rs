@@ -41,9 +41,7 @@ pub fn on_path_l44<F>(
 where
     F: FnMut(uint, uint, &str) -> f32,
 {
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     let score = get_local_score(pos_a, pos_b, path);
     let log = if state.log_all_paths {
         let score_s = format_g3(score);
@@ -96,9 +94,7 @@ where
     FLocal: FnMut(uint, uint, &str) -> f32,
     FMm: Fn(&MASM, &[Vec<byte>], f32, f32) -> (f32, uint, uint, uint, uint, String),
 {
-    let format_g3 = |d: f32| -> String {
-        c_fmt_g(f64::from(d), 3)
-    };
+    let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     let seq_count_a = rows_a.len() as uint;
     let mut la = uint::MAX;
     for (i, row) in rows_a.iter().enumerate() {
