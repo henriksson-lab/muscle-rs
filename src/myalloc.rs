@@ -68,7 +68,7 @@ fn account_cpp_allocation(bytes: usize) {
         let ram = get_phys_mem_bytes();
         let alloced = get_mem_use_bytes();
         if alloced > ram * 0.9 {
-            eprintln!(
+            crate::myutils::eprintln_ignore_errors(&format!(
                 "\n\n=========================================================\n\
                  WARNING: {} Gb memory allocated so far.\n\
                  This process may crash soon, or run slowly due to paging.\n\
@@ -76,7 +76,7 @@ fn account_cpp_allocation(bytes: usize) {
                  with long sequences (more than around 15k letters).\n\
                  =========================================================\n",
                 float_to_str_l1385(alloced / 1e9)
-            );
+            ));
             ALLOC_WARNING_DONE.store(true, std::sync::atomic::Ordering::Relaxed);
         }
     }
