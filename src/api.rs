@@ -208,6 +208,15 @@ fn run_alignment(
 ) -> Result<String, MuscleError> {
     reset_process_globals();
     set_die_process_exit_enabled(false);
+    // The builder's quiet flag applies to this run only; restore the
+    // process default afterwards (also on unwind).
+    struct QuietGuard;
+    impl Drop for QuietGuard {
+        fn drop(&mut self) {
+            set_quiet(false);
+        }
+    }
+    let _quiet_guard = QuietGuard;
     set_quiet(builder.quiet);
     set_perturb_seed(builder.perturb_seed);
     {

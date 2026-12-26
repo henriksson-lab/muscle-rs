@@ -92,6 +92,29 @@ fn high_level_builder_aligns_fasta_text() {
 }
 
 #[test]
+fn high_level_builder_runs_are_independent() {
+    let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let run = || {
+        Muscle::builder()
+            .input_file("muscle/test_data/fa/BB11005")
+            .threads(1)
+            .build()
+            .expect("builder alignment should succeed")
+            .into_fasta()
+    };
+    let first = run();
+    // Disturb process-global RNG state between runs; each run must start from
+    // a fresh process's state (libc rand() seed 1, RandInt32 seed 1).
+    for _ in 0..7 {
+        let _ = libc_rand();
+        let _ = randu32();
+    }
+    set_pending_rand_seed(Some(12345));
+    let second = run();
+    assert_eq!(first, second);
+}
+
+#[test]
 fn flat_buffer_sizes_match_cpp_formulas() {
     let _global_guard = GLOBAL_STATE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     assert_eq!(get_fb_size(2, 3), 60);
@@ -1402,11 +1425,11 @@ fn path_and_string_helpers_match_cpp_behavior() {
         std::env::temp_dir().join(format!("muscle_rs_cli_msastats_{}.fa", std::process::id()));
     std::fs::write(&cli_msa, b">a\nAC-\n>b\nA-G\n").unwrap();
     let stats_cmd = std::process::Command::new(env!("CARGO_BIN_EXE_muscle_rs"))
-        .args(["-msastats", cli_msa.to_str().unwrap(), "-quiet"])
+        .args(["-msastats", cli_msa.to_str().unwrap()])
         .output()
         .unwrap();
     assert!(stats_cmd.status.success());
-    let stats_out = String::from_utf8(stats_cmd.stdout).unwrap();
+    let stats_out = String::from_utf8(stats_cmd.stderr).unwrap();
     assert!(stats_out.contains("         2  Sequences"));
     assert!(stats_out.contains("         3  Columns"));
     std::fs::remove_file(&cli_msa).unwrap();
@@ -3355,9 +3378,11 @@ fn trans_aln_paths_and_extensions_match_cpp_state_machine() {
         trans_out.to_str().unwrap(),
         |input_label, ref_label, path| {
             trans_calls.push((input_label.to_string(), ref_label.to_string()));
+            // The closure gets the global-input keys cmd_transaln registers
+            // (input and reference may share labels).
             *path = match (input_label, ref_label) {
-                ("f1", "m1") => "BXB".to_string(),
-                ("f2", "m2") => "YBB".to_string(),
+                ("\u{1}transaln_fresh_0", "\u{1}transaln_ref_0") => "BXB".to_string(),
+                ("\u{1}transaln_fresh_1", "\u{1}transaln_ref_1") => "YBB".to_string(),
                 _ => panic!("unexpected transaln labels {input_label} {ref_label}"),
             };
         },
@@ -3365,8 +3390,14 @@ fn trans_aln_paths_and_extensions_match_cpp_state_machine() {
     assert_eq!(
         trans_calls,
         vec![
-            ("f1".to_string(), "m1".to_string()),
-            ("f2".to_string(), "m2".to_string()),
+            (
+                "\u{1}transaln_fresh_0".to_string(),
+                "\u{1}transaln_ref_0".to_string()
+            ),
+            (
+                "\u{1}transaln_fresh_1".to_string(),
+                "\u{1}transaln_ref_1".to_string()
+            ),
         ]
     );
     assert_eq!(cmd_ta.fresh_index_to_msa_index, vec![0, 1]);
@@ -4052,7 +4083,7 @@ fn original_cpp_binary_matches_rust_on_stable_real_data_commands() {
         String::from_utf8_lossy(&cmp_ref_msas_rust.stderr)
     );
     assert_eq!(
-        String::from_utf8(cmp_ref_msas_rust.stdout).unwrap(),
+        original_command_body(&cmp_ref_msas_rust),
         original_command_body(&cmp_ref_msas_cpp)
     );
 
@@ -5118,10 +5149,9 @@ fn original_cpp_binary_matches_rust_on_stable_real_data_commands() {
         rust_colscore.to_str().unwrap(),
         1.0,
     );
-    // BB11001 has lowercase residues — `ensemble_get_test_unique_ixs` filters
-    // these out so 11 of 12 upper-case ref columns score correct, mean TC =
-    // 0.9167. This matches the C++ binary on the same input.
-    assert!(colscore.starts_with("meantc\t0.9167\n"));
+    // Both ensemble members are the reference itself, so every upper-case
+    // ref column is correct: mean TC = 1.0, as the C++ binary reports.
+    assert!(colscore.starts_with("meantc\t1.0000\n"));
     assert_eq!(
         std::fs::read_to_string(&rust_colscore).unwrap(),
         std::fs::read_to_string(&cpp_colscore).unwrap()
@@ -7267,14 +7297,13 @@ fn sequence_mapping_and_msa_format_helpers_match_cpp_logic() {
             fa2efa_out.to_str().unwrap(),
             "-ref",
             fa2efa_msa1.to_str().unwrap(),
-            "-quiet",
         ])
         .output()
         .unwrap();
     assert!(qscore_efa_cli_cmd.status.success());
     assert_eq!(
-        String::from_utf8(qscore_efa_cli_cmd.stdout).unwrap(),
-        qscore_log
+        original_command_body(&qscore_efa_cli_cmd),
+        normalize_command_text(&qscore_log)
     );
     let colscore_out =
         std::env::temp_dir().join(format!("muscle_rs_colscore_out_{}.txt", std::process::id()));
@@ -15271,13 +15300,12 @@ fn sweep_specs_and_gap_stripping_match_cpp_logic() {
             qscore2_test.to_str().unwrap(),
             "-ref",
             qscore2_ref.to_str().unwrap(),
-            "-quiet",
         ])
         .output()
         .unwrap();
     assert!(qscore2_cli_cmd.status.success());
     assert_eq!(
-        String::from_utf8(qscore2_cli_cmd.stdout).unwrap(),
+        original_command_body(&qscore2_cli_cmd),
         format!(
             "{}: Q=0.6667, TC=0.6667\n",
             get_base_name(qscore2_test.to_str().unwrap())
@@ -15793,7 +15821,7 @@ fn balibase_fixture_commands_exercise_real_data_paths() {
         assert!(stats.contains("Mean seq length"));
         assert!(stats.contains("Mean col gap pct"));
         let stats_cli = std::process::Command::new(env!("CARGO_BIN_EXE_muscle_rs"))
-            .args(["-msastats", &ref_file, "-max_gap_fract", "0.5", "-quiet"])
+            .args(["-msastats", &ref_file, "-max_gap_fract", "0.5"])
             .output()
             .unwrap();
         assert!(
@@ -15802,7 +15830,9 @@ fn balibase_fixture_commands_exercise_real_data_paths() {
             String::from_utf8_lossy(&stats_cli.stdout),
             String::from_utf8_lossy(&stats_cli.stderr)
         );
-        assert_eq!(String::from_utf8(stats_cli.stdout).unwrap(), stats);
+        // Like C++ ProgressLog: the report goes to stderr, not stdout.
+        assert!(stats_cli.stdout.is_empty());
+        assert_eq!(original_command_body(&stats_cli), normalize_command_text(&stats));
 
         let (q, tc) = cmd_qscore(&ref_file, &ref_file, false);
         assert!((q - 1.0).abs() < 1e-12, "{name} q={q}");
@@ -15964,9 +15994,9 @@ fn balibase_fixture_commands_exercise_real_data_paths() {
         colscore_file.to_str().unwrap(),
         1.0,
     );
-    // 11/12 upper-case ref cols match (lowercase residues are filtered);
-    // C++ binary returns the same 0.9167.
-    assert!(colscore.starts_with("meantc\t0.9167\n"));
+    // Both ensemble members are the reference itself, so mean TC = 1.0
+    // (the C++ binary prints the same for this input).
+    assert!(colscore.starts_with("meantc\t1.0000\n"));
     assert_eq!(std::fs::read_to_string(&colscore_file).unwrap(), colscore);
     let bestconf_file = efa_root.join("bb11001.bestconf.fa");
     let (bestconf, best_total, best_median) =
@@ -16673,10 +16703,10 @@ fn greedy_rects_matches_scan_and_consumption_order() {
         std::fs::read_to_string(&core_out).unwrap(),
         "core_blocks\t1\nblock\t0\t2\t3\nAB\t0\ts1\nAB\t0\ts2\nAB\t0\ts3\n"
     );
-    assert_eq!(
-        cmd_core_blocks(core_in.to_str().unwrap(), "", 2, 2),
-        "core_blocks\t1\nblock\t0\t2\t3\nAB\t0\ts1\nAB\t0\ts2\nAB\t0\ts3\n"
-    );
+    // Without -output upstream crashes; we die with "Must set -output".
+    let core_no_output =
+        std::panic::catch_unwind(|| cmd_core_blocks(core_in.to_str().unwrap(), "", 2, 2));
+    assert!(core_no_output.is_err());
     std::fs::remove_file(&core_in).unwrap();
     std::fs::remove_file(&core_out).unwrap();
 }
@@ -19617,7 +19647,7 @@ fn original_cpp_qscore_stdout_format_matches_rust() {
         "muscle/test_data/ref_alns/BB11001",
     ]);
     let cpp_body = original_command_body(&cpp_self);
-    let rs_body = String::from_utf8(rs_self.stdout).unwrap();
+    let rs_body = original_command_body(&rs_self);
     assert_eq!(cpp_body, rs_body, "qscore self-comparison stdout differs",);
 }
 
@@ -19659,7 +19689,7 @@ fn original_cpp_qscore2_cli_matches_rust_on_small_fixture() {
 
     assert_eq!(
         original_command_body(&cpp_out),
-        String::from_utf8(rust_out.stdout).unwrap(),
+        original_command_body(&rust_out),
         "qscore2 CLI output differs",
     );
 

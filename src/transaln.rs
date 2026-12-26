@@ -705,6 +705,8 @@ pub fn trans_aln_make_extended_msa(ta: &mut TransAln) {
 
 /// Entry point for the `transaln` command: builds pairwise alignments
 /// between input and reference sequences and writes the extended MSA.
+/// `align_pair_flat` receives global-input keys (not the FASTA labels),
+/// because input and reference sequences may share labels.
 #[track_caller]
 pub fn cmd_transaln<FAlignPairFlat>(
     input_file_name: &str,

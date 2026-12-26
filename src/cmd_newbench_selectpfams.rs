@@ -98,7 +98,13 @@ pub fn get_upix(up: &str, new_ok: bool) -> uint {
 /// Parse the PFAM regions TSV file and populate global region/UniProt/family tables.
 #[track_caller]
 pub fn read_pfam_regions(file_name: &str) {
-    let contents = std::fs::read_to_string(file_name).expect("failed to read PFAM regions TSV");
+    let mut f = open_stdio_file(file_name);
+    let mut bytes = Vec::new();
+    if let Err(e) = std::io::Read::read_to_end(&mut f, &mut bytes) {
+        die(&format!("Read error {file_name}: {e}"));
+    }
+    close_stdio_file(Some(f));
+    let contents = String::from_utf8_lossy(&bytes);
     for line in contents.lines() {
         let fields = split(line, '\t');
         assert_eq!(fields.len(), 6);
@@ -814,9 +820,7 @@ pub fn cmd_newbench_selectpfams(
             &format!("{selected_count} selected ({pct:.1}%)"),
         );
     }
-    if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, &out).expect("failed to write selected PFAM rows");
-    }
+    write_output_file(output_file_name, &out);
     let pct = if up_count == 0 {
         0.0
     } else {

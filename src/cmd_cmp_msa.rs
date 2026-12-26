@@ -211,8 +211,6 @@ pub fn cmd_cmp_msa(test_file_name: &str, ref_file_name: &str, output_file_name: 
     out.push_str("</body>");
     out.push_str("</html>\n");
 
-    if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, out).expect("failed to write cmp_msa HTML");
-    }
+    write_output_file(output_file_name, &out);
     qs
 }

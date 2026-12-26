@@ -121,7 +121,7 @@ where
     let tsv_written = if tsv_out_file_name.is_empty() {
         None
     } else {
-        std::fs::write(tsv_out_file_name, &tsv).expect("failed to write BLOSUM bench TSV");
+        write_output_file(tsv_out_file_name, &tsv);
         Some(tsv)
     };
     (bench, log, tsv_written)

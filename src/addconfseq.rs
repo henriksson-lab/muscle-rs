@@ -105,8 +105,6 @@ pub fn cmd_addconfseq(
         }
     }
 
-    if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, &out).expect("failed to write addconfseq output");
-    }
+    write_output_file(output_file_name, &out);
     out
 }

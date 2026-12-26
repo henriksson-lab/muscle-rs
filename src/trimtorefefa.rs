@@ -30,8 +30,6 @@ pub fn cmd_trimtoref_efa(
         trimmed_ensemble.msas.push(trimmed_msa);
     }
 
-    if !output_file_name.is_empty() {
-        std::fs::write(output_file_name, out).expect("failed to write trimtoref_efa output");
-    }
+    write_output_file(output_file_name, &out);
     trimmed_ensemble
 }
