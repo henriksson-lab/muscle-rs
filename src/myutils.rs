@@ -395,6 +395,16 @@ pub fn open_stdio_file(file_name: &str) -> std::fs::File {
     f
 }
 
+/// C++ CreateStdioFile failure: `Die("Cannot create %s, errno=%d %s")`.
+#[track_caller]
+pub fn die_cannot_create(file_name: &str, e: &std::io::Error) -> ! {
+    let errno = e.raw_os_error().unwrap_or(0);
+    let text = e.to_string();
+    let suffix = format!(" (os error {errno})");
+    let strerror = text.strip_suffix(&suffix).unwrap_or(&text);
+    die(&format!("Cannot create {file_name}, errno={errno} {strerror}"))
+}
+
 /// Creates/truncates `file_name` for read-write, or returns `None` for an empty name.
 #[track_caller]
 pub fn create_stdio_file(file_name: &str) -> Option<std::fs::File> {
@@ -407,12 +417,7 @@ pub fn create_stdio_file(file_name: &str) -> Option<std::fs::File> {
         .create(true)
         .truncate(true)
         .open(file_name)
-        .unwrap_or_else(|e| {
-            panic!(
-                "Cannot create {file_name}, errno={:?} {e}",
-                e.raw_os_error()
-            )
-        });
+        .unwrap_or_else(|e| die_cannot_create(file_name, &e));
     FILE_TO_FILE_NAME
         .lock()
         .unwrap()

@@ -1330,6 +1330,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
         let perm = cli.perm.as_deref().map(str_to_treeperm);
         let (_mpc, _files, log) = cmd_align(
             input_file_name,
+            cli.mega,
             cli.output.as_deref().unwrap_or(""),
             cli.minsuper,
             cli.consiters,
