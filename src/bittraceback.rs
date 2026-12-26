@@ -9,19 +9,19 @@ pub fn x_char(bits: byte, c_type: byte) -> byte {
             BIT_MM => b'M',
             BIT_DM => b'D',
             BIT_IM => b'I',
-            _ => panic!("invalid M traceback bits"),
+            _ => myassertfail("false", "bittraceback.cpp", 18),
         },
         b'D' => match bits & BIT_xD {
             BIT_MD => b'M',
             BIT_DD => b'D',
-            _ => panic!("invalid D traceback bits"),
+            _ => myassertfail("false", "bittraceback.cpp", 30),
         },
         b'I' => match bits & BIT_xI {
             BIT_MI => b'M',
             BIT_II => b'I',
-            _ => panic!("invalid I traceback bits"),
+            _ => myassertfail("false", "bittraceback.cpp", 42),
         },
-        _ => panic!("invalid edge type"),
+        _ => myassertfail("false", "bittraceback.cpp", 46),
     }
 }
 
@@ -45,27 +45,27 @@ pub fn bit_trace_back(
         match c_type {
             b'M' => {
                 if pla == 0 {
-                    panic!("BitTraceBack MA=0");
+                    die("BitTraceBack MA=0");
                 }
                 if plb == 0 {
-                    panic!("BitTraceBack MA=0");
+                    die("BitTraceBack MA=0");
                 }
                 pla -= 1;
                 plb -= 1;
             }
             b'D' => {
                 if pla == 0 {
-                    panic!("BitTraceBack DA=0");
+                    die("BitTraceBack DA=0");
                 }
                 pla -= 1;
             }
             b'I' => {
                 if plb == 0 {
-                    panic!("BitTraceBack IB=0");
+                    die("BitTraceBack IB=0");
                 }
                 plb -= 1;
             }
-            _ => panic!("BitTraceBack: Invalid edge {}", c_type as char),
+            _ => die(&format!("BitTraceBack: Invalid edge {}", c_type as char)),
         }
 
         if pla == 0 && plb == 0 {

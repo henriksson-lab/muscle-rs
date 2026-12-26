@@ -317,6 +317,21 @@ pub fn m3_aln_params_set_from_cmd_line(
         ap.center = center.unwrap_or(default_center);
     }
 
+    // Upstream aborts in NWSmall3 on these (-gapopen inf works there, and
+    // -gapopen -inf dies cleanly in BitTraceBack, so only NaN is rejected).
+    if ap.gap_open.is_nan() {
+        die(&format!(
+            "Invalid -gapopen {}",
+            c_fmt_g(f64::from(ap.gap_open), 6)
+        ));
+    }
+    if !ap.center.is_finite() {
+        die(&format!(
+            "Invalid -center {}",
+            c_fmt_g(f64::from(ap.center), 6)
+        ));
+    }
+
     m3_aln_params_add_center(ap, ap.center);
 
     if let Some(seed) = perturb_seed {
