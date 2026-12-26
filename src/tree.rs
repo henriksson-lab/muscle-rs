@@ -1238,7 +1238,9 @@ pub fn tree_from_vectors(t: &mut Tree, labels: &[String], parents: &[uint], leng
     for (i, node) in leaf_nodes.iter().enumerate() {
         let node = *node as usize;
         let label = &labels[node];
-        assert!(!label.is_empty());
+        if label.is_empty() {
+            die("Empty label (blank line in labels file?)");
+        }
         t.ids[i] = i as uint;
         t.names[i] = Some(label.clone());
     }

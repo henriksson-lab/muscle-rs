@@ -176,9 +176,17 @@ pub fn do_dom_str(
 pub fn parse_line(line: &str) -> (String, Vec<String>) {
     let fields = split(line, '\t');
     let field_count = fields.len() as uint;
-    assert!(field_count >= 7);
+    if field_count < 7 {
+        die(&format!(
+            "Expected >= 7 tab-separated fields, got {field_count}: {line}"
+        ));
+    }
     let pf_count = str_to_uint_l1278(&fields[3], false);
-    assert_eq!(field_count, 3 * pf_count + 4);
+    if u64::from(field_count) != 3 * u64::from(pf_count) + 4 {
+        die(&format!(
+            "Field count {field_count} doesn't match {pf_count} PFams: {line}"
+        ));
+    }
 
     let mut dom_str = String::new();
     let mut pfs = Vec::new();

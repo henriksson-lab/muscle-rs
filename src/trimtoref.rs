@@ -42,7 +42,9 @@ pub fn trim_to_ref(test: &MultiSequence, ref_msa: &MultiSequence) -> MultiSequen
     let test_seq_count = test.seqs.len() as uint;
     let test_col_count = multi_sequence_get_col_count(test);
 
-    let ref_seq_count = test.seqs.len() as uint;
+    // Upstream sets RefSeqCount = Test.GetSeqCount() (trimtoref.cpp:46), so
+    // its label-count assert fails unless both MSAs have the same size.
+    let ref_seq_count = ref_msa.seqs.len() as uint;
     let ref_col_count = multi_sequence_get_col_count(ref_msa);
 
     let (ref_labels, ref_label_to_seq_index) = msa_get_label_to_seq_index(ref_msa);
@@ -61,6 +63,9 @@ pub fn trim_to_ref(test: &MultiSequence, ref_msa: &MultiSequence) -> MultiSequen
     }
 
     let trimmed_seq_count = ref_seq_indexes.len() as uint;
+    if trimmed_seq_count == 0 {
+        die("No labels in common between test and ref");
+    }
     let mut trimmed = MultiSequence::default();
     msa_set_size(&mut trimmed, trimmed_seq_count, test_col_count);
     for trimmed_seq_index in 0..trimmed_seq_count {
@@ -84,7 +89,10 @@ pub fn trim_to_ref(test: &MultiSequence, ref_msa: &MultiSequence) -> MultiSequen
         for test_col_index in 0..test_col_count {
             let mut c = test.seqs[test_seq_index as usize].char_vec[test_col_index as usize];
             if c != '-' && c != '.' {
-                let upper = pos_to_upper[pos];
+                // Upstream reads past PosToUpper here.
+                let Some(&upper) = pos_to_upper.get(pos) else {
+                    die(&format!("Sequence >{label} is longer in test than in ref"));
+                };
                 pos += 1;
                 if !upper {
                     c = '-';
@@ -92,7 +100,9 @@ pub fn trim_to_ref(test: &MultiSequence, ref_msa: &MultiSequence) -> MultiSequen
             }
             trimmed.seqs[trimmed_seq_index as usize].char_vec[test_col_index as usize] = c;
         }
-        assert_eq!(pos, pos_to_upper.len());
+        if pos != pos_to_upper.len() {
+            die(&format!("Sequence >{label} is shorter in test than in ref"));
+        }
     }
     delete_all_gap_columns(&mut trimmed);
     trimmed
