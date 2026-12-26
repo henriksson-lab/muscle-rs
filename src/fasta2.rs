@@ -12,13 +12,13 @@ pub fn get_fasta_seq(file: &mut TextFile, delete_gaps: bool) -> Option<(String, 
     loop {
         let c = text_file_get_char(file)?;
         if c != b'>' {
-            panic!("Invalid file format, expected '>' to start FASTA label");
+            die("Invalid file format, expected '>' to start FASTA label");
         }
 
         let mut label = Vec::new();
         loop {
             let Some(c) = text_file_get_char(file) else {
-                panic!("End-of-file or input error in FASTA label");
+                die("End-of-file or input error in FASTA label");
             };
             if c == b'\n' || c == b'\r' {
                 break;
@@ -37,8 +37,8 @@ pub fn get_fasta_seq(file: &mut TextFile, delete_gaps: bool) -> Option<(String, 
                     file.pushed_back = Some(c);
                     break;
                 }
-                panic!("Unexpected '>' in FASTA sequence data");
-            } else if (c as char).is_ascii_whitespace() {
+                die("Unexpected '>' in FASTA sequence data");
+            } else if is_c_space(c) {
             } else if c == b'-' || c == b'.' {
                 if !delete_gaps {
                     seq.push(c);
@@ -51,10 +51,15 @@ pub fn get_fasta_seq(file: &mut TextFile, delete_gaps: bool) -> Option<(String, 
             } else if *FASTA_ALLOW_DIGITS.lock().unwrap() && (c as char).is_ascii_digit() {
                 seq.push(c);
             } else if (c as char).is_ascii_graphic() || c == b' ' {
-                previous_char = c;
+                warning(&format!(
+                    "Invalid character '{}' in FASTA sequence data, ignored",
+                    c as char
+                ));
                 continue;
             } else {
-                previous_char = c;
+                warning(&format!(
+                    "Invalid byte hex {c:02x} in FASTA sequence data, ignored"
+                ));
                 continue;
             }
             previous_char = c;
