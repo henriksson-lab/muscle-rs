@@ -139,6 +139,13 @@ clear.
 
 ---
 
+### U40 — `-disperse` on a one-MSA ensemble indexes an empty vector
+- `muscle -disperse inputs/disperse_one.efa` (an EFA holding a single MSA).
+- Result: segfault (exit 139). ASan: SEGV in `Ensemble::GetDispersion`
+  (`ensemble.cpp:789`), reading `Qs[N/2]` with `N = 0`.
+- Cause: with fewer than 2 MSAs there are no pairs, so the median is taken
+  of an empty vector. muscle-rs dies with "Ensemble needs at least 2 MSAs".
+
 ## B. Commands that always (or usually) fail on valid input
 
 ### U16 — Smith-Waterman traceback assert is off by one (`-super7`, `-sw`, `-swdistmx`, `-swmasm`, `-swtest`, `-swsimple2`)
@@ -252,6 +259,16 @@ clear.
 - `muscle -squeeze_inserts empty.fa -output o.afa`
 - Result: `Assertion failed: (uColCount > 0), function ToFASTAFile, fasta.cpp, line 127.`
 - This is a plain `assert`, so with `NDEBUG` the code runs on with 0 columns.
+
+### U41 — Blank line in a `-sweep` / `-spatter` / `-bench` accession list
+- `muscle -sweep inputs/accs_blank.txt -refdir ref_alns -gridspec "gapopen,-,-2,-1,2/center,-,0,0.5,2"`,
+  where the list is `BB11001`, an empty line, `BB11009`.
+- Only reachable once U24 is fixed (unpatched upstream dies with U24 first).
+  With U24 fixed: `upgma5.cpp:197 Assertion (Lmin != UINT_MAX)` (exit 134).
+- Cause: `Bench::Load` builds the path `RefDir + ""` and `LoadMFA` opens the
+  directory itself, which reads as an empty MSA; `Muscle3::Run` then runs on
+  zero sequences. muscle-rs dies with "Cannot open <refdir>/, errno=21 Is a
+  directory".
 
 ---
 

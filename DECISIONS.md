@@ -118,3 +118,43 @@ replicate upstream bugs; expensive checks go behind the opt-in
   nor our ASan build defines `NDEBUG`. Official upstream releases probably
   do, so some upstream failures that abort on an assert here would be
   silent out-of-bounds reads there.
+
+## Round 2 (sweep / spatter / SW tests / trees)
+
+- **D28 (round 2). Upstream `asserta` failures that input can reach now die
+  with upstream's assert text.** This covers bad `-gridspec` sizes or equal
+  bounds, a `-spatterspec` that doesn't match the grid names, `-shrink`
+  outside (0,1), `-warmup_pct` outside 1..100, an empty accession list,
+  a malformed `-substmx` file, `-substmx` without `-gapopen`/`-center`, and
+  `-shrub -n 0`. They go through `myassertfail`, so the message is
+  `file.cpp(line) assert failed: …` as upstream prints it.
+- **D29 (round 2). `-sweep`/`-spatter` stdout is collected and printed at
+  the end.** The score lines therefore match upstream byte for byte, apart
+  from the `HH:MM N.NMb` progress prefix, which contains the memory use. If
+  the run dies partway, the score lines that upstream printed before dying
+  are lost. *Revisit:* write them to stdout as they are produced.
+- **D30 (round 2). The `-perturb` RNG state in `M3AlnParams` is shared like
+  the C++ `mutable` member.** `min_std_rand` is a `Cell`, and
+  `muscle3_run` advances the caller's parameters. The state therefore
+  carries over between the MSAs of one benchmark run and between `-spatter`
+  evaluations, as it does upstream. `-batch` gives each worker thread its
+  own copy. Upstream shares one copy across OpenMP threads, which is a data
+  race when `-perturb` is set. With `-threads 1` the two agree.
+- **D31 (round 2). `-blosumpct 70/80/90` still works.** Upstream has only
+  the BLOSUM62 matrix and dies with `SetSubstMx_Letter_Blosum(70)`, although
+  its gap-parameter table covers 70/80/90. The Rust port has all four
+  matrices. Other values die with upstream's message. *Revisit:* accept
+  only 62 if exact parity matters more.
+- **D32 (round 2). `-sweep`/`-spatter` accept `-threads` but run the
+  benchmark sequentially.** The output equals upstream with `-threads 1`.
+  With more threads, upstream sums Q/TC in a nondeterministic order.
+- **D33 (round 2). `-disperse` with fewer than 2 MSAs dies with "Ensemble
+  needs at least 2 MSAs".** Upstream segfaults (U40) and has no message of
+  its own.
+- **D34 (round 2). In `-sweep`/`-spatter`/`-muscle3`, `M3AlnParams` is
+  logged as upstream does it.** `SetFromCmdLine(false)` relies on the default
+  `DoLog = true`, so the parameter dump goes to `-log` once per grid point
+  in `-sweep`, and once per run in `-spatter` and `-muscle3`. Other commands
+  that call `SetFromCmdLine` (`-bench`, `-batch`, `-m3refine`,
+  `-msaselfscore3`, `-build_prof3`, `-profprof3`) still pass
+  `do_log = false`. They were out of scope here.

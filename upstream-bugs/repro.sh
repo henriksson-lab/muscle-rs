@@ -8,6 +8,7 @@
 #
 # MUSCLE_ASAN is optional; it should be upstream built with
 #   -O1 -g -fsanitize=address,undefined
+# MUSCLE_U24FIX is optional: upstream with U24 fixed, needed to reach U41.
 # Cases marked (asan) only show a clear symptom under sanitizers.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -96,5 +97,8 @@ want U28 && { run U28 "$MUSCLE" -uclustpd empty.fa -maxpd 0.5 -tsvout o.tsv; asa
 want U29 && { run U29 "$MUSCLE" -test_sw_aa 1; }
 want U31 && { run U31 "$MUSCLE" -align "$DATA/fa/BB11005" -perm abc -threads 1 -output o.afa; }
 want U30 && { run U30 "$MUSCLE" -squeeze_inserts empty.fa -output o.afa; }
+want U40 && { run U40 "$MUSCLE" -disperse "$HERE/inputs/disperse_one.efa"; asan U40 "$MUSCLE_ASAN" -disperse "$HERE/inputs/disperse_one.efa"; }
+# U41 needs a build with U24 fixed (set MUSCLE_U24FIX); plain upstream hits U24 first.
+want U41 && { run U41 "${MUSCLE_U24FIX:-$MUSCLE}" -sweep "$HERE/inputs/accs_blank.txt" -refdir "$DATA/ref_alns" -gridspec "gapopen,-,-2,-1,2/center,-,0,0.5,2"; }
 echo
 echo "outputs kept in $T"
