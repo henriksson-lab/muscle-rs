@@ -107,7 +107,8 @@ pub fn msa_to_fasta_file_l103(msa: &MultiSequence, file_name: &str) {
     if file_name.is_empty() {
         return;
     }
-    write_output_file(file_name, msa_to_fasta_file_l124(msa));
+    // C++ fasta.cpp:107 TextFile(FileName, true): "-" is stdout.
+    text_file_write_output(file_name, msa_to_fasta_file_l124(msa).as_bytes());
 }
 
 /// Writes `msa` to `file_name` using the C++ `MultiSequence::WriteMFA` layout

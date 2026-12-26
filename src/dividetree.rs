@@ -5,11 +5,19 @@ use crate::*;
 /// Split a rooted tree at `node` into the rooted subtree under that node and the complementary supertree.
 #[track_caller]
 pub fn divide_tree(input_tree: &Tree, node: uint, subtree: &mut Tree, supertree: &mut Tree) {
-    assert!(input_tree.rooted);
+    // Input-reachable (unrooted tree, labels whose LCA is the root): die
+    // with upstream's assert text.
+    if !input_tree.rooted {
+        myassertfail("InputTree.IsRooted()", "dividetree.cpp", 12);
+    }
     let input_node_count = input_tree.node_count;
     let input_leaf_count = (input_tree.node_count + 1) / 2;
-    assert!(node < input_node_count);
-    assert!(node != input_tree.root_node_index);
+    if node >= input_node_count {
+        myassertfail("Node < InputNodeCount", "dividetree.cpp", 15);
+    }
+    if node == input_tree.root_node_index {
+        myassertfail("!InputTree.IsRoot(Node)", "dividetree.cpp", 16);
+    }
 
     let subtree_leaf_nodes = tree_get_subtree_leaf_nodes(input_tree, node);
     let n = subtree_leaf_nodes.len();

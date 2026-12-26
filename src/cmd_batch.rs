@@ -37,6 +37,11 @@ where
                 let counter = &counter;
                 let output_file_names = &output_file_names;
                 let run_muscle3 = &run_muscle3;
+                // Per-thread copy: the -perturb RNG state in M3AlnParams is
+                // advanced by each run. Upstream shares one AP across OpenMP
+                // threads (a data race when -perturb is set); with one
+                // thread this matches upstream's sequential carry-over.
+                let ap = ap.clone();
 
                 handles.push(scope.spawn(move || {
                     let mut m3 = Muscle3::default();
@@ -59,7 +64,7 @@ where
                         multi_sequence_load_mfa_l8(&mut ms, &fasta_file_name, true);
 
                         let output_file_name = format!("{output_dir}{name}");
-                        let final_msa = run_muscle3(&mut m3, ap, &ms);
+                        let final_msa = run_muscle3(&mut m3, &ap, &ms);
                         multi_sequence_write_mfa(&final_msa, &output_file_name);
                         output_file_names
                             .lock()

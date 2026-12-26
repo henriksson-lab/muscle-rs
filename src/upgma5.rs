@@ -130,8 +130,7 @@ pub fn upgma5_run_l87(u: &mut UPGMA5, linkage: &str, tree: &mut Tree) {
     if u.leaf_count == 1 {
         // C++ runs zero joins and Tree::Create(1, uRoot=-1) wraps the root
         // index to 0: a one-node tree.
-        tree_create(tree, 1, 0, &[], &[], &[], &[], &[0], &u.labels);
-        tree.root_node_index = 0;
+        tree_create(tree, 1, uint::MAX, &[], &[], &[], &[], &[0], &u.labels);
         return;
     }
 
@@ -208,9 +207,17 @@ pub fn upgma5_run_l87(u: &mut UPGMA5, linkage: &str, tree: &mut Tree) {
                 assert_ne!(u.node_index[rmin as usize], uint::MAX);
             }
         }
-        assert_ne!(lmin, uint::MAX);
-        assert_ne!(rmin, uint::MAX);
-        assert_ne!(dt_min_dist, f32::MAX);
+        // C++ upgma5.cpp:197-199 (plain assert): reachable when the input
+        // distance matrix has missing pairs (FLT_MAX).
+        if lmin == uint::MAX {
+            myassertfail("Lmin != UINT_MAX", "upgma5.cpp", 197);
+        }
+        if rmin == uint::MAX {
+            myassertfail("Rmin != UINT_MAX", "upgma5.cpp", 198);
+        }
+        if dt_min_dist == f32::MAX {
+            myassertfail("dtMinDist != FLT_MAX", "upgma5.cpp", 199);
+        }
 
         let mut dt_new_min_dist = f32::MAX;
         let mut new_nearest_neighbor = uint::MAX;
@@ -325,7 +332,9 @@ pub fn upgma5_init(u: &mut UPGMA5, labels: &[String], dist_mx: &[Vec<f32>]) {
 /// Register `label`, assigning it the next free index if unseen.
 #[track_caller]
 pub fn upgma5_add_label(u: &mut UPGMA5, label: &str) {
-    assert!(!label.is_empty());
+    if label.is_empty() {
+        myassertfail("!Label.empty()", "upgma5.cpp", 370);
+    }
     if u.label_to_index.contains_key(label) {
         return;
     }
@@ -339,19 +348,22 @@ pub fn upgma5_add_label(u: &mut UPGMA5, label: &str) {
 pub fn upgma5_get_label_index(u: &UPGMA5, label: &str) -> uint {
     *u.label_to_index
         .get(label)
-        .expect("UPGMA5::GetLabelIndex label not found")
+        .unwrap_or_else(|| myassertfail("p != m_LabelToIndex.end()", "upgma5.cpp", 381))
 }
 
 /// Load a tab-separated `label1\tlabel2\tdist` distance matrix from disk.
 #[track_caller]
 pub fn upgma5_read_dist_mx(u: &mut UPGMA5, file_name: &str) {
     let _ = progress("Reading dist mx...");
-    let text = std::fs::read_to_string(file_name).unwrap();
+    let bytes = read_all_stdio_file(&mut open_stdio_file(file_name));
+    let text = String::from_utf8_lossy(&bytes).into_owned();
     u.labels.clear();
     u.label_to_index.clear();
     for line in text.lines() {
         let fields = split(line.trim_end_matches('\r'), '\t');
-        assert_eq!(fields.len(), 3);
+        if fields.len() != 3 {
+            myassertfail("SIZE(Fields) == 3", "upgma5.cpp", 399);
+        }
         upgma5_add_label(u, &fields[0]);
         upgma5_add_label(u, &fields[1]);
     }
@@ -363,7 +375,9 @@ pub fn upgma5_read_dist_mx(u: &mut UPGMA5, file_name: &str) {
     for line in text.lines() {
         line_nr += 1;
         let fields = split(line.trim_end_matches('\r'), '\t');
-        assert_eq!(fields.len(), 3);
+        if fields.len() != 3 {
+            myassertfail("SIZE(Fields) == 3", "upgma5.cpp", 419);
+        }
         let index1 = upgma5_get_label_index(u, &fields[0]);
         let index2 = upgma5_get_label_index(u, &fields[1]);
         let dist = str_to_float_l1204(&fields[2], false) as f32;
@@ -383,36 +397,59 @@ pub fn upgma5_read_dist_mx(u: &mut UPGMA5, file_name: &str) {
 #[track_caller]
 pub fn upgma5_read_dist_mx2(u: &mut UPGMA5, file_name: &str) {
     let _ = progress("Reading dist mx (reseek format)...");
-    let text = std::fs::read_to_string(file_name).unwrap();
+    let bytes = read_all_stdio_file(&mut open_stdio_file(file_name));
+    let text = String::from_utf8_lossy(&bytes).into_owned();
     let mut lines = text.lines();
 
-    let hdr = lines.next().expect("UPGMA5::ReadDistMx2 missing header");
+    let hdr = lines
+        .next()
+        .unwrap_or_else(|| myassertfail("Ok", "upgma5.cpp", 450));
     let hdr_fields = split(hdr.trim_end_matches('\r'), '\t');
-    assert_eq!(hdr_fields.len(), 2);
-    assert_eq!(hdr_fields[0], "distmx");
+    if hdr_fields.len() != 2 {
+        myassertfail("SIZE(HdrFields) == 2", "upgma5.cpp", 452);
+    }
+    if hdr_fields[0] != "distmx" {
+        myassertfail("HdrFields[0] == \"distmx\"", "upgma5.cpp", 453);
+    }
     u.leaf_count = str_to_uint_l1278(&hdr_fields[1], false);
-    assert!(u.leaf_count > 2);
+    if u.leaf_count <= 2 {
+        myassertfail("m_LeafCount > 2", "upgma5.cpp", 455);
+    }
 
     u.labels.clear();
     u.label_to_index.clear();
     for idx in 0..u.leaf_count {
-        let line = lines.next().expect("UPGMA5::ReadDistMx2 missing label");
+        let line = lines
+            .next()
+            .unwrap_or_else(|| myassertfail("Ok", "upgma5.cpp", 464));
         let fields = split(line.trim_end_matches('\r'), '\t');
-        assert_eq!(fields.len(), 2);
-        assert_eq!(str_to_uint_l1278(&fields[0], false), idx);
+        if fields.len() != 2 {
+            myassertfail("SIZE(Fields) == 2", "upgma5.cpp", 466);
+        }
+        if str_to_uint_l1278(&fields[0], false) != idx {
+            myassertfail("StrToUint(Fields[0]) == Idx", "upgma5.cpp", 468);
+        }
         upgma5_add_label(u, &fields[1]);
     }
-    assert_eq!(u.labels.len(), u.leaf_count as usize);
+    if u.labels.len() != u.leaf_count as usize {
+        myassertfail("SIZE(m_Labels) == m_LeafCount", "upgma5.cpp", 472);
+    }
 
     u.dist_mx = vec![vec![0.0; u.leaf_count as usize]; u.leaf_count as usize];
     let mut dist_count = 0;
     for line in lines {
         let fields = split(line.trim_end_matches('\r'), '\t');
-        assert_eq!(fields.len(), 3);
+        if fields.len() != 3 {
+            myassertfail("SIZE(Fields) == 3", "upgma5.cpp", 484);
+        }
         let index1 = str_to_uint_l1278(&fields[0], false);
         let index2 = str_to_uint_l1278(&fields[1], false);
-        assert!(index1 < u.leaf_count);
-        assert!(index2 < u.leaf_count);
+        if index1 >= u.leaf_count {
+            myassertfail("Index1 < m_LeafCount", "upgma5.cpp", 487);
+        }
+        if index2 >= u.leaf_count {
+            myassertfail("Index2 < m_LeafCount", "upgma5.cpp", 488);
+        }
         if index1 == index2 {
             continue;
         }
@@ -435,7 +472,9 @@ pub fn upgma5_fix_ea_dist_mx(u: &mut UPGMA5) {
         u.dist_mx[i][i] = 0.0;
         for j in 0..i {
             let d = u.dist_mx[i][j];
-            assert!((0.0..=1.0).contains(&d));
+            if !(0.0..=1.0).contains(&d) {
+                myassertfail("d >= 0 && d <= 1", "upgma5.cpp", 512);
+            }
             let new_dist = 1.0 - d;
             u.dist_mx[i][j] = new_dist;
             u.dist_mx[j][i] = new_dist;

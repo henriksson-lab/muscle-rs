@@ -886,7 +886,7 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
         "upgma5" => &["output", "reseek", "scaledist", "eadist", "linkage"],
         "upgma5_msa" => &["output", "linkage"],
         "guide_tree_join_order" => &["output"],
-        "permute_tree" => &["prefix"],
+        "permute_tree" => &["prefix", "output"],
         "tree_subset_nodes" => &["nodes", "output", "right"],
         "divide_tree" => &["label1", "label2", "subtreeout", "supertreeout"],
         "shrub" => &["n"],
@@ -905,6 +905,13 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
             "blosumpct",
             "substmx",
             "treeiters",
+            "gapopen",
+            "center",
+            "blosumparamset",
+            "perturb",
+            "linkage",
+            "kmerdist",
+            "threads",
         ],
         "spatter" => &[
             "warmup_pct",
@@ -919,6 +926,14 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
             "fev",
             "blosumpct",
             "substmx",
+            "gapopen",
+            "center",
+            "blosumparamset",
+            "perturb",
+            "linkage",
+            "kmerdist",
+            "treeiters",
+            "threads",
         ],
         "mega2" => &["output", "gapopen", "gapext", "termgapopen", "termgapext"],
         "mega_msas" => &["input", "output"],
@@ -1930,10 +1945,11 @@ pub fn main_with_args(raw_args: Vec<String>) {
             cli.guidetreeout.as_deref(),
             cli.muscle3_randomorder,
             |ap, is_nucleo| {
+                // C++ AP.SetFromCmdLine(IsNucleo): DoLog defaults to true.
                 let _ = m3_aln_params_set_from_cmd_line(
                     ap,
                     is_nucleo,
-                    false,
+                    true,
                     cli.substmx.as_deref(),
                     cli.gapopen,
                     cli.center,
@@ -2576,6 +2592,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
             cli.output.as_deref().unwrap_or(""),
             force_nucleo,
             cli.super6_maxpd1,
+            cli.mega,
             |s6, input_seqs| {
                 super6_run(
                     s6,
@@ -2861,6 +2878,23 @@ pub fn main_with_args(raw_args: Vec<String>) {
             cli.blosumpct,
             cli.substmx.as_deref(),
             cli.treeiters,
+            |ap| {
+                // C++ SetFromCmdLine(false): DoLog defaults to true.
+                let _ = m3_aln_params_set_from_cmd_line(
+                    ap,
+                    false,
+                    true,
+                    cli.substmx.as_deref(),
+                    cli.gapopen,
+                    cli.center,
+                    cli.blosumpct,
+                    cli.blosumparamset,
+                    cli.perturb,
+                    cli.linkage.as_deref(),
+                    cli.kmerdist.as_deref(),
+                    cli.treeiters,
+                );
+            },
             |ap, ref_name, input, ref_msa, _q2| {
                 set_global_input_ms(input);
                 let mut m3 = Muscle3::default();
@@ -2940,6 +2974,23 @@ pub fn main_with_args(raw_args: Vec<String>) {
             maxfailiters,
             triesperiter,
             shrink,
+            |ap| {
+                // C++ SetFromCmdLine(false): DoLog defaults to true.
+                let _ = m3_aln_params_set_from_cmd_line(
+                    ap,
+                    false,
+                    true,
+                    cli.substmx.as_deref(),
+                    cli.gapopen,
+                    cli.center,
+                    cli.blosumpct,
+                    cli.blosumparamset,
+                    cli.perturb,
+                    cli.linkage.as_deref(),
+                    cli.kmerdist.as_deref(),
+                    cli.treeiters,
+                );
+            },
             |ap, ref_name, input, ref_msa, _q2| {
                 set_global_input_ms(input);
                 let mut m3 = Muscle3::default();
@@ -3154,7 +3205,8 @@ pub fn main_with_args(raw_args: Vec<String>) {
         cmd_test_mega()
     } else if let Some(iter_count) = &cli.test_sw_aa {
         let iters = str_to_uint_l1278(iter_count, false);
-        cmd_test_sw_aa(
+        // C++ test_sw_aa.cpp writes its results with Log() only.
+        log_out(cmd_test_sw_aa(
             iters,
             |a, b, pos_a, pos_b, path| {
                 let ps = PathScorerAABLOSUM62 {
@@ -3200,7 +3252,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
                 let mut mem = XDPMem::default();
                 sw_fast_masm_mega_prof(&mut mem, ma, pb, gap_open, gap_ext)
             },
-        )
+        ))
     } else if cli.test_sw_mm.is_some() {
         // C++ test_sw_mm.cpp writes this text with Log() only.
         log_out(cmd_test_sw_mm(
@@ -3300,7 +3352,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
             },
         ))
     } else if cli.swtest.is_some() {
-        cmd_swtest()
+        // Logs / ProgressLogs internally.
+        let _ = cmd_swtest();
+        String::new()
     } else if cli.swtestmm.is_some() {
         // Logs / ProgressLogs internally.
         let _ = cmd_swtestmm();

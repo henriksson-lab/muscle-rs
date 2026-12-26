@@ -83,9 +83,15 @@ where
     let mut msa2 = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut msa1, profalign_file_name, false);
     multi_sequence_load_mfa_l8(&mut msa2, input2_file_name, false);
+    // Upstream fails assert(IsAligned()) in GetColCount later on.
+    if !multi_sequence_is_aligned(&msa1) || !multi_sequence_is_aligned(&msa2) {
+        myassertfail("IsAligned()", "multisequence.cpp", 144);
+    }
     let is_nucleo = multi_sequence_guess_is_nucleo(&msa1);
     let is_nucleo2 = multi_sequence_guess_is_nucleo(&msa2);
-    assert_eq!(is_nucleo2, is_nucleo);
+    if is_nucleo2 != is_nucleo {
+        myassertfail("IsNucleo2 == IsNucleo", "profalign.cpp", 64);
+    }
     set_alpha_l209(if is_nucleo {
         ALPHA::ALPHA_Nucleo
     } else {

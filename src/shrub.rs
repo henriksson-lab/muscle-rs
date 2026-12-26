@@ -44,7 +44,10 @@ pub fn get_shrubs_into(t: &Tree, n: uint, shrub_lcas: &mut Vec<uint>) {
             shrub_leaf_count += tree_get_subtree_leaf_count(t, node);
         }
     }
-    assert!(shrub_leaf_count == leaf_count);
+    // Only fails for n == 0 (no subtree has <= 0 leaves).
+    if shrub_leaf_count != leaf_count {
+        myassertfail("ShrubLeafCount == LeafCount", "shrub.cpp", 36);
+    }
 }
 
 /// `shrub` command: partition a tree into shrubs of at most `n` leaves and print pruned-tree pairings.
@@ -63,6 +66,10 @@ pub fn cmd_shrub(input_file_name: &str, n: Option<uint>) -> (Vec<uint>, Tree, St
     }
 
     let n = n.unwrap_or(32);
+    // C++ cmd_shrub inlines GetShrubs; its assert is at shrub.cpp:76.
+    if n == 0 {
+        myassertfail("ShrubLeafCount == LeafCount", "shrub.cpp", 76);
+    }
     let shrub_lcas = get_shrubs(&t, n);
     let shrub_count = shrub_lcas.len() as uint;
     // C++ goes on to PruneTree with a single shrub and crashes (bus error).

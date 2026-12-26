@@ -2,7 +2,10 @@
 #[allow(unused_imports)]
 use crate::*;
 
-/// Literal C++ command path: do not install global input before `Muscle3::Run`.
+/// `-m3select`. Upstream `Muscle3::Run` needs the global input, which
+/// `cmd_m3select` never sets, so upstream always dies with
+/// `GetGSIByLabel(...)`; like `-muscle3`, the Rust port installs the input
+/// and works. The selected MSA goes only to `-output`.
 #[track_caller]
 pub fn cmd_m3select(
     input_file_name: &str,
@@ -11,17 +14,12 @@ pub fn cmd_m3select(
     threads: Option<uint>,
 ) -> String {
     with_quiet(true, || {
-        let _global_input_guard = ScopedEmptyGlobalInput::new();
-        cmd_m3select_quiet(
-            input_file_name,
-            output_file_name,
-            replicates,
-            threads,
-            false,
-        )
-    })
+        cmd_m3select_quiet(input_file_name, output_file_name, replicates, threads)
+    });
+    String::new()
 }
 
+/// Like [`cmd_m3select`], but also returns the selected MSA as FASTA text.
 #[track_caller]
 pub fn cmd_m3select_reusable(
     input_file_name: &str,
@@ -30,28 +28,8 @@ pub fn cmd_m3select_reusable(
     threads: Option<uint>,
 ) -> String {
     with_quiet(true, || {
-        cmd_m3select_quiet(input_file_name, output_file_name, replicates, threads, true)
+        cmd_m3select_quiet(input_file_name, output_file_name, replicates, threads)
     })
-}
-
-struct ScopedEmptyGlobalInput {
-    saved: GlobalInputState,
-}
-
-impl ScopedEmptyGlobalInput {
-    fn new() -> Self {
-        let mut state = global_input_state_lock();
-        let saved = state.clone();
-        *state = GlobalInputState::default();
-        Self { saved }
-    }
-}
-
-impl Drop for ScopedEmptyGlobalInput {
-    fn drop(&mut self) {
-        let mut state = global_input_state_lock();
-        *state = self.saved.clone();
-    }
 }
 
 #[track_caller]
@@ -60,13 +38,10 @@ fn cmd_m3select_quiet(
     output_file_name: &str,
     replicates: Option<uint>,
     threads: Option<uint>,
-    install_global_input: bool,
 ) -> String {
     let mut input_seqs = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut input_seqs, input_file_name, true);
-    if install_global_input {
-        set_global_input_ms(&input_seqs);
-    }
+    set_global_input_ms(&input_seqs);
 
     let mut master_ap = M3AlnParams {
         linkage: "min".to_string(),
@@ -83,7 +58,9 @@ fn cmd_m3select_quiet(
 
     let delta = 0.1_f32;
     let replicates = replicates.unwrap_or(64);
-    assert!(replicates > 0);
+    if replicates == 0 {
+        myassertfail("Replicates > 0", "m3select.cpp", 46);
+    }
     let thread_count = threads.unwrap_or_else(get_requested_thread_count).max(1);
 
     let next_replicate = std::sync::atomic::AtomicU32::new(0);
@@ -118,7 +95,7 @@ fn cmd_m3select_quiet(
         }
     });
     let (_best_self_score, best_msa) = best.into_inner().unwrap();
-    let best_msa = best_msa.expect("BestMSA != 0");
+    let best_msa = best_msa.unwrap_or_else(|| myassertfail("BestMSA != 0", "m3select.cpp", 83));
     let out = msa_to_fasta_file_l112(&best_msa);
     if !output_file_name.is_empty() {
         multi_sequence_write_mfa(&best_msa, output_file_name);

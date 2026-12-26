@@ -130,7 +130,7 @@ pub fn super7_map_labels(s7: &mut Super7) {
         }
         let label = t.names[i].clone().unwrap_or_default();
         let Some(seq_index) = label_to_seq_index.get(&label).copied() else {
-            panic!("Tree label not found in sequences >{label}");
+            die(&format!("Tree label not found in sequences >{label}"));
         };
         s7.node_to_seq_index[i] = seq_index;
         s7.seq_index_to_node[seq_index as usize] = node;

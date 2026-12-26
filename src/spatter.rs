@@ -78,7 +78,7 @@ pub fn parse_spatter_spec(spec: &str) -> (Vec<String>, Vec<f32>) {
     for spec1 in fields {
         let fields2 = split(&spec1, ',');
         if fields2.len() != 2 {
-            panic!("Bad spec1='{}'", spec1);
+            die(&format!("Bad spec1='{spec1}'"));
         }
 
         let name = fields2[0].clone();
@@ -91,8 +91,12 @@ pub fn parse_spatter_spec(spec: &str) -> (Vec<String>, Vec<f32>) {
 }
 
 /// `spatter` command: warm up on a sample bench via grid search, then optimize parameters with spatter search.
+///
+/// `set_from_cmd_line` applies the command-line alignment options to the
+/// parameter block (C++ `g_AP.SetFromCmdLine(false)`).
+#[allow(clippy::too_many_arguments)]
 #[track_caller]
-pub fn cmd_spatter<FRunCase>(
+pub fn cmd_spatter<FSetAp, FRunCase>(
     input_file_name: &str,
     ref_dir: &str,
     warmup_pct: uint,
@@ -106,49 +110,11 @@ pub fn cmd_spatter<FRunCase>(
     max_fail_iters: uint,
     tries_per_iter: uint,
     shrink: f32,
+    set_from_cmd_line: FSetAp,
     mut run_case: FRunCase,
 ) -> (Sweeper, Sweeper, Bench, Bench, String, String, String)
 where
-    FRunCase: FnMut(&M3AlnParams, &str, &MultiSequence, &MultiSequence, bool) -> (f64, f64),
-{
-    with_quiet(true, || {
-        cmd_spatter_quiet(
-            input_file_name,
-            ref_dir,
-            warmup_pct,
-            grid_spec,
-            spatter_spec,
-            output1_file_name,
-            fev_file_name,
-            blosum_pct,
-            subst_mx_file_name,
-            max_iters,
-            max_fail_iters,
-            tries_per_iter,
-            shrink,
-            &mut run_case,
-        )
-    })
-}
-
-#[track_caller]
-fn cmd_spatter_quiet<FRunCase>(
-    input_file_name: &str,
-    ref_dir: &str,
-    warmup_pct: uint,
-    grid_spec: &str,
-    spatter_spec: &str,
-    output1_file_name: &str,
-    fev_file_name: &str,
-    blosum_pct: Option<uint>,
-    subst_mx_file_name: Option<&str>,
-    max_iters: uint,
-    max_fail_iters: uint,
-    tries_per_iter: uint,
-    shrink: f32,
-    mut run_case: FRunCase,
-) -> (Sweeper, Sweeper, Bench, Bench, String, String, String)
-where
+    FSetAp: FnOnce(&mut M3AlnParams),
     FRunCase: FnMut(&M3AlnParams, &str, &MultiSequence, &MultiSequence, bool) -> (f64, f64),
 {
     let mut ref_dir = ref_dir.to_string();
@@ -156,7 +122,9 @@ where
     let mut bench = Bench::default();
     bench_load(&mut bench, input_file_name, &ref_dir);
 
-    assert!(warmup_pct > 0 && warmup_pct <= 100);
+    if !(warmup_pct > 0 && warmup_pct <= 100) {
+        myassertfail("WarmupPct > 0 && WarmupPct <= 100", "spatter.cpp", 109);
+    }
     let subst_mx_letter = if let Some(pct) = blosum_pct {
         get_subst_mx_letter_blosum(pct)
     } else if let Some(file_name) = subst_mx_file_name {
@@ -168,38 +136,68 @@ where
     let mut warmup_bench = Bench::default();
     bench_from_sample(&mut warmup_bench, &bench, warmup_pct);
 
-    let mut ap = M3AlnParams::default();
-    let _ = m3_aln_params_set_from_cmd_line(
-        &mut ap,
-        false,
-        false,
-        None,
-        None,
-        None,
-        Some(62),
-        Some(0),
-        None,
-        None,
-        None,
-        None,
-    );
+    // C++ sets opt_quiet only here (spatter.cpp:120), after loading.
+    with_quiet(true, || {
+        let mut ap = M3AlnParams::default();
+        set_from_cmd_line(&mut ap);
+        cmd_spatter_quiet(
+            bench,
+            warmup_bench,
+            ap,
+            &subst_mx_letter,
+            grid_spec,
+            spatter_spec,
+            output1_file_name,
+            fev_file_name,
+            max_iters,
+            max_fail_iters,
+            tries_per_iter,
+            shrink,
+            &mut run_case,
+        )
+    })
+}
 
-    assert!(max_iters > 0);
-    assert!(max_fail_iters > 0);
-    assert!(tries_per_iter > 0);
-    assert!(shrink > 0.0 && shrink < 1.0);
-
+#[allow(clippy::too_many_arguments)]
+#[track_caller]
+fn cmd_spatter_quiet<FRunCase>(
+    mut bench: Bench,
+    mut warmup_bench: Bench,
+    mut ap: M3AlnParams,
+    subst_mx_letter: &[[f32; 20]; 20],
+    grid_spec: &str,
+    spatter_spec: &str,
+    output1_file_name: &str,
+    fev_file_name: &str,
+    max_iters: uint,
+    max_fail_iters: uint,
+    tries_per_iter: uint,
+    shrink: f32,
+    mut run_case: FRunCase,
+) -> (Sweeper, Sweeper, Bench, Bench, String, String, String)
+where
+    FRunCase: FnMut(&M3AlnParams, &str, &MultiSequence, &MultiSequence, bool) -> (f64, f64),
+{
+    // C++ only checks that -maxiters/-maxfailiters/-triesperiter/-shrink are
+    // set; zero values are handled by ExploreSpatter, and Shrink is checked
+    // there (after the warmup grid).
     let (names, goods, los, his, sizes) = parse_grid_spec(grid_spec);
     let (names2, start_max_deltas) = parse_spatter_spec(spatter_spec);
-    assert_eq!(names2.len(), names.len());
+    if names2.len() != names.len() {
+        myassertfail("SIZE(Names2) == SIZE(Names)", "spatter.cpp", 146);
+    }
     for i in 0..names2.len() {
-        assert_eq!(names2[i], names[i]);
+        if names2[i] != names[i] {
+            myassertfail("Names2[i] == Names[i]", "spatter.cpp", 148);
+        }
     }
 
     let mut top_score = 0.0_f64;
     let mut top_q = 0.0_f64;
     let mut top_tc = 0.0_f64;
-    let mut log = String::new();
+    // Text C++ printf()s to stdout, in order. A RefCell because both the
+    // score callback and ExploreSpatter's own printf lines append to it.
+    let log = std::cell::RefCell::new(String::new());
     let mut output1_fev = String::new();
 
     let mut s1 = Sweeper {
@@ -216,7 +214,7 @@ where
         let (q, tc, score_log) = sweeper_get_score_l20(
             &s1,
             &goods,
-            &subst_mx_letter,
+            subst_mx_letter,
             &mut ap,
             &mut top_score,
             &mut top_q,
@@ -226,19 +224,18 @@ where
                 (warmup_bench.mean_q, warmup_bench.mean_tc)
             },
         );
-        log.push_str(&score_log);
+        log.borrow_mut().push_str(&score_log);
         output1_fev.push_str(&sweeper_run1(&mut s1, &goods, q, tc));
     }
     s1.grid_noise_fract = 0.1;
     let grid_fev = {
         let warmup_bench_ptr = &mut warmup_bench;
         let run_case_ref = &mut run_case;
-        let log_ref = &mut log;
         sweeper_explore_grid(&mut s1, &los, &his, &sizes, |s, values| {
             let (q, tc, score_log) = sweeper_get_score_l20(
                 s,
                 values,
-                &subst_mx_letter,
+                subst_mx_letter,
                 &mut ap,
                 &mut top_score,
                 &mut top_q,
@@ -248,7 +245,7 @@ where
                     (warmup_bench_ptr.mean_q, warmup_bench_ptr.mean_tc)
                 },
             );
-            log_ref.push_str(&score_log);
+            log.borrow_mut().push_str(&score_log);
             (q, tc)
         })
     };
@@ -261,8 +258,8 @@ where
         start_value_vec.push(s1.param_values_vec[*index as usize].clone());
     }
 
-    // C++ ProgressLog (stderr is quiet here, so effectively log only).
-    progress_log("\nWarmup done\n");
+    // C++ ProgressLog: log file, plus stderr unless quiet (it is quiet here).
+    let _ = progress_log("\nWarmup done\n");
     top_score = 0.0;
     let mut s2 = Sweeper {
         grid_counter: uint::MAX,
@@ -277,7 +274,6 @@ where
     let fev = {
         let bench_ptr = &mut bench;
         let run_case_ref = &mut run_case;
-        let log_ref = &mut log;
         sweeper_explore_spatter(
             &mut s2,
             &start_value_vec,
@@ -290,7 +286,7 @@ where
                 let (q, tc, score_log) = sweeper_get_score_l20(
                     s,
                     values,
-                    &subst_mx_letter,
+                    subst_mx_letter,
                     &mut ap,
                     &mut top_score,
                     &mut top_q,
@@ -300,13 +296,22 @@ where
                         (bench_ptr.mean_q, bench_ptr.mean_tc)
                     },
                 );
-                log_ref.push_str(&score_log);
+                log.borrow_mut().push_str(&score_log);
                 (q, tc)
             },
+            |text| log.borrow_mut().push_str(text),
         )
     };
-    // C++ `S2.LogTop()` writes to the log only (sweeper_log_top logs).
+    // C++ S2.LogTop() writes to the log file only.
     let _ = sweeper_log_top(&s2, 10);
 
-    (s1, s2, bench, warmup_bench, log, output1_fev, fev)
+    (
+        s1,
+        s2,
+        bench,
+        warmup_bench,
+        log.into_inner(),
+        output1_fev,
+        fev,
+    )
 }

@@ -32,16 +32,16 @@ pub fn seq_from_fasta_file(seq: &mut Seq, file: &mut TextFile) -> bool {
         return true;
     };
     if !line.starts_with('>') {
-        panic!(
+        die(&format!(
             "Expecting '>' in FASTA file {} line {}",
             file.name, file.line_nr
-        );
+        ));
     }
     if line.len() == 1 {
-        panic!(
+        die(&format!(
             "Missing annotation following '>' in FASTA file {} line {}",
             file.name, file.line_nr
-        );
+        ));
     }
     seq.name = Some(line[1..].to_string());
 
@@ -51,20 +51,20 @@ pub fn seq_from_fasta_file(seq: &mut Seq, file: &mut TextFile) -> bool {
             Some(line) => line,
             None => {
                 if seq.chars.is_empty() {
-                    panic!(
+                    die(&format!(
                         "Empty sequence in FASTA file {} line {}",
                         file.name, file.line_nr
-                    );
+                    ));
                 }
                 return false;
             }
         };
         if line.starts_with('>') {
             if seq.chars.is_empty() {
-                panic!(
+                die(&format!(
                     "Empty sequence in FASTA file {} line {}",
                     file.name, file.line_nr
-                );
+                ));
             }
             text_file_set_pos_l267(file, pos);
             return false;

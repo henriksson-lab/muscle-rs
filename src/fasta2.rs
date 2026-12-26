@@ -17,6 +17,12 @@ pub fn get_fasta_seq(file: &mut TextFile, delete_gaps: bool) -> Option<(String, 
 
         let mut label = Vec::new();
         loop {
+            // Test for real end of data: `text_file_get_char` synthesizes a
+            // final '\n', but C++ fgetc() returns EOF for a label that is
+            // not newline-terminated.
+            if file.pushed_back.is_none() && file.pos >= file.data.len() {
+                die("End-of-file or input error in FASTA label");
+            }
             let Some(c) = text_file_get_char(file) else {
                 die("End-of-file or input error in FASTA label");
             };

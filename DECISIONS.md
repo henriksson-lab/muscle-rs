@@ -118,3 +118,90 @@ replicate upstream bugs; expensive checks go behind the opt-in
   nor our ASan build defines `NDEBUG`. Official upstream releases probably
   do, so some upstream failures that abort on an assert here would be
   silent out-of-bounds reads there.
+
+## Round 2 (sweep / spatter / SW tests / trees)
+
+- **D28 (round 2). Upstream `asserta` failures that input can reach now die
+  with upstream's assert text.** This covers bad `-gridspec` sizes or equal
+  bounds, a `-spatterspec` that doesn't match the grid names, `-shrink`
+  outside (0,1), `-warmup_pct` outside 1..100, an empty accession list,
+  a malformed `-substmx` file, `-substmx` without `-gapopen`/`-center`, and
+  `-shrub -n 0`. They go through `myassertfail`, so the message is
+  `file.cpp(line) assert failed: …` as upstream prints it.
+- **D29 (round 2). `-sweep`/`-spatter` stdout is collected and printed at
+  the end.** The score lines therefore match upstream byte for byte, apart
+  from the `HH:MM N.NMb` progress prefix, which contains the memory use. If
+  the run dies partway, the score lines that upstream printed before dying
+  are lost. *Revisit:* write them to stdout as they are produced.
+- **D30 (round 2). The `-perturb` RNG state in `M3AlnParams` is shared like
+  the C++ `mutable` member.** `min_std_rand` is a `Cell`, and
+  `muscle3_run` advances the caller's parameters. The state therefore
+  carries over between the MSAs of one benchmark run and between `-spatter`
+  evaluations, as it does upstream. `-batch` gives each worker thread its
+  own copy. Upstream shares one copy across OpenMP threads, which is a data
+  race when `-perturb` is set. With `-threads 1` the two agree.
+- **D31 (round 2). `-blosumpct 70/80/90` still works.** Upstream has only
+  the BLOSUM62 matrix and dies with `SetSubstMx_Letter_Blosum(70)`, although
+  its gap-parameter table covers 70/80/90. The Rust port has all four
+  matrices. Other values die with upstream's message. *Revisit:* accept
+  only 62 if exact parity matters more.
+- **D32 (round 2). `-sweep`/`-spatter` accept `-threads` but run the
+  benchmark sequentially.** The output equals upstream with `-threads 1`.
+  With more threads, upstream sums Q/TC in a nondeterministic order.
+- **D33 (round 2). `-disperse` with fewer than 2 MSAs dies with "Ensemble
+  needs at least 2 MSAs".** Upstream segfaults (U40) and has no message of
+  its own.
+- **D34 (round 2). In `-sweep`/`-spatter`/`-muscle3`, `M3AlnParams` is
+  logged as upstream does it.** `SetFromCmdLine(false)` relies on the default
+  `DoLog = true`, so the parameter dump goes to `-log` once per grid point
+  in `-sweep`, and once per run in `-spatter` and `-muscle3`. Other commands
+  that call `SetFromCmdLine` (`-bench`, `-batch`, `-m3refine`,
+  `-msaselfscore3`, `-build_prof3`, `-profprof3`) still pass
+  `do_log = false`. They were out of scope here.
+
+## Round 2 (pipeline / I/O error paths)
+
+- **D35 (round 2). Input-reachable asserts in guide-tree, UPGMA5 and
+  related code die with upstream's assert text.** This covers a `-guidetreein`
+  tree that is unrooted, has duplicate leaves or has fewer leaves than
+  sequences (`guidetreejoinorder.cpp`, `pprog2.cpp`, `tree.cpp(1504)`);
+  `-upgma5` matrices with missing pairs, bad fields or `-eadist` values
+  outside [0,1]; `-divide_tree` labels whose LCA is the root; all-zero
+  `-hmmin` groups (`hmmparams.cpp` sums); `-hmmdump -nt`; unaligned
+  `-profalign` input; and `-make_substmx -minpctid` without `-maxpctid`.
+  Some of these are plain `assert()` upstream (`upgma5.cpp:197`,
+  `multisequence.cpp:144`, `guidetreejoinorder.cpp:201`), so upstream aborts
+  with exit 134 or, under `NDEBUG`, reads out of bounds. Here they all go
+  through `myassertfail`, as in D28.
+- **D36 (round 2). `-hmmin` values must be finite and non-negative.**
+  Anything else dies with "Invalid HMM file, NAME = 'value'". Upstream
+  aborts in `LOGEXP1` on a negative transition (U51). It silently accepts a
+  slightly negative emission and still writes an alignment. We reject both.
+- **D37 (round 2). `-m3select` works.** Like `-muscle3` (U24), it now sets
+  the global input before `Muscle3::Run`; upstream always dies with
+  `GetGSIByLabel`. The selected MSA goes only to `-output`, never to stdout.
+- **D38 (round 2). `-` as an output name means stdout only for writers that
+  go through upstream `TextFile(name, true)`.** These are `MSA::ToFASTAFile`
+  (`-trimtoref`, `-letterconf`, `-maxcc`, `-efabestconf`, `-efabestcols`,
+  `-squeeze_inserts`, `-efa_explode`) and `Tree::ToFile` (`-guidetreeout`,
+  `-divide_tree`, `-upgma5`, `-upgma5_msa`, `-tree_subset_nodes`,
+  `-swdistmx`, …). Writers that use `CreateStdioFile`, such as `-align
+  -output` or `-hmmout`, still create a file named `-`, as upstream does.
+
+## Round 2 (kernels / myutils)
+
+- **D39 (round 2). The CLI restores the default SIGPIPE action.** The Rust
+  runtime ignores SIGPIPE, so writing to a closed pipe returned EPIPE and
+  `eprint!` panicked (the panic hook then panicked too: abort, status 134).
+  `install_cli_panic_hook` now sets SIGPIPE back to SIG_DFL. The process is
+  then ended quietly by the signal (status 141), as C++ is. The library
+  entry points do not change signal handling.
+- **D40 (round 2). Write errors on the log file and stderr are ignored, as
+  C `fprintf` ignores them.** `log()`, die(), the panic hook, warnings,
+  progress and command-line errors no longer panic on EFBIG/ENOSPC/EPIPE.
+  The fatal path takes the log mutex with `try_lock` and a bounded retry
+  (about 200 ms), so it can never deadlock on it. If a thread holds the
+  mutex for longer, the fatal context is left out of the log file but still
+  goes to stderr. Two `eprint!` calls in `app.rs::main` (the banner and
+  the relayed command stderr) still panic on a full stderr. They were left
+  for a follow-up because another change was editing `app.rs` at the time.

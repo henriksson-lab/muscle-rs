@@ -236,7 +236,9 @@ pub fn hmm_params_probs_to_scores(probs: &HMMParams) -> HMMParams {
     scores
 }
 
-/// Panics unless `params` holds a valid probability distribution (sums to 1, symmetric emits).
+/// Dies (upstream assert text) unless `params` holds a valid probability
+/// distribution (sums to 1, symmetric emits). Reachable from a bad `-hmmin`
+/// file, e.g. an all-zero group normalizes to NaN.
 #[track_caller]
 pub fn hmm_params_assert_probs_valid(params: &HMMParams) {
     assert!(!params.logs);
@@ -251,20 +253,28 @@ pub fn hmm_params_assert_probs_valid(params: &HMMParams) {
     let sum_start = params.trans[HMMTRANS::HMMTRANS_START_M as usize]
         + 2.0 * params.trans[HMMTRANS::HMMTRANS_START_IS as usize]
         + 2.0 * params.trans[HMMTRANS::HMMTRANS_START_IL as usize];
-    assert!(myfeq(sum_start as f64, 1.0));
+    if !myfeq(sum_start as f64, 1.0) {
+        myassertfail("feq(SumSTART, 1.0)", "hmmparams.cpp", 132);
+    }
 
     let sum_is = params.trans[HMMTRANS::HMMTRANS_IS_M as usize]
         + params.trans[HMMTRANS::HMMTRANS_IS_IS as usize];
-    assert!(myfeq(sum_is as f64, 1.0));
+    if !myfeq(sum_is as f64, 1.0) {
+        myassertfail("feq(SumIS, 1.0)", "hmmparams.cpp", 135);
+    }
 
     let sum_il = params.trans[HMMTRANS::HMMTRANS_IL_M as usize]
         + params.trans[HMMTRANS::HMMTRANS_IL_IL as usize];
-    assert!(myfeq(sum_il as f64, 1.0));
+    if !myfeq(sum_il as f64, 1.0) {
+        myassertfail("feq(SumIL, 1.0)", "hmmparams.cpp", 138);
+    }
 
     let sum_m = params.trans[HMMTRANS::HMMTRANS_M_M as usize]
         + 2.0 * params.trans[HMMTRANS::HMMTRANS_M_IS as usize]
         + 2.0 * params.trans[HMMTRANS::HMMTRANS_M_IL as usize];
-    assert!(myfeq(sum_m as f64, 1.0));
+    if !myfeq(sum_m as f64, 1.0) {
+        myassertfail("feq(SumM, 1.0)", "hmmparams.cpp", 143);
+    }
 
     let mut sum_emit = 0.0;
     for i in 0..alpha_size {
@@ -272,11 +282,15 @@ pub fn hmm_params_assert_probs_valid(params: &HMMParams) {
             sum_emit += params.emits[i][j];
         }
     }
-    assert!(myfeq(sum_emit as f64, 1.0));
+    if !myfeq(sum_emit as f64, 1.0) {
+        myassertfail("feq(SumEmit, 1.0)", "hmmparams.cpp", 149);
+    }
 
     for i in 0..alpha_size {
         for j in 0..i {
-            assert!(myfeq(params.emits[i][j] as f64, params.emits[j][i] as f64));
+            if !myfeq(params.emits[i][j] as f64, params.emits[j][i] as f64) {
+                myassertfail("feq(m_Emits[i][j], m_Emits[j][i])", "hmmparams.cpp", 153);
+            }
         }
     }
 }
@@ -347,7 +361,13 @@ pub fn hmm_params_get_next_prob(params: &mut HMMParams, name: &str) -> f32 {
         die(&format!("ReadGetNextProbTrans({name}) got '{line}'"));
     }
     // C++: (float) StrToFloat(Fields[1]).
-    str_to_float_l1209(&fields[1], false) as f32
+    let p = str_to_float_l1209(&fields[1], false) as f32;
+    // Upstream accepts any value here; a negative one aborts in LOGEXP1
+    // (or gives garbage without asserts) and NaN/inf trip asserts later.
+    if !p.is_finite() || p < 0.0 {
+        die(&format!("Invalid HMM file, {name} = '{}'", fields[1]));
+    }
+    p
 }
 
 /// Consumes and returns the next buffered line, or `None` at end of input.

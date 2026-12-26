@@ -110,17 +110,20 @@ pub fn my_sparse_mx_update_from_post(
     let vec_size = old_mx.vec_size;
     let lx = old_mx.lx;
     let ly = old_mx.ly;
+    // Mark `mx` empty while it is rebuilt: if anything below panics (and the
+    // panic is caught), the kernels must not see the new offsets/columns
+    // paired with stale dimensions. Dimensions are published last.
+    mx.lx = 0;
+    mx.ly = 0;
+    mx.vec_size = 0;
     my_sparse_mx_alloc_lx(mx, lx);
     my_sparse_mx_alloc_vec(mx, vec_size);
-    mx.lx = lx;
-    mx.ly = ly;
     for i in 0..lx {
         mx.offsets[i as usize] = old_mx.offsets[i as usize];
     }
     mx.offsets[lx as usize] = old_mx.offsets[lx as usize];
-    mx.vec_size = vec_size;
 
-    for i in 0..mx.lx as usize {
+    for i in 0..lx as usize {
         let offset = mx.offsets[i] as usize;
         let size = mx.offsets[i + 1] as usize - offset;
         let row_base = i * ly as usize;
@@ -131,13 +134,18 @@ pub fn my_sparse_mx_update_from_post(
             mx.value_vec[value_index] = (p, col);
         }
     }
+    mx.vec_size = vec_size;
+    mx.lx = lx;
+    mx.ly = ly;
 }
 
 /// Builds a sparse matrix from the dense posterior `post`, keeping only entries above `MIN_SPARSE_PROB`.
 #[track_caller]
 pub fn my_sparse_mx_from_post(mx: &mut MySparseMx, post: &[f32], lx: uint, ly: uint) {
-    mx.lx = lx;
-    mx.ly = ly;
+    // Empty until fully built (see my_sparse_mx_update_from_post).
+    mx.lx = 0;
+    mx.ly = 0;
+    mx.vec_size = 0;
 
     my_sparse_mx_alloc_lx(mx, lx);
     let mut entries = Vec::<(f32, uint)>::new();
@@ -154,9 +162,11 @@ pub fn my_sparse_mx_from_post(mx: &mut MySparseMx, post: &[f32], lx: uint, ly: u
     }
     mx.offsets[lx as usize] = offset;
 
+    my_sparse_mx_alloc_vec(mx, offset);
+    mx.value_vec[..offset as usize].copy_from_slice(&entries);
     mx.vec_size = offset;
-    my_sparse_mx_alloc_vec(mx, mx.vec_size);
-    mx.value_vec[..mx.vec_size as usize].copy_from_slice(&entries);
+    mx.lx = lx;
+    mx.ly = ly;
 }
 
 /// Returns a one-line summary of the sparse matrix dimensions and nnz count.
@@ -259,4 +269,46 @@ pub fn my_sparse_mx_get_col_to_row_lo_hi(mx: &MySparseMx) -> (Vec<uint>, Vec<uin
         }
     }
     (col_to_row_lo, col_to_row_hi)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+
+    fn built() -> MySparseMx {
+        let mut mx = MySparseMx::default();
+        my_sparse_mx_from_post(&mut mx, &[0.5; 12], 3, 4);
+        assert_eq!((mx.lx, mx.ly, mx.vec_size), (3, 4, 12));
+        mx
+    }
+
+    #[test]
+    fn from_post_panic_leaves_matrix_empty() {
+        let mut mx = built();
+        // Post far too short for 8x8: panics inside the build loop.
+        let r = catch_unwind(AssertUnwindSafe(|| {
+            my_sparse_mx_from_post(&mut mx, &[0.5; 10], 8, 8)
+        }));
+        assert!(r.is_err());
+        assert_eq!((mx.lx, mx.ly, mx.vec_size), (0, 0, 0));
+        // Rebuilding afterwards works normally.
+        my_sparse_mx_from_post(&mut mx, &[0.5, 0.0, 0.2, 0.3], 2, 2);
+        assert_eq!((mx.lx, mx.ly, mx.vec_size), (2, 2, 3));
+    }
+
+    #[test]
+    fn update_from_post_panic_leaves_matrix_empty() {
+        let old = built();
+        let mut mx = MySparseMx::default();
+        my_sparse_mx_from_post(&mut mx, &[0.5; 4], 1, 4);
+        let r = catch_unwind(AssertUnwindSafe(|| {
+            my_sparse_mx_update_from_post(&mut mx, &old, &[0.5; 5], 1)
+        }));
+        assert!(r.is_err());
+        assert_eq!((mx.lx, mx.ly, mx.vec_size), (0, 0, 0));
+        my_sparse_mx_update_from_post(&mut mx, &old, &[1.0; 12], 2);
+        assert_eq!((mx.lx, mx.ly, mx.vec_size), (3, 4, 12));
+        assert_eq!(my_sparse_mx_get_prob(&mx, 2, 3), 0.5);
+    }
 }

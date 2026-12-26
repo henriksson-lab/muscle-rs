@@ -150,6 +150,10 @@ pub fn cmd_swtest() -> String {
     ) {
         out.push_str(&log);
     }
-    out.push_str(&sw_tester_stats(&st));
+    // C++: SWTester run details go to Log(), Stats() uses ProgressLog().
+    log(&out);
+    let stats = sw_tester_stats(&st);
+    progress_log(&stats);
+    out.push_str(&stats);
     out
 }

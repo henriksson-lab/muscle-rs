@@ -307,15 +307,14 @@ pub fn cmd_super6<FRunSuper6>(
     output_file_name: &str,
     force_nucleo: Option<bool>,
     super6_maxpd1: Option<f64>,
+    mega: bool,
     mut run_super6: FRunSuper6,
 ) -> (Super6, String)
 where
     FRunSuper6: FnMut(&mut Super6, &MultiSequence) -> String,
 {
-    let mut input_seqs = MultiSequence::default();
-    multi_sequence_load_mfa_l8(&mut input_seqs, input_file_name, true);
-    set_global_input_ms(&input_seqs);
-    show_seq_stats(&input_seqs);
+    // C++ super6.cpp:208 LoadInput: FASTA or `.mega` / -mega.
+    let input_seqs = load_input(input_file_name, mega);
 
     if output_file_name.is_empty() {
         die("Must set -output");

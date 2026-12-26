@@ -132,8 +132,12 @@ pub fn p_prog_run2<FAlignAndJoin>(
     pp.join_count = pp.input_msa_count - 1;
     pp.node_count = pp.input_msa_count + pp.join_count;
 
-    assert_eq!(indexes1.len() as uint, pp.join_count);
-    assert_eq!(indexes2.len() as uint, pp.join_count);
+    if indexes1.len() as uint != pp.join_count {
+        myassertfail("SIZE(Indexes1) == m_JoinCount", "pprog2.cpp", 65);
+    }
+    if indexes2.len() as uint != pp.join_count {
+        myassertfail("SIZE(Indexes2) == m_JoinCount", "pprog2.cpp", 66);
+    }
     validate_join_order(indexes1, indexes2);
 
     pp.join_index = 0;

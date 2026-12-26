@@ -193,17 +193,20 @@ intent is clear. The verified upstream bugs, with reproducers, are listed in
   `-anchor_letter` values that are not one ASCII character, k-mer distances
   on sequences shorter than the word length, `-shrub` with fewer than 2
   shrubs, `-core_blocks` without `-output`, `-labels2randomchaintree` with
-  fewer than 2 labels.
+  fewer than 2 labels, negative, NaN or infinite values in a `-hmmin` file,
+  `-upgma5` distance matrices with missing pairs.
 - Working where upstream always fails: `-perm abc|acb|bca` and
   permutation-based ensembles (upstream `Tree::Ladderize` corrupts edge
   lengths; output equals upstream with that one-line fix), `-super7`, `-sw`,
   `-swdistmx` and other Smith-Waterman commands (off-by-one assert),
   `-super7`/`-swdistmx` on one sequence or all-equal distances, `-consseq`,
   `-eadistmx`, `-transaln`, `-letterconf -html`, `-shrub`, `-sweep`,
-  `-muscle3`, `-eesort`, `-usorter` hit counts, `-cmp_ref_msas` (Q no
-  longer exceeds 1), `-bench` / `-bench_blosums` (upstream dies in
-  `GetGSIByLabel`), `-trimtoref` / `-trimtoref_efa` when test and reference
-  have different sequence counts.
+  `-muscle3`, `-m3select`, `-eesort`, `-usorter` hit counts, `-cmp_ref_msas`
+  (Q no longer exceeds 1), `-align -minsuper N` when it switches to Super5,
+  `-pprog`, `-pprogt`, `-eadistmx_msas`, `-profseq`, `-m3ensemble`,
+  `-bench` / `-bench_blosums` (upstream dies in `GetGSIByLabel`),
+  `-trimtoref` / `-trimtoref_efa` when test and reference have different
+  sequence counts.
 - Deeply nested Newick trees are parsed without stack overflow.
 
 **Other differences:**

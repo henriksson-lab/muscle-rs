@@ -25,7 +25,7 @@ pub fn tree_to_file_l13(t: &Tree, file_name: &str) {
     }
     let mut file = TextFile::default();
     tree_to_file_l22(t, &mut file);
-    write_output_file(file_name, &file.data);
+    text_file_write_output(file_name, &file.data);
 }
 
 /// Serialize tree `t` to `file` in Newick format (rooted or unrooted).
