@@ -324,8 +324,8 @@ pub fn sw_fast_seqs_lo(
 /// MFA and emit per-pair scores plus local alignments.
 #[track_caller]
 pub fn cmd_sw(input_file_name: &str) -> String {
-    let mut input = MultiSequence::default();
-    multi_sequence_load_mfa_l8(&mut input, input_file_name, true);
+    // C++ LoadInput: also logs the "Input: N seqs" line.
+    let input = load_input(input_file_name, false);
 
     let seq_count = input.seqs.len() as uint;
     if seq_count < 2 {
