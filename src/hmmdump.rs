@@ -169,7 +169,12 @@ pub fn pair_hmm_write_params_report_l13() -> String {
         ins_scores[i] = score;
         sum += prob;
     }
-    assert!(myfeq(sum as f64, 1.0));
+    // Reachable with `-hmmdump DIR -nt`: this amino-only report is run on
+    // nucleotide params. Upstream fails the same assert (after writing part
+    // of the report).
+    if !myfeq(sum as f64, 1.0) {
+        myassertfail("feq(Sum, 1.0)", "hmmdump.cpp", 145);
+    }
 
     let mut emit_probs = vec![vec![0.0_f32; 20]; 20];
     let mut emit_scores = vec![vec![0.0_f32; 20]; 20];
@@ -185,7 +190,9 @@ pub fn pair_hmm_write_params_report_l13() -> String {
             sum += prob;
         }
     }
-    assert!(myfeq(sum as f64, 1.0));
+    if !myfeq(sum as f64, 1.0) {
+        myassertfail("feq(Sum, 1.0)", "hmmdump.cpp", 168);
+    }
 
     out.push('\n');
     out.push_str("const float InsProbs[20] =\n");

@@ -29,6 +29,23 @@ pub fn text_file_text_file_l5(file_name: &str, write: bool) -> TextFile {
     file
 }
 
+/// Writes the contents of a `TextFile` opened for writing, as C++
+/// `TextFile(FileName, true)` + `Close()` would: the name `-` means stdout.
+/// Only for writers that go through `TextFile`; `CreateStdioFile` writers
+/// create a file literally named `-`.
+#[track_caller]
+pub fn text_file_write_output(file_name: &str, data: &[u8]) {
+    if file_name == "-" {
+        use std::io::Write;
+        let mut out = std::io::stdout().lock();
+        if out.write_all(data).and_then(|()| out.flush()).is_err() {
+            die("Write error on stdout");
+        }
+        return;
+    }
+    write_output_file(file_name, data);
+}
+
 /// Constructs a `TextFile` from a `String` filename overload.
 #[track_caller]
 pub fn text_file_text_file_l27(file_name: &str, write: bool) -> TextFile {

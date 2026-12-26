@@ -148,7 +148,7 @@ pub fn cmd_make_substmx(
     let (min_pct_id, max_pct_id) = if let Some(min_pct_id) = min_pct_id {
         (
             min_pct_id,
-            max_pct_id.expect("max_pct_id is required when min_pct_id is set"),
+            max_pct_id.unwrap_or_else(|| myassertfail("optset_maxpctid", "make_substmx.cpp", 88)),
         )
     } else {
         (0, 100)
