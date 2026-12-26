@@ -675,7 +675,7 @@ pub fn super5_get_label_to_aln_seq_index(
     for i in 0..seq_count {
         let label = aln.seqs[i as usize].label.clone();
         if label_to_aln_seq_index.contains_key(&label) {
-            panic!("Duplicate label >{label}");
+            die(&format!("Duplicate label >{label}"));
         }
         label_to_aln_seq_index.insert(label, i);
     }

@@ -1059,7 +1059,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
                     print!("{stdout}");
                 }
                 if !stderr.is_empty() {
-                    eprint!("{stderr}");
+                    crate::myutils::eprint_ignore_errors(&stderr);
                 }
                 if status != 0 {
                     std::process::exit(status);
@@ -1122,7 +1122,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
         Err(err) => err.exit(),
     };
     if !cli.quiet {
-        eprint!("{}", print_banner());
+        crate::myutils::eprint_ignore_errors(&print_banner());
     }
     set_quiet(cli.quiet);
     // C++ `optset_perturb && opt(perturb)` is a process-global flag consulted

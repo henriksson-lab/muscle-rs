@@ -203,7 +203,7 @@ pub fn mpc_flat_init_seqs(mpc: &mut MPCFlat, input_seqs: &MultiSequence) {
         mpc.labels.push(label.clone());
 
         if mpc.label_to_index.contains_key(&label) {
-            panic!("Duplicate label >{label}");
+            die(&format!("Duplicate label >{label}"));
         }
         mpc.label_to_index.insert(label, i);
     }
@@ -303,8 +303,11 @@ pub fn mpc_flat_calc_posteriors(mpc: &mut MPCFlat) {
     let pair_count = mpc.pairs.len() as uint;
     assert!(pair_count > 0);
     let thread_count = get_requested_thread_count().min(pair_count).max(1);
+    // C++ mpcflat.cpp:247: one ProgressStep per pair, counted in the order
+    // pairs are started (here: in the order results arrive).
     if thread_count == 1 {
         for pair_index in 0..pair_count {
+            let _ = progress_step(pair_index, pair_count, "Calc posteriors");
             mpc_flat_calc_posterior(mpc, pair_index);
         }
         return;
@@ -340,7 +343,8 @@ pub fn mpc_flat_calc_posteriors(mpc: &mut MPCFlat) {
         }
         drop(tx);
 
-        for _ in 0..pair_count {
+        for pair_counter in 0..pair_count {
+            let _ = progress_step(pair_counter, pair_count, "Calc posteriors");
             let Ok((pair_index, (sparse_post, ea, seq_index_x, seq_index_y))) = rx.recv() else {
                 // A worker stopped early: it died. Re-raise its panic so the
                 // original die() message reaches the caller.
