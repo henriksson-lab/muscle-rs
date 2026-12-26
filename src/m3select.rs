@@ -66,12 +66,13 @@ fn cmd_m3select_quiet(
     let next_replicate = std::sync::atomic::AtomicU32::new(0);
     let best = std::sync::Mutex::new((0.0_f32, None::<MultiSequence>));
     std::thread::scope(|scope| {
+        let mut handles = Vec::new();
         for _thread_index in 0..thread_count {
             let next_replicate = &next_replicate;
             let best = &best;
             let input_seqs = &input_seqs;
             let master_subst_mx_letter = &master_subst_mx_letter;
-            scope.spawn(move || {
+            handles.push(scope.spawn(move || {
                 loop {
                     let ii = next_replicate.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     if ii >= replicates {
@@ -91,7 +92,13 @@ fn cmd_m3select_quiet(
                         *best = (self_score, Some(final_msa));
                     }
                 }
-            });
+            }));
+        }
+        for handle in handles {
+            // Re-raise a worker's die() with its original message.
+            handle
+                .join()
+                .unwrap_or_else(|payload| std::panic::resume_unwind(payload));
         }
     });
     let (_best_self_score, best_msa) = best.into_inner().unwrap();

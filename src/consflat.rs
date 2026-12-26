@@ -53,12 +53,13 @@ pub fn mpc_flat_cons_iter_parallel_pairs(mpc: &mut MPCFlat, _iter: uint) {
             let progress_counter = &progress_counter;
             let progress_msg = &progress_msg;
             let mut rest: &mut [Option<MySparseMx>] = &mut posts2[..pair_count as usize];
+            let mut handles = Vec::new();
             for thread_index in 0..thread_count {
                 let start = (pair_count * thread_index) / thread_count;
                 let end = (pair_count * (thread_index + 1)) / thread_count;
                 let (chunk, tail) = std::mem::take(&mut rest).split_at_mut((end - start) as usize);
                 rest = tail;
-                scope.spawn(move || {
+                handles.push(scope.spawn(move || {
                     let mut scratch = ConsPairScratch::default();
                     for (offset, slot) in chunk.iter_mut().enumerate() {
                         let pair_index = start + offset as uint;
@@ -75,7 +76,13 @@ pub fn mpc_flat_cons_iter_parallel_pairs(mpc: &mut MPCFlat, _iter: uint) {
                             &mut scratch,
                         ));
                     }
-                });
+                }));
+            }
+            for handle in handles {
+                // Re-raise a worker's die() with its original message.
+                handle
+                    .join()
+                    .unwrap_or_else(|payload| std::panic::resume_unwind(payload));
             }
         });
         mpc.sparse_posts2 = posts2;
