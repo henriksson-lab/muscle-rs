@@ -35,6 +35,10 @@ pub fn hack(x: f32) -> f32 {
 }
 
 /// Fast `log(exp(x) + exp(y))` using the polynomial `hack` approximation.
+///
+/// Same as C++ `LOG_ADD` for all finite inputs. When `x - y` is NaN (both
+/// `-inf`, from two zero HMM transitions) this returns `x` (`-inf`), where
+/// upstream feeds NaN to `LOGEXP1` and aborts.
 #[inline(always)]
 pub fn log_add_hack(x: f32, y: f32) -> f32 {
     if x < y {
@@ -44,7 +48,8 @@ pub fn log_add_hack(x: f32, y: f32) -> f32 {
             hack(y - x) + x
         };
     }
-    if y == LOG_ZERO || x - y >= LOG_UNDERFLOW_THRESHOLD {
+    #[allow(clippy::neg_cmp_op_on_partial_ord)]
+    if y == LOG_ZERO || !(x - y < LOG_UNDERFLOW_THRESHOLD) {
         x
     } else {
         hack(x - y) + y

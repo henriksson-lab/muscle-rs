@@ -477,6 +477,22 @@ pub fn hmm_params_cmd_line_update(
         return;
     }
     assert!(!params.logs);
+    // Like -hmmin values (D36): upstream aborts in LOGEXP1 on a negative
+    // probability, and NaN/inf fail its sum asserts after Normalize.
+    for (name, value) in [
+        ("s_is", s_is),
+        ("s_il", s_il),
+        ("m_is", m_is),
+        ("m_il", m_il),
+        ("is_is", is_is),
+        ("il_il", il_il),
+    ] {
+        if let Some(v) = value {
+            if v < 0.0 {
+                die(&format!("Invalid -{name} {}", c_fmt_g(f64::from(v), 6)));
+            }
+        }
+    }
     if let Some(value) = s_is {
         set_cmd_opt_used("s_is");
         params.trans[HMMTRANS::HMMTRANS_START_IS as usize] = value;
