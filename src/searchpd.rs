@@ -27,7 +27,8 @@ fn searchpd_setup(
     });
     let query_seq_count = query.seqs.len() as uint;
     let _ = progress_log(&format!(
-        "{query_seq_count} query seqs, maxpd {max_pd:.2}\n"
+        "{query_seq_count} query seqs, maxpd {}\n",
+        c_fmt_f(max_pd, 2)
     ));
     (query, db)
 }

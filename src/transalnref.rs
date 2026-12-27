@@ -29,8 +29,10 @@ where
     assert!(!output_file_name.is_empty());
     let mut ref_aln = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut ref_aln, ref_aln_file_name, false);
-    let ref_seq_index = multi_sequence_get_seq_index(&ref_aln, ref_label, true);
-    assert_ne!(ref_seq_index, uint::MAX);
+    let ref_seq_index = multi_sequence_get_seq_index(&ref_aln, ref_label, false);
+    if ref_seq_index == uint::MAX {
+        die(&format!("Not found >{ref_label}"));
+    }
 
     let row_r = &ref_aln.seqs[ref_seq_index as usize];
     let row_r_str = sequence_get_seq_as_string(row_r);
@@ -74,7 +76,7 @@ where
     let pct_id = if pair_col_count == 0 {
         0.0
     } else {
-        100.0 * f64::from(ids) / f64::from(pair_col_count)
+        100.0 * (f64::from(ids) / f64::from(pair_col_count))
     };
     log(&write_aln_pretty(
         r_str.as_bytes(),

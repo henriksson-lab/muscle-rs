@@ -64,19 +64,19 @@ pub fn cmd_msastats(msa_file_name: &str, max_gap_fract: Option<f64>) -> String {
         assert_eq!(dash_count, 0);
         0.0
     } else {
-        100.0 * f64::from(dash_count) / f64::from(dash_gap_count)
+        100.0 * (f64::from(dash_count) / f64::from(dash_gap_count))
     };
     let gap0_pct = if col_count == 0 {
         assert_eq!(gap0, 0);
         0.0
     } else {
-        100.0 * f64::from(gap0) / f64::from(col_count)
+        100.0 * (f64::from(gap0) / f64::from(col_count))
     };
     let gap_ok_pct = if col_count == 0 {
         assert_eq!(gap_ok, 0);
         0.0
     } else {
-        100.0 * f64::from(gap_ok) / f64::from(col_count)
+        100.0 * (f64::from(gap_ok) / f64::from(col_count))
     };
 
     out.push_str(&format!("{:>10}  Mean col gap pct,", c_fmt_f(q.avg, 1)));

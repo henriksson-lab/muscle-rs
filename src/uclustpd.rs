@@ -204,7 +204,7 @@ where
         let done_pct = if subset_size == 0 {
             0.0
         } else {
-            100.0 * f64::from(done_count) / f64::from(subset_size)
+            100.0 * (f64::from(done_count) / f64::from(subset_size))
         };
         let done_pct_s = format_g3(done_pct);
         let iter_line = format!(
@@ -481,7 +481,11 @@ where
     let mut input = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut input, input_file_name, true);
     die_on_empty_seq(&input);
-    let _ = progress_log(&format!("{} seqs, maxpd {max_pd:.2}\n", input.seqs.len()));
+    let _ = progress_log(&format!(
+        "{} seqs, maxpd {}\n",
+        input.seqs.len(),
+        c_fmt_f(max_pd, 2)
+    ));
     // C++ divides by zero in GuessIsNucleo on an empty file.
     if input.seqs.is_empty() {
         die(&format!("No sequences in {input_file_name}"));

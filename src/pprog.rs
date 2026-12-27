@@ -405,7 +405,7 @@ pub fn p_prog_align_all_input_pairs<FAlignMSAsFlat>(
             let pct = if pair_count == 0 {
                 0.0
             } else {
-                100.0 * pair_index as f32 / pair_count as f32
+                100.0 * (f64::from(pair_index) / f64::from(pair_count))
             };
             let _ = progress(&format!(
                 "Input pair {} / {} ({:.1}%)\n",

@@ -283,7 +283,7 @@ pub fn stdio_file_exists(file_name: &str) -> bool {
 
 /// C++ `GetPct(x, y)`: 100*x/y, 0 when y == 0.
 pub fn get_pct(x: f64, y: f64) -> f64 {
-    if y == 0.0 { 0.0 } else { 100.0 * x / y }
+    if y == 0.0 { 0.0 } else { 100.0 * (x / y) }
 }
 
 /// Aborts with a formatted assertion-failure message.

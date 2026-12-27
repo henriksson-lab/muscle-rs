@@ -57,7 +57,7 @@ where
         *top_tc
     ));
     if s.grid_counter != uint::MAX {
-        let pct = 100.0 * f64::from(s.grid_counter) / f64::from(s.grid_count);
+        let pct = 100.0 * (f64::from(s.grid_counter) / f64::from(s.grid_count));
         out.push_str(&format!(" ({pct:.2}%)"));
     }
     let score = tc;

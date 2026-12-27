@@ -23,7 +23,8 @@ pub fn cmd_make_a2m_refseq(
     }
 
     let ref_seq_index = if let Some(ref_label) = label {
-        multi_sequence_get_seq_index(&aln, ref_label, true)
+        // C++ MSA::GetSeqIndex: case-insensitive, dies "Not found >label".
+        msa_get_seq_index_l367(&aln, ref_label, true)
     } else {
         0
     };
