@@ -4,7 +4,10 @@ use crate::*;
 
 /// Encodes a confidence value (0.0..=1.0) as a single decimal digit, or `+` for 1.0.
 pub fn conf_to_char1(conf: f64) -> char {
-    assert!((0.0..=1.0).contains(&conf));
+    // C++ asserta (myassertfail): NaN, e.g. from a one-row MSA, fails it.
+    if !(0.0..=1.0).contains(&conf) {
+        myassertfail("Conf >= 0 && Conf <= 1", "addconfseq.cpp", 7);
+    }
     let tenth = (conf * 10.0) as uint;
     assert!(tenth <= 10);
     if tenth == 10 {
@@ -16,7 +19,10 @@ pub fn conf_to_char1(conf: f64) -> char {
 
 /// Encodes the hundredths digit of a confidence value, or `+` for 1.0.
 pub fn conf_to_char2(conf: f64) -> char {
-    assert!((0.0..=1.0).contains(&conf));
+    // C++ asserta (myassertfail): NaN, e.g. from a one-row MSA, fails it.
+    if !(0.0..=1.0).contains(&conf) {
+        myassertfail("Conf >= 0 && Conf <= 1", "addconfseq.cpp", 17);
+    }
     let h = (conf * 100.0) as uint;
     assert!(h <= 100);
     if h == 100 {
@@ -28,7 +34,10 @@ pub fn conf_to_char2(conf: f64) -> char {
 
 /// Maps a confidence value to one of 11 symbolic glyphs from `___.,/:=@*^`.
 pub fn conf_to_char_1(conf: f64) -> char {
-    assert!((0.0..=1.0).contains(&conf));
+    // C++ asserta (myassertfail): NaN, e.g. from a one-row MSA, fails it.
+    if !(0.0..=1.0).contains(&conf) {
+        myassertfail("Conf >= 0 && Conf <= 1", "addconfseq.cpp", 27);
+    }
     let tenth = (conf * 10.0) as usize;
     assert!(tenth <= 10);
     char::from(b"___.,/:=@*^"[tenth])
