@@ -41,6 +41,8 @@ where
     assert!(pair_count > 0);
     mpc_flat_alloc_pair_count(mpc, pair_count);
     mpc_flat_init_dist_mx(mpc);
+    // C++ profseq.cpp:32 reads the thread count (marks -threads used).
+    let _ = get_requested_thread_count();
     if mpc.weights.len() < combined_seqs.seqs.len() {
         mpc.weights = vec![1.0; combined_seqs.seqs.len()];
     }
@@ -89,6 +91,16 @@ where
     }
     if query.seqs.is_empty() {
         die(&format!("No sequences in {input2_file_name}"));
+    }
+    // An empty query or an all-gap profile row asserts in upstream's
+    // forward/backward code (fwdflat3.cpp); die as -profalign does.
+    if let Some(seq) = msa1
+        .seqs
+        .iter()
+        .chain(query.seqs.iter())
+        .find(|s| s.char_vec.iter().all(|&c| c == '-' || c == '.'))
+    {
+        die(&format!("Empty sequence >{}", seq.label));
     }
     let is_nucleo = multi_sequence_guess_is_nucleo(&msa1);
     let is_nucleo2 = multi_sequence_guess_is_nucleo(&query);

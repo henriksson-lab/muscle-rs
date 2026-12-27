@@ -21,6 +21,11 @@ pub fn multi_sequence_project_l16(
     seq_indexes: &std::collections::BTreeSet<i32>,
 ) -> MultiSequence {
     let mut subset_msa = MultiSequence::default();
+    // No rows: C++ loops over UINT_MAX all-gap columns and returns an empty
+    // MSA; return it directly.
+    if seq_indexes.is_empty() {
+        return subset_msa;
+    }
     let mut old_col_count = uint::MAX;
     for old_seq_index in seq_indexes {
         let old_seq = &ms.seqs[*old_seq_index as usize];

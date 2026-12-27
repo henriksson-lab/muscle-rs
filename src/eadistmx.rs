@@ -30,6 +30,8 @@ where
     assert_eq!(seq_indexes2.len() as uint, pair_count);
     let pair_count2 = (seq_count * (seq_count - 1)) / 2;
     assert_eq!(pair_count, pair_count2);
+    // C++ eadistmx.cpp:30 reads the thread count (marks -threads used).
+    let _ = get_requested_thread_count();
 
     let mut sum_ea = 0.0_f32;
     let mut rows = String::new();
@@ -98,6 +100,8 @@ where
     let pair_count = seq_indexes1.len() as uint;
     assert_eq!(seq_indexes2.len() as uint, pair_count);
     assert_eq!(pair_count, (seq_count * (seq_count - 1)) / 2);
+    // C++ eadistmx.cpp:30 reads the thread count (marks -threads used).
+    let _ = get_requested_thread_count();
 
     let mut pair_done = vec![false; pair_count as usize];
     let mut pair_counter = 0_u32;

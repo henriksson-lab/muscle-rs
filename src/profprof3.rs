@@ -45,6 +45,13 @@ where
     if msa2.seqs.is_empty() {
         die(&format!("No sequences in {input_file_name2}"));
     }
+    // A profile without columns asserts in upstream (sequence.h GetChar)
+    // and in the profile aligner here.
+    for msa in [&msa1, &msa2] {
+        if msa.seqs.iter().all(|s| s.char_vec.is_empty()) {
+            die(&format!("Empty sequence >{}", msa.seqs[0].label));
+        }
+    }
     let is_nucleo = multi_sequence_guess_is_nucleo(&msa1);
     let is_nucleo2 = multi_sequence_guess_is_nucleo(&msa2);
     if is_nucleo != is_nucleo2 {
