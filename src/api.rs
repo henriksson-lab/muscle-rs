@@ -86,6 +86,7 @@ pub(crate) fn reset_process_globals() {
     set_perturb_seed(None);
     set_guidetreeout_path(None);
     set_hmmin_path(None);
+    set_load_input_mega_opt(false);
     set_hmmout_path(None);
     set_hmm_cmd_line_update(None, None, None, None, None, None);
     set_randomchaintree_enabled(false);

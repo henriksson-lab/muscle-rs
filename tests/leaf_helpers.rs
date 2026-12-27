@@ -16754,7 +16754,8 @@ fn high_risk_real_data_alignment_and_mega_paths() {
     assert!(super7_mega_cli.stdout.is_empty());
     let super7_mega_cli_stderr = String::from_utf8_lossy(&super7_mega_cli.stderr);
     assert!(super7_mega_cli_stderr.contains("---Fatal error---"));
-    assert!(super7_mega_cli_stderr.contains("_mega"));
+    // As C++: -super7 -mega runs cmd_super7 (D163), which needs a guide tree.
+    assert!(super7_mega_cli_stderr.contains("Must specify -guidetreein or -distmxin with mega"));
     assert!(!root.join("super7_mega_cli.fa").exists());
 
     let source_mega = std::fs::read_to_string("muscle/test_data/mega/BB11001.mega").unwrap();

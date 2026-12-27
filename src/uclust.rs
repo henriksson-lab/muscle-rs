@@ -257,10 +257,8 @@ pub fn cmd_uclust<FAlignPairFlat>(
 where
     FAlignPairFlat: FnMut(&str, &str) -> (f32, String),
 {
-    let mut input_seqs = MultiSequence::default();
-    multi_sequence_load_mfa_l8(&mut input_seqs, input_file_name, true);
-    set_global_input_ms(&input_seqs);
-    show_seq_stats(&input_seqs);
+    // C++ uclust.cpp: LoadInput (FASTA, or Mega for -mega / .mega).
+    let input_seqs = load_input(input_file_name, false);
 
     let is_nucleo = multi_sequence_guess_is_nucleo(&input_seqs);
     if is_nucleo {

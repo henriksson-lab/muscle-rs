@@ -747,7 +747,7 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
         ],
         "protdists" => &["output", "threads"],
         "searchpd" => &["output", "db", "maxpd", "tsvout", "threads"],
-        "eacluster" => &["minea", "output", "nt", "amino"],
+        "eacluster" => &["minea", "output", "nt", "amino", "mega"],
         "eesort" => &["db", "output", "tsvout"],
         "maxcc" => &["output"],
         "mustang_core" => &["output"],
@@ -755,7 +755,7 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
         "relabel" => &["labels2", "output"],
         "resample" => &["output", "max_gap_fract", "minconf", "replicates"],
         "perturbhmm" => &["nt"],
-        "sw" => &[],
+        "sw" => &["mega"],
         "swmasm" => &["query", "output"],
         "swmasm_seq" => &["input", "input2", "output"],
         "newbench_pfamgroups" => &["input", "output"],
@@ -837,7 +837,7 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
             "centroids",
             "threads",
         ],
-        "uclust" => &["output", "minea", "threads"],
+        "uclust" => &["output", "minea", "threads", "mega"],
         "super4" => &[
             "output",
             "nt",
@@ -878,6 +878,7 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
             "super6_maxpd1",
             "threads",
             "input_order",
+            "mega",
         ],
         "upgma5" => &["output", "reseek", "scaledist", "eadist", "linkage"],
         "upgma5_msa" => &["output", "linkage", "threads"],
@@ -932,10 +933,10 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
             "threads",
         ],
         "mega2" => &["output", "gapopen", "gapext", "termgapopen", "termgapext"],
-        "mega_msas" => &["input", "output"],
+        "mega_msas" => &["input", "output", "mega"],
         "pprog" => &["output", "guidetreeout", "savedir", "paircount"],
         "pprog2" => &["joins", "output", "paircount", "savedir"],
-        "pprog_tree" => &["guidetreein", "output", "paircount"],
+        "pprog_tree" => &["guidetreein", "output", "paircount", "mega"],
         "pprogt" => &["guidetreein", "output", "guidetreeout", "paircount"],
         "strip_anchors" => &["output"],
         "strip_gappy" => &["output", "max_gap_fract", "max_gap_fract_row"],
@@ -1127,6 +1128,8 @@ pub fn main_with_args(raw_args: Vec<String>) {
     }
     set_quiet(cli.quiet);
     set_requested_threads(cli.threads);
+    // C++ LoadInput reads opt(mega) for every command that loads through it.
+    set_load_input_mega_opt(cli.mega);
     // C++ `optset_perturb && opt(perturb)` is a process-global flag consulted
     // by setprobconsparams.cpp:InitProbcons. Publish it once at startup so
     // every command path picks up the same perturbation as C++.
@@ -2825,22 +2828,14 @@ pub fn main_with_args(raw_args: Vec<String>) {
         let (_shrub_lcas, _pt, _log) = cmd_shrub(input_file_name, cli.n);
         String::new()
     } else if let Some(input_file_name) = &cli.super7 {
-        if cli.mega {
-            let (_s7, _guide_tree, log) = cmd_super7_mega(
-                input_file_name,
-                cli.output.as_deref().unwrap_or(""),
-                cli.shrub_size,
-                cli.guidetreein.as_deref(),
-                cli.distmxin.as_deref(),
-            );
-            // Done. etc. were ProgressLog()ged already.
-            let _ = log;
-            String::new()
-        } else {
-            let mega_loaded = MEGA_STATE
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .loaded;
+        // C++ runs cmd_super7 for -mega too (its super7_mega command is
+        // commented out in cmds.h); LoadInput reads the Mega file.
+        {
+            let mega_loaded = cli.mega
+                || MEGA_STATE
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .loaded;
             let (_s7, _guide_tree, log) = cmd_super7(
                 input_file_name,
                 cli.output.as_deref().unwrap_or(""),

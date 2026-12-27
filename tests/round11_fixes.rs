@@ -1,6 +1,8 @@
 //! Round-11 regression tests: commands that align or score loaded FASTA die
 //! on an empty (header-only) sequence like -align (D160), and
-//! `-newbench_pfamgroups` reads its TSV like C++ `ReadLineStdioFile` (D161).
+//! `-newbench_pfamgroups` reads its TSV like C++ `ReadLineStdioFile` (D161),
+//! and every command that loads through C++ `LoadInput` reads Mega input
+//! for a `.mega` name or the `-mega` flag (D163).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -18,6 +20,10 @@ fn run(dir: &Path, args: &[&str]) -> Output {
         .args(args)
         .output()
         .unwrap()
+}
+
+fn repo_path(rel: &str) -> String {
+    format!("{}/{rel}", env!("CARGO_MANIFEST_DIR"))
 }
 
 fn stderr(o: &Output) -> String {
@@ -145,4 +151,107 @@ fn newbench_pfamgroups_drops_every_cr() {
         ],
     );
     assert!(o.status.success(), "{}", stderr(&o));
+}
+
+/// The Mega input under a `.mega` name and under a name without the
+/// extension (then `-mega` is needed).
+fn mega_inputs(d: &Path) -> (String, String) {
+    let mega = repo_path("muscle/test_data/mega/BB11005.mega");
+    std::fs::copy(&mega, d.join("m.txt")).unwrap();
+    (mega, "m.txt".to_string())
+}
+
+#[test]
+fn super7_reads_mega_with_flag_or_extension() {
+    // -super7 -mega used to go to the disabled super7_mega command and die
+    // "_mega"; C++ runs cmd_super7, whose LoadInput reads the Mega file.
+    let d = tmp_dir("s7mega");
+    let (mega, plain) = mega_inputs(&d);
+    let tree = repo_path("tests/data/BB11005_mega.tre");
+    let expected = std::fs::read(repo_path("tests/data/BB11005_mega_super7_cpp.afa")).unwrap();
+    for (i, args) in [
+        vec![mega.as_str()],
+        vec![mega.as_str(), "-mega"],
+        vec![plain.as_str(), "-mega"],
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let out = format!("o{i}.afa");
+        let mut all = vec!["-super7", args[0], "-guidetreein", &tree, "-output", &out];
+        all.extend(&args[1..]);
+        let o = run(&d, &all);
+        let e = stderr(&o);
+        assert!(o.status.success(), "{all:?}: {e}");
+        assert!(!e.contains("not used"), "{all:?}: {e}");
+        assert!(std::fs::read(d.join(&out)).unwrap() == expected, "{all:?}");
+    }
+    assert_rejected(
+        &d,
+        &["-super7", &plain, "-mega", "-output", "o.afa"],
+        "Must specify -guidetreein or -distmxin with mega",
+    );
+}
+
+#[test]
+fn uclust_reads_mega_with_flag_or_extension() {
+    let d = tmp_dir("ucmega");
+    let (mega, plain) = mega_inputs(&d);
+    let expected = std::fs::read(repo_path("tests/data/BB11005_mega_uclust_cpp.fa")).unwrap();
+    for (i, args) in [
+        vec![mega.as_str()],
+        vec![mega.as_str(), "-mega"],
+        vec![plain.as_str(), "-mega"],
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let out = format!("o{i}.fa");
+        let mut all = vec!["-uclust", args[0], "-output", &out, "-threads", "1"];
+        all.extend(&args[1..]);
+        let o = run(&d, &all);
+        let e = stderr(&o);
+        assert!(o.status.success(), "{all:?}: {e}");
+        assert!(!e.contains("not used"), "{all:?}: {e}");
+        assert!(std::fs::read(d.join(&out)).unwrap() == expected, "{all:?}");
+    }
+}
+
+#[test]
+fn load_input_commands_honour_mega_flag() {
+    // -eacluster, -pprog_tree, -sw and -super6 read a Mega file without the
+    // extension when -mega is given, and do not report -mega as unused.
+    let d = tmp_dir("megaflag");
+    let (_mega, plain) = mega_inputs(&d);
+    let tree = repo_path("tests/data/BB11005_mega.tre");
+    for args in [
+        vec!["-eacluster", plain.as_str()],
+        vec![
+            "-pprog_tree",
+            plain.as_str(),
+            "-guidetreein",
+            &tree,
+            "-output",
+            "p.afa",
+        ],
+        vec!["-sw", plain.as_str(), "-log", "sw.log"],
+        vec![
+            "-super6",
+            plain.as_str(),
+            "-output",
+            "s6.afa",
+            "-threads",
+            "1",
+        ],
+    ] {
+        let mut all = args.clone();
+        all.push("-mega");
+        let o = run(&d, &all);
+        let e = stderr(&o);
+        assert!(o.status.success(), "{all:?}: {e}");
+        assert!(e.contains("Input: 9 seqs"), "{all:?}: {e}");
+        assert!(!e.contains("not used"), "{all:?}: {e}");
+        // Without -mega the file is read as FASTA, as upstream.
+        assert_rejected(&d, &args, "Expected '>' in FASTA");
+    }
 }
