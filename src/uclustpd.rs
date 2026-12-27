@@ -208,8 +208,9 @@ where
         };
         let done_pct_s = format_g3(done_pct);
         let iter_line = format!(
-            "Iter [{iter}] {} clusters, (assigned {done_pct_s}%, remaining {pending_count})\n",
-            uc.centroid_seq_indexes.len()
+            "Iter [{iter}] {} clusters, (assigned {done_pct_s}%, remaining {})\n",
+            uc.centroid_seq_indexes.len(),
+            int_to_str(u64::from(pending_count))
         );
         // C++ Progress(): shown live, interleaved with the ProgressStep lines.
         let _ = progress(&iter_line);

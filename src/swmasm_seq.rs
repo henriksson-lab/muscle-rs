@@ -51,6 +51,10 @@ where
     for q in &query.seqs {
         let (score, loi, loj, _leni, _lenj, path) =
             sw_fast_masm_seq(&mut mem, &m, q, gap_open, gap_ext);
+        // With no hit upstream logs its uninitialised Loi/Loj, which come
+        // out as 0; the Rust aligner reports UINT_MAX there.
+        let loi = if loi == uint::MAX { 0 } else { loi };
+        let loj = if loj == uint::MAX { 0 } else { loj };
         let label = q.label.chars().take(16).collect::<String>();
         let query_log = format!(
             "{:>10}  {:>16}  {:7}  {:7}  {}\n\n",

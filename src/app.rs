@@ -712,16 +712,7 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
             "stratified",
             "diversified",
             "replicates",
-            "perm",
-            "s_is",
-            "s_il",
-            "m_is",
-            "m_il",
-            "is_is",
-            "il_il",
-            "input_order",
             "mega",
-            "threads",
         ],
         "profalign" => &[
             "input2", "output", "perturb", "s_is", "s_il", "m_is", "m_il", "is_is", "il_il",
@@ -889,7 +880,7 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
             "input_order",
         ],
         "upgma5" => &["output", "reseek", "scaledist", "eadist", "linkage"],
-        "upgma5_msa" => &["output", "linkage"],
+        "upgma5_msa" => &["output", "linkage", "threads"],
         "guide_tree_join_order" => &["output"],
         "permute_tree" => &["prefix", "output"],
         "tree_subset_nodes" => &["nodes", "output", "right"],
@@ -1496,6 +1487,11 @@ pub fn main_with_args(raw_args: Vec<String>) {
         );
         String::new()
     } else if let Some(input_file_name) = &cli.eadistmx_msas {
+        if cli.output.is_none() {
+            // Upstream reads the list before asserta(optset_output).
+            let _ = read_strings_from_file(input_file_name);
+            myassertfail("optset_output", "eadistmxmsas.cpp", 10);
+        }
         let _pp = cmd_eadistmx_msas(
             input_file_name,
             cli.output.as_deref().unwrap_or(""),
@@ -1516,6 +1512,21 @@ pub fn main_with_args(raw_args: Vec<String>) {
         });
         if rep_count == 1 {
             set_cmd_opt_used("perturb");
+        }
+        // Upstream reads these only while aligning; -replicates 0 aligns
+        // nothing (the -minsuper path marks its own via Super5).
+        if rep_count > 0 {
+            set_cmd_opts_used(&[
+                "perm",
+                "s_is",
+                "s_il",
+                "m_is",
+                "m_il",
+                "is_is",
+                "il_il",
+                "input_order",
+                "threads",
+            ]);
         }
         let perm = cli.perm.as_deref().map(str_to_treeperm);
         let (_mpc, _files, log) = cmd_align(
