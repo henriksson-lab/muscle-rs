@@ -209,16 +209,14 @@ pub fn simple_cluster_log_me(sc: &SimpleCluster) -> String {
     s.push_str(&format!("{:>8.8}", "DistMx"));
     let node_count = sc.dist_mx.len();
     for node in 0..node_count {
-        s.push_str(&format!(
-            "  {:>8.8}",
-            simple_cluster_get_label(sc, node as uint)
-        ));
+        s.push_str("  ");
+        s.push_str(&c_fmt_s(simple_cluster_get_label(sc, node as uint), 8, 8));
     }
     s.push('\n');
 
     for node in 0..node_count {
         let label = simple_cluster_get_label(sc, node as uint);
-        s.push_str(&format!("{label:>8.8}"));
+        s.push_str(&c_fmt_s(label, 8, 8));
         for node2 in 0..node_count {
             if node == node2 {
                 s.push_str(&format!("  {:>8.8}", "."));

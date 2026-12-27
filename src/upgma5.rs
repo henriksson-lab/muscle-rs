@@ -356,11 +356,12 @@ pub fn upgma5_get_label_index(u: &UPGMA5, label: &str) -> uint {
 pub fn upgma5_read_dist_mx(u: &mut UPGMA5, file_name: &str) {
     let _ = progress("Reading dist mx...");
     let bytes = read_all_stdio_file(&mut open_stdio_file(file_name));
-    let text = String::from_utf8_lossy(&bytes).into_owned();
+    // ReadLineStdioFile drops every '\r', not only a trailing one.
+    let text = String::from_utf8_lossy(&bytes).replace('\r', "");
     u.labels.clear();
     u.label_to_index.clear();
     for line in text.lines() {
-        let fields = split(line.trim_end_matches('\r'), '\t');
+        let fields = split(line, '\t');
         if fields.len() != 3 {
             myassertfail("SIZE(Fields) == 3", "upgma5.cpp", 399);
         }
@@ -374,7 +375,7 @@ pub fn upgma5_read_dist_mx(u: &mut UPGMA5, file_name: &str) {
     let mut line_nr = 0;
     for line in text.lines() {
         line_nr += 1;
-        let fields = split(line.trim_end_matches('\r'), '\t');
+        let fields = split(line, '\t');
         if fields.len() != 3 {
             myassertfail("SIZE(Fields) == 3", "upgma5.cpp", 419);
         }
@@ -398,13 +399,14 @@ pub fn upgma5_read_dist_mx(u: &mut UPGMA5, file_name: &str) {
 pub fn upgma5_read_dist_mx2(u: &mut UPGMA5, file_name: &str) {
     let _ = progress("Reading dist mx (reseek format)...");
     let bytes = read_all_stdio_file(&mut open_stdio_file(file_name));
-    let text = String::from_utf8_lossy(&bytes).into_owned();
+    // ReadLineStdioFile drops every '\r', not only a trailing one.
+    let text = String::from_utf8_lossy(&bytes).replace('\r', "");
     let mut lines = text.lines();
 
     let hdr = lines
         .next()
         .unwrap_or_else(|| myassertfail("Ok", "upgma5.cpp", 450));
-    let hdr_fields = split(hdr.trim_end_matches('\r'), '\t');
+    let hdr_fields = split(hdr, '\t');
     if hdr_fields.len() != 2 {
         myassertfail("SIZE(HdrFields) == 2", "upgma5.cpp", 452);
     }
@@ -422,7 +424,7 @@ pub fn upgma5_read_dist_mx2(u: &mut UPGMA5, file_name: &str) {
         let line = lines
             .next()
             .unwrap_or_else(|| myassertfail("Ok", "upgma5.cpp", 464));
-        let fields = split(line.trim_end_matches('\r'), '\t');
+        let fields = split(line, '\t');
         if fields.len() != 2 {
             myassertfail("SIZE(Fields) == 2", "upgma5.cpp", 466);
         }
@@ -438,7 +440,7 @@ pub fn upgma5_read_dist_mx2(u: &mut UPGMA5, file_name: &str) {
     u.dist_mx = vec![vec![0.0; u.leaf_count as usize]; u.leaf_count as usize];
     let mut dist_count = 0;
     for line in lines {
-        let fields = split(line.trim_end_matches('\r'), '\t');
+        let fields = split(line, '\t');
         if fields.len() != 3 {
             myassertfail("SIZE(Fields) == 3", "upgma5.cpp", 484);
         }
