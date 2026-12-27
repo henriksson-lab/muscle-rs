@@ -1098,7 +1098,8 @@ pub fn log_file_is_open() -> bool {
         .is_some()
 }
 
-/// Writes `s` to the global log file and to stderr.
+/// Writes `s` to the global log file (C++ `Log`), if one is open; does
+/// nothing otherwise. Never writes to stderr.
 #[track_caller]
 pub fn log(s: &str) {
     use std::io::Write;

@@ -17,6 +17,9 @@ where
     FAlignPair: FnMut(&str, &str, &mut String) -> (f32, Option<MySparseMx>),
 {
     let seq_count = sequences.seqs.len() as uint;
+    // Dies above 92682 seqs: check before the n^2 matrix and the pair
+    // vectors are allocated.
+    let pair_count2 = pair_count_of(seq_count as usize);
     let mut dist_mx = vec![vec![0.0; seq_count as usize]; seq_count as usize];
     for i in 0..seq_count {
         dist_mx[i as usize][i as usize] = 1.0;
@@ -28,7 +31,6 @@ where
     let (seq_indexes1, seq_indexes2) = get_all_pairs_l3(seq_count);
     let pair_count = seq_indexes1.len() as uint;
     assert_eq!(seq_indexes2.len() as uint, pair_count);
-    let pair_count2 = pair_count_of(seq_count as usize);
     assert_eq!(pair_count, pair_count2);
     // C++ eadistmx.cpp:30 reads the thread count (marks -threads used).
     let _ = get_requested_thread_count();
@@ -88,6 +90,9 @@ where
     FAlignPair: FnMut(&str, &str, &mut String) -> (f32, Option<MySparseMx>),
 {
     let seq_count = sequences.seqs.len() as uint;
+    // Dies above 92682 seqs: check before the n^2 matrix and the pair
+    // vectors are allocated.
+    let pair_count2 = pair_count_of(seq_count as usize);
     let mut dist_mx = vec![vec![0.0; seq_count as usize]; seq_count as usize];
     for i in 0..seq_count {
         dist_mx[i as usize][i as usize] = 1.0;
