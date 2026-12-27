@@ -16,7 +16,11 @@ pub fn cmd_m3ensemble(
     set_global_input_ms(&input_seqs);
 
     let replicates = replicates.unwrap_or(16);
-    assert!(replicates > 0);
+    // C++ converts with int(), so values >= 2^31 become negative and fail
+    // the same assert.
+    if replicates == 0 || replicates > i32::MAX as uint {
+        myassertfail("Replicates > 0", "cmd_m3ensemble.cpp", 40);
+    }
     let delta = 0.1_f32;
     let mut out = String::new();
     let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };

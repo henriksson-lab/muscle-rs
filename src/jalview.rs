@@ -57,7 +57,7 @@ pub fn write_letter_conf_jal_view(
     let seq_count = conf_aln.seqs.len();
     let col_count = multi_sequence_get_col_count(conf_aln);
     if ref_msa.seqs.len() != seq_count || multi_sequence_get_col_count(ref_msa) != col_count {
-        panic!("-ref has different number of rows or columns");
+        die("-ref has different number of rows or columns");
     }
 
     let mut labels = Vec::new();
@@ -65,12 +65,12 @@ pub fn write_letter_conf_jal_view(
         let label = conf_aln.seqs[seq_index].label.clone();
         let ref_label = ref_msa.seqs[seq_index].label.clone();
         if label != ref_label {
-            panic!(
+            die(&format!(
                 "-ref labels do not match, seq {} input={} ref={}",
                 seq_index + 1,
                 label,
                 ref_label
-            );
+            ));
         }
         labels.push(label);
     }

@@ -2242,7 +2242,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
         let _ = log;
         String::new()
     } else if let Some(input_file_name) = &cli.m3ensemble {
-        assert!(cli.n.is_none());
+        if cli.n.is_some() {
+            myassertfail("!optset_n", "cmd_m3ensemble.cpp", 12);
+        }
         if cli.output.as_deref().unwrap_or("").is_empty() {
             die("Must set -output");
         }

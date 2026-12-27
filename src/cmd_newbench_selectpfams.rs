@@ -124,7 +124,9 @@ pub fn read_pfam_regions(file_name: &str) {
     let contents = String::from_utf8_lossy(&bytes);
     for line in contents.lines() {
         let fields = split(line, '\t');
-        assert_eq!(fields.len(), 6);
+        if fields.len() != 6 {
+            myassertfail("SIZE(Fields) == 6", "cmd_newbench_selectpfams.cpp", 150);
+        }
 
         let up = &fields[0];
         let sp = &fields[1];
@@ -132,15 +134,21 @@ pub fn read_pfam_regions(file_name: &str) {
         let lo = str_to_uint_l1278(&fields[3], false);
         let hi = str_to_uint_l1278(&fields[4], false);
         let l = str_to_uint_l1278(&fields[5], false);
-        assert!(lo < hi);
-        assert!(hi <= l);
+        if lo >= hi {
+            myassertfail("Lo < Hi", "cmd_newbench_selectpfams.cpp", 158);
+        }
+        if hi > l {
+            myassertfail("Hi <= L", "cmd_newbench_selectpfams.cpp", 159);
+        }
 
         {
             let mut state = NEWBENCH_SELECT_PFAMS_STATE
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             if let Some(sp2) = state.up_to_sp.get(up) {
-                assert_eq!(sp2, sp);
+                if sp2 != sp {
+                    myassertfail("iter->second == Sp", "cmd_newbench_selectpfams.cpp", 165);
+                }
             } else {
                 state.up_to_sp.insert(up.clone(), sp.clone());
             }
@@ -801,8 +809,8 @@ pub fn select_up(upix: uint) -> Option<String> {
 
         if i == 0 {
             l = l2;
-        } else {
-            assert_eq!(l2, l);
+        } else if l2 != l {
+            myassertfail("L2 == L", "cmd_newbench_selectpfams.cpp", 934);
         }
         assert_eq!(up2, up);
         if i == 0 {
@@ -811,7 +819,10 @@ pub fn select_up(upix: uint) -> Option<String> {
             assert_eq!(sp2, &sp);
         }
 
-        assert!(lo > 0);
+        // 0-based in PFAM annotations
+        if lo == 0 {
+            myassertfail("Lo > 0", "cmd_newbench_selectpfams.cpp", 942);
+        }
         assert!(lo < hi);
         assert!(hi <= l);
         let dom_len = hi - lo + 1;
@@ -829,7 +840,9 @@ pub fn select_up(upix: uint) -> Option<String> {
         }
     }
     let coverage = sum_dom_len as f64 / l as f64;
-    assert!(coverage <= 1.0);
+    if coverage > 1.0 {
+        myassertfail("Coverage <= 1", "cmd_newbench_selectpfams.cpp", 961);
+    }
     if coverage < MINCVG {
         return None;
     }

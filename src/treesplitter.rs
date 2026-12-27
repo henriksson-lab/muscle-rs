@@ -187,10 +187,14 @@ pub fn cmd_split_tree(
     prefix: &str,
     output_file_name: Option<&str>,
 ) -> Option<Vec<String>> {
-    assert!(n > 1);
+    if n <= 1 {
+        myassertfail("n > 1", "treesplitter.cpp", 178);
+    }
     let mut t = Tree::default();
     tree_from_file_l143(&mut t, tree_file_name);
-    assert!(t.rooted);
+    if !t.rooted {
+        myassertfail("T.IsRooted()", "treesplitter.cpp", 182);
+    }
 
     let mut splitter = TreeSplitter::default();
     tree_splitter_run(&mut splitter, &t, n);

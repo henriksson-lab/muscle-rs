@@ -192,7 +192,9 @@ pub fn parse_line(line: &str) -> (String, Vec<String>) {
     let mut pfs = Vec::new();
     for i in 0..pf_count as usize {
         let pf = &fields[4 + 3 * i];
-        assert!(pf.starts_with("PF"));
+        if !pf.starts_with("PF") {
+            myassertfail("StartsWith(PF, \"PF\")", "cmd_newbench_pfamgroups.cpp", 190);
+        }
         pfs.push(pf.clone());
         if i > 0 {
             dom_str.push('_');
@@ -226,10 +228,13 @@ pub fn cmd_newbench_pfamgroups(
         std::collections::BTreeMap::<String, std::collections::BTreeSet<String>>::new();
     let mut dom_str_to_lines = std::collections::BTreeMap::<String, Vec<String>>::new();
     let mut max_dom_strs_per_pf = 0usize;
-    for line in std::fs::read_to_string(select_pfams_file_name)
-        .expect("failed to read newbench PFAM groups input")
-        .lines()
-    {
+    let mut f = open_stdio_file(select_pfams_file_name);
+    let mut bytes = Vec::new();
+    if let Err(e) = std::io::Read::read_to_end(&mut f, &mut bytes) {
+        die(&format!("Read error {select_pfams_file_name}: {e}"));
+    }
+    close_stdio_file(Some(f));
+    for line in String::from_utf8_lossy(&bytes).lines() {
         if line.is_empty() {
             continue;
         }
@@ -248,8 +253,11 @@ pub fn cmd_newbench_pfamgroups(
     let mut out_dir_tsv_s = out_dir_tsv.to_string();
     dirize(&mut out_dir_fa_s);
     dirize(&mut out_dir_tsv_s);
-    std::fs::create_dir_all(&out_dir_fa_s).expect("failed to create FASTA output dir");
-    std::fs::create_dir_all(&out_dir_tsv_s).expect("failed to create TSV output dir");
+    for dir in [&out_dir_fa_s, &out_dir_tsv_s] {
+        if let Err(e) = std::fs::create_dir_all(dir) {
+            die(&format!("Cannot create directory {dir}: {e}"));
+        }
+    }
 
     let mut done_pfs = std::collections::BTreeSet::<String>::new();
     let mut outputs = std::collections::BTreeMap::<String, (String, String)>::new();

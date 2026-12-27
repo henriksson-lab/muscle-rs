@@ -11,7 +11,14 @@ pub fn cmd_efa_bestcols(
     max_gap_fract: f64,
     max_cols: uint,
 ) -> MultiSequence {
-    assert!((0.0..=1.0).contains(&max_gap_fract));
+    // NaN fails too, as in C++.
+    if !(0.0..=1.0).contains(&max_gap_fract) {
+        myassertfail(
+            "MaxGapFract >= 0 && MaxGapFract <= 1.0",
+            "efabestcols.cpp",
+            17,
+        );
+    }
 
     let mut e = Ensemble::default();
     ensemble_from_file(&mut e, efa_file_name);
