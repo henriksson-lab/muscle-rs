@@ -228,6 +228,10 @@ intent is clear. The verified upstream bugs, with reproducers, are listed in
   become U+FFFD.
 - `-calnout` writes the consensus alignment (upstream always dies).
 - `-q2` is accepted but reported as not used.
+- `-newbench_selectpfams FILE` reads `FILE` as the PFAM regions TSV and
+  writes to `-output` (upstream writes to `FILE` and reads a hardcoded
+  path); `-newbench_pfamgroups` writes under `-output` instead of hardcoded
+  directories.
 - The library API resets all process-global state (random seed, options,
   log) before each call, so repeated calls give the same result as fresh
   runs of the binary.

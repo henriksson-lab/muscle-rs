@@ -573,3 +573,40 @@ replicate upstream bugs; expensive checks go behind the opt-in
   its Mega profile (N)" before any file is written (U131: upstream reads
   past the profile).
 
+
+## Round 9
+
+- **D140 (round 9). More option and input asserts die as upstream does**
+  (extends D28). `-efa_bestcols -max_gap_fract` outside [0, 1], NaN
+  included, dies with `efabestcols.cpp(17) assert failed: MaxGapFract >= 0
+  && MaxGapFract <= 1.0`. `-m3ensemble -n` and `-replicates 0` die with
+  upstream's `!optset_n` and `Replicates > 0` asserts. Upstream converts
+  `-replicates` with `int()`, so values from 2^31 to 2^32-1 turn negative
+  and fail the same assert; muscle-rs dies the same way instead of running
+  billions of replicates. Unlike upstream, no empty `-output` file is left
+  behind. Malformed `-newbench_selectpfams` TSV rows (field count, `Lo <
+  Hi`, `Hi <= L`, one species and length per UniProt id, `Lo > 0`) die with
+  upstream's assert text, as does a `-newbench_pfamgroups` domain field
+  not starting with `PF`. `WriteLetterConfJalView` mismatches die instead
+  of panicking.
+- **D141 (round 9). `-newbench_selectpfams` reads its argument.**
+  Upstream treats the argument as the output file and always reads the
+  hardcoded `d:/int/afdb_swissprot_bali/out/pfam_regions_intersect.tsv`
+  (it ignores `-output`). muscle-rs reads the argument as the PFAM regions
+  TSV and writes the selected rows to `-output`. Given the same TSV the
+  rows are identical. Likewise `-newbench_pfamgroups` writes its FASTA and
+  TSV files under `<-output>/fa/` and `<-output>/tsv/` (default `.`),
+  creating them as needed, where upstream uses the hardcoded
+  `d:/int/newbench/fa/` and `d:/int/newbench/tsv/`; a missing input file or
+  an unwritable directory dies instead of panicking. These are
+  developer-only commands, and the upstream paths cannot exist outside the
+  author's machine.
+- **D142 (round 9). Log-only output and small fixes.** `-test_malloc`
+  prints its lines only through `ProgressLog` (stderr and log), and
+  `-swsimple2` writes its `Score` line only to the log file, as upstream's
+  `Log()` does; neither writes to stdout any more. `-make_a2m`,
+  `-strip_gappy_rows`, `-strip_gappy_cols` and `-strip_gappy` print a NaN
+  or infinite `-max_gap_fract` as C does (`nan`, `inf`), not Rust's `NaN`.
+  The EFA non-ASCII check (D130) skips lines between `<name` and the first
+  `>` of that MSA, which `MSA::FromStrings` discards, so such a file is
+  accepted as upstream accepts it.
