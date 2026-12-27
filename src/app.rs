@@ -887,14 +887,7 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
         "tree_subset_nodes" => &["nodes", "output", "right"],
         "divide_tree" => &["label1", "label2", "subtreeout", "supertreeout"],
         "shrub" => &["n"],
-        "super7" => &[
-            "mega",
-            "output",
-            "shrub_size",
-            "guidetreein",
-            "distmxin",
-            "input_order",
-        ],
+        "super7" => &["mega", "output", "shrub_size", "guidetreein", "input_order"],
         "sweep" => &[
             "gridspec",
             "refdir",
@@ -1517,7 +1510,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
             set_cmd_opt_used("perturb");
         }
         // Upstream reads these only while aligning; -replicates 0 aligns
-        // nothing (the -minsuper path marks its own via Super5).
+        // nothing (the -minsuper path marks its own via Super5). -threads
+        // is marked by get_requested_thread_count, which MPC calls only
+        // for two or more unique sequences (as upstream).
         if rep_count > 0 {
             set_cmd_opts_used(&[
                 "perm",
@@ -1528,7 +1523,6 @@ pub fn main_with_args(raw_args: Vec<String>) {
                 "is_is",
                 "il_il",
                 "input_order",
-                "threads",
             ]);
         }
         let perm = cli.perm.as_deref().map(str_to_treeperm);
@@ -2835,6 +2829,10 @@ pub fn main_with_args(raw_args: Vec<String>) {
         // C++ runs cmd_super7 for -mega too (its super7_mega command is
         // commented out in cmds.h); LoadInput reads the Mega file.
         {
+            // C++ reads opt(distmxin) only when -guidetreein is not set.
+            if cli.guidetreein.is_none() {
+                set_cmd_opt_used("distmxin");
+            }
             let mega_loaded = cli.mega
                 || MEGA_STATE
                     .lock()
@@ -2889,10 +2887,14 @@ pub fn main_with_args(raw_args: Vec<String>) {
                         },
                         |pp, shrub_tree| {
                             p_prog_run_guide_tree(pp, shrub_tree, |pp, index1, index2| {
-                                p_prog_align_and_join(
+                                // C++ PProg::AlignAndJoin checks each join
+                                // (AssertSameSeqsJoin etc.): a -guidetreein
+                                // leaf repeated in two shrubs dies there.
+                                p_prog_align_and_join_strict_with_savedir(
                                     pp,
                                     index1,
                                     index2,
+                                    None,
                                     |label, msa1, msa2, pair_count, path| {
                                         p_prog_align_ms_as_flat(label, msa1, msa2, pair_count, path)
                                     },
