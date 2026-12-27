@@ -590,9 +590,12 @@ replicate upstream bugs; expensive checks go behind the opt-in
   not starting with `PF`. `WriteLetterConfJalView` mismatches die instead
   of panicking. A hand-edited `.masm` with no `AA` feature, or an `AA`
   feature that is not 20 letters, dies in `MASMCol` with upstream's
-  `masmcol.cpp` asserts (lines 10, 12, 66); upstream's `-swmasm` stops
-  earlier at its SW off-by-one assert, so the texts are checked against
-  the source.
+  `masmcol.cpp` asserts (lines 10, 12, 66). Upstream reaches the line 10
+  and 12 asserts only from `-swmasm -log`, whose alignment text needs the
+  MASM consensus; without `-log` it never builds the consensus and scores
+  such a file normally, and muscle-rs now does the same (D150). Stock
+  upstream often stops earlier at its SW off-by-one assert (U16); the
+  U16-patched binary prints the same assert texts.
 - **D141 (round 9). `-newbench_selectpfams` reads its argument.**
   Upstream treats the argument as the output file and always reads the
   hardcoded `d:/int/afdb_swissprot_bali/out/pfam_regions_intersect.tsv`
@@ -604,7 +607,10 @@ replicate upstream bugs; expensive checks go behind the opt-in
   `d:/int/newbench/fa/` and `d:/int/newbench/tsv/`; a missing input file or
   an unwritable directory dies instead of panicking. These are
   developer-only commands, and the upstream paths cannot exist outside the
-  author's machine.
+  author's machine. Without `-output` (round 10) `-newbench_selectpfams`
+  dies with "Must set -output" before reading anything, since the rows
+  would be computed and thrown away; upstream writes them to the file
+  named by the argument.
 - **D142 (round 9). Log-only output and small fixes.** `-test_malloc`
   prints its lines only through `ProgressLog` (stderr and log), and
   `-swsimple2` writes its `Score` line only to the log file, as upstream's
@@ -624,3 +630,45 @@ replicate upstream bugs; expensive checks go behind the opt-in
   `std::min`/`std::max` let NaN through to a `Tree::AssertAreNeighbors`
   failure, and Rust's `f32::min`/`max` dropped it, so `-linkage min|max`
   used to exit 0. Infinite distances and valid input are unchanged.
+
+
+## Round 10
+
+- **D150 (round 10). Overflow-free work split; log-only `-swmasm` text;
+  small fixes.** Rust's worker threads take contiguous chunks of the work
+  items (upstream hands them out one at a time under a lock); the chunk
+  bounds `count * t / threads` are now computed in 64 bits
+  (`chunk_bounds`). In 32 bits they overflowed once `count * threads`
+  reached 2^32 (for example 10000 sequences and 86 or more threads), which
+  dropped `-protdists`/`-searchpd` rows or panicked in `-align`. Chunks for
+  smaller inputs are unchanged, and output never depends on the thread
+  count. The Rust-only closed-form pair index in `MPCFlat` and the progress
+  throttle's divisor are also computed in 64 bits. `ViterbiFastMem`'s
+  "seqs too long" check uses a 64-bit `LA*LB`, so very long sequences die
+  with that message where upstream's 32-bit product wraps and skips the
+  check. `-swmasm` builds the local-alignment text (MASM consensus and
+  query `AA` string) only while a log file is open, as upstream's
+  `WriteLocalAln_MASM` returns at once for a null `FILE*`: a query Mega
+  without an `AA` feature, or a MASM without a usable `AA` feature, now
+  scores and exits 0 without `-log`, and with `-log` dies with upstream's
+  `logaln_masm.cpp(16) assert failed: PI != UINT_MAX` (was a panic) or the
+  `masmcol.cpp` asserts (D140). The library's `cmd_swmasm` return value has
+  the alignment blocks only while a log file is open. `-sw`,
+  `-transalnref` and the other log writers have no such early return
+  upstream, so nothing changes there. Malformed `-newbench_pfamgroups`
+  rows die with upstream's `cmd_newbench_pfamgroups.cpp(184) FieldCount >=
+  7` and `(186) FieldCount == 3*PFCount + 4` asserts (extends D140; the
+  field count is compared in 64 bits, so a huge PF count cannot wrap).
+  `-efa_bestcols` prints upstream's per-column progress line
+  (`efabestcols.cpp:33`). A negative or NaN gap open/extend in the `.mega`
+  header makes `-masm_train` die with upstream's `masm.cpp(103) GapOpen >= 0` / `(104) GapExt >= 0` asserts
+  instead of panicking.
+- **D151 (round 10). Pair counts in 64 bits.** All-pairs counts
+  `n*(n-1)/2` (`-align`/MPC, `-protdists`, SW and EA distance matrices,
+  k-mer distances, guide-tree nodes) are computed in 64 bits
+  (`pair_count_of`). Upstream's 32-bit product wraps from 65537 sequences
+  on and then indexes garbage; muscle-rs gets the exact count up to 92682
+  sequences and beyond that, where the count no longer fits in 32 bits,
+  dies with "Too many sequences (N), pair count P exceeds 32 bits" instead
+  of wrapping. Inputs this large need far more memory than these
+  all-pairs commands could use anyway; smaller inputs are unchanged.
