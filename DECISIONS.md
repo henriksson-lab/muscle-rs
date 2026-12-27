@@ -679,3 +679,36 @@ replicate upstream bugs; expensive checks go behind the opt-in
   first; with one thread that is the lowest index, so single-threaded output
   is unchanged and multi-threaded output no longer depends on scheduling.
   Revisit if upstream changes its selection rule.
+
+- **D160 (round 11). Empty sequences die in the MUSCLE3-family commands.**
+  `-muscle3`, `-m3ensemble`, `-m3select`, `-batch`, `-build_prof3`,
+  `-msaselfscore3` and `-upgma5_msa` die with "Empty sequence >label" (as
+  `-align` does) when a loaded record has no letters, e.g. a header-only
+  FASTA or a file whose only line breaks are '\r'. Upstream asserts in
+  `Sequence::GetChar` (or crashes) on these inputs; muscle-rs previously
+  exited 0 with an empty or trivial output. An all-gap row of an aligned
+  input is not empty and is still accepted (upstream accepts it too).
+  `-m3ensemble` never works upstream (U56, D31: `SetSubstMx_Letter_Blosum`
+  die), so its check follows `-muscle3`, which it runs internally.
+
+- **D161 (round 11). `-newbench_pfamgroups` reads lines like C++
+  `ReadLineStdioFile`.** Every '\r' is dropped (not only a trailing one), a
+  final unterminated line counts only if non-empty, and blank lines are
+  passed to the line parser, which fails the upstream assert
+  `cmd_newbench_pfamgroups.cpp(184) FieldCount >= 7` as C++ does (they were
+  skipped before).
+
+- **D162 (round 11). Library API input and error reporting.**
+  `MuscleBuilder::input_fasta` text goes through the same `TextFile` FASTA
+  loader as `input_file` and the CLI (duplicate-label renaming, label and
+  line-end rules, non-ASCII rejection), so the two give identical results
+  and errors. `input_file` loads through the CLI's `LoadInput` path, so a
+  name ending in `.mega` is read as a Mega profile, as `-align FILE.mega`
+  does. `build()` installs a panic hook for its duration (under `API_LOCK`)
+  that keeps panics on the build thread and the worker threads it spawns
+  (a thread-local flag passed to every worker) off stderr; die() messages
+  and internal-error messages are returned unchanged as `MuscleError`.
+  Panics on other threads go to the previously installed hook, which is
+  restored when `build()` returns. With `RUST_BACKTRACE` set, internal
+  errors (not die() messages) are still passed to the previous hook, as in
+  the CLI hook. The CLI's own hook is unchanged.
