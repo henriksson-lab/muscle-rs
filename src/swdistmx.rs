@@ -81,9 +81,13 @@ pub fn thread_body(thread_index: uint, td: &mut ThreadData) -> String {
 
         td.dist_mx[idx1 as usize][idx2 as usize] = norm_score;
         td.dist_mx[idx2 as usize][idx1 as usize] = norm_score;
+        // %10.10s counts bytes (D111).
         let line = format!(
-            "{:>10.10}  {:>10.10}  {:10.1}  {:7.4}  {path}\n",
-            label_i, label_j, sw_score, norm_score
+            "{}  {}  {:10.1}  {:7.4}  {path}\n",
+            c_fmt_s(label_i, 10, 10),
+            c_fmt_s(label_j, 10, 10),
+            sw_score,
+            norm_score
         );
         crate::log(&line);
         log.push_str(&line);
@@ -151,9 +155,13 @@ fn thread_body_shared(_thread_index: uint, shared_td: &std::sync::Mutex<ThreadDa
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         td.dist_mx[idx1 as usize][idx2 as usize] = norm_score;
         td.dist_mx[idx2 as usize][idx1 as usize] = norm_score;
+        // %10.10s counts bytes (D111).
         let line = format!(
-            "{:>10.10}  {:>10.10}  {:10.1}  {:7.4}  {path}\n",
-            label_i, label_j, sw_score, norm_score
+            "{}  {}  {:10.1}  {:7.4}  {path}\n",
+            c_fmt_s(label_i, 10, 10),
+            c_fmt_s(label_j, 10, 10),
+            sw_score,
+            norm_score
         );
         crate::log(&line);
         td.log.push_str(&line);

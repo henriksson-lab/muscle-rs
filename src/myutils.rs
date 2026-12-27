@@ -866,7 +866,9 @@ pub fn read_line_stdio_file_l605(f: &mut std::fs::File, bytes: uint32) -> Option
 /// Reads one tab-delimited line of `field_count` fields, or an empty vector on EOF.
 #[track_caller]
 pub fn read_tabbed_line(f: &mut std::fs::File, field_count: uint) -> Vec<String> {
-    let line = read_line_stdio_file_l650(f).expect("Unxpected end-of-file in tabbed text");
+    let Some(line) = read_line_stdio_file_l650(f) else {
+        die("Unxpected end-of-file in tabbed text");
+    };
     let fields = split(&line, '\t');
     let n = fields.len() as uint;
     if field_count != uint::MAX && n != field_count {

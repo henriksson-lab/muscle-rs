@@ -129,7 +129,12 @@ pub fn log_aln_l136(x: &[byte], lx: uint, y: &[byte], ly: uint, pi: &PathInfo) -
 #[track_caller]
 pub fn log_aln_l149(x: &Sequence, y: &Sequence, path_xy: &str) -> String {
     let (row_x, row_y) = make_aln_rows_l85(x, y, path_xy);
-    let out = format!("\n{:10.10}  {row_x}\n{:10.10}  {row_y}\n", x.label, y.label);
+    // %10.10s: right-aligned, counted in bytes (D111).
+    let out = format!(
+        "\n{}  {row_x}\n{}  {row_y}\n",
+        c_fmt_s(&x.label, 10, 10),
+        c_fmt_s(&y.label, 10, 10)
+    );
     log(&out);
     out
 }

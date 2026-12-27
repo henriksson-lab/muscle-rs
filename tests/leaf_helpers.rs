@@ -6945,7 +6945,8 @@ fn sequence_mapping_and_msa_format_helpers_match_cpp_logic() {
     );
     assert_eq!(
         log_aln_l149(&seqi, &seqj, "BXYBBB"),
-        "\ni           Ab--.D\nj           a-C-.d\n"
+        // %10.10s right-aligns, as in C.
+        "\n         i  Ab--.D\n         j  a-C-.d\n"
     );
     let (pos_to_col_x, pos_to_col_y, col_to_pos_x, col_to_pos_y) = path_to_col_vecs("BXYBBB");
     assert_eq!(pos_to_col_x, vec![0, 1, 3, 4, 5]);
