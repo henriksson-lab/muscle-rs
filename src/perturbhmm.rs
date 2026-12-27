@@ -74,6 +74,8 @@ pub fn hmm_params_compare(hp1: &HMMParams, hp2: &HMMParams) -> (f32, f32) {
 /// Runs one perturb iteration and returns a one-line progress summary of the deltas.
 #[track_caller]
 pub fn run1(iter: uint, nucleo: bool) -> String {
+    // C++ Run1 reads opt(nt) on every iteration (none with zero iterations).
+    set_cmd_opt_used("nt");
     let hp_def = hmm_params_from_defaults(nucleo);
 
     let mut hp = hmm_params_from_defaults(nucleo);

@@ -12,6 +12,13 @@ pub fn cmd_fa2efa(
 ) -> Ensemble {
     let mut e = Ensemble::default();
     ensemble_from_msa_paths(&mut e, input_file_name, basename, intsuffix);
+    progress(&format!(
+        "{} seqs, {} MSAs\n",
+        ensemble_get_seq_count(&e),
+        e.msas.len()
+    ));
+    progress(&format!("Writing {output_file_name} ...\n"));
     ensemble_to_efa(&e, output_file_name);
+    progress("done.\n");
     e
 }

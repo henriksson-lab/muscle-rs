@@ -517,7 +517,7 @@ pub fn p_prog_join_by_precomputed_path_with_savedir(
     p_prog_set_msa(pp, new_msa_index, &msa12);
     p_prog_set_msa_label(pp, new_msa_index, &new_msa_label);
 
-    if let Some(savedir) = savedir {
+    if let Some(savedir) = crate::pprog2::pprog_join_savedir(savedir) {
         let mut prefix = savedir.to_string();
         dirize(&mut prefix);
         let join_file_name = format!("{prefix}join{}", pp.join_index);

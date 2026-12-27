@@ -1589,7 +1589,7 @@ fn path_and_string_helpers_match_cpp_behavior() {
     assert!(
         String::from_utf8(searchpd_missing_maxpd_cmd.stderr)
             .unwrap()
-            .contains("Must set -maxpd")
+            .contains("searchpd.cpp(37) assert failed: optset_maxpd")
     );
     let searchpd_missing_db_cmd = std::process::Command::new(env!("CARGO_BIN_EXE_muscle_rs"))
         .args([
@@ -1605,7 +1605,7 @@ fn path_and_string_helpers_match_cpp_behavior() {
     assert!(
         String::from_utf8(searchpd_missing_db_cmd.stderr)
             .unwrap()
-            .contains("Must set -db")
+            .contains("searchpd.cpp(38) assert failed: optset_db")
     );
     let searchpd_output_cmd = std::process::Command::new(env!("CARGO_BIN_EXE_muscle_rs"))
         .args([
@@ -1635,7 +1635,7 @@ fn path_and_string_helpers_match_cpp_behavior() {
     assert!(
         String::from_utf8(uclustpd_missing_maxpd_cmd.stderr)
             .unwrap()
-            .contains("Must set -maxpd")
+            .contains("uclustpd.cpp(376) assert failed: optset_maxpd")
     );
     let uclustpd_output_cmd = std::process::Command::new(env!("CARGO_BIN_EXE_muscle_rs"))
         .args([
@@ -1681,7 +1681,7 @@ fn path_and_string_helpers_match_cpp_behavior() {
     assert!(
         String::from_utf8(pprog_tree_missing_guide_cmd.stderr)
             .unwrap()
-            .contains("Must set -guidetreein")
+            .contains("pprog_tree.cpp(11) assert failed: optset_guidetreein")
     );
     let transalnref_missing_input2_cmd =
         std::process::Command::new(env!("CARGO_BIN_EXE_muscle_rs"))
@@ -1700,7 +1700,7 @@ fn path_and_string_helpers_match_cpp_behavior() {
     assert!(
         String::from_utf8(transalnref_missing_input2_cmd.stderr)
             .unwrap()
-            .contains("Must set -input2")
+            .contains("transalnref.cpp(23) assert failed: optset_input2")
     );
     let letterconf_missing_output_cmd = std::process::Command::new(env!("CARGO_BIN_EXE_muscle_rs"))
         .args([
@@ -1724,7 +1724,6 @@ fn path_and_string_helpers_match_cpp_behavior() {
         vec!["-eadistmx", cli_rdrp_align_in.to_str().unwrap(), "-quiet"],
         vec!["-maxcc", cli_rdrp_align_in.to_str().unwrap(), "-quiet"],
         vec!["-resample", cli_rdrp_align_in.to_str().unwrap(), "-quiet"],
-        vec!["-m3ensemble", cli_rdrp_align_in.to_str().unwrap(), "-quiet"],
     ] {
         let missing_output_cmd = std::process::Command::new(env!("CARGO_BIN_EXE_muscle_rs"))
             .args(args)
@@ -15842,8 +15841,11 @@ fn sweep_specs_and_gap_stripping_match_cpp_logic() {
         b">model1.pdb\nACDEFGHIKLm-n\n>model2\nACDEFGHIKLnp-\n",
     )
     .unwrap();
-    let mustang_text =
-        cmd_mustang_core(mustang_in.to_str().unwrap(), mustang_out.to_str().unwrap());
+    let mustang_text = cmd_mustang_core(
+        mustang_in.to_str().unwrap(),
+        mustang_out.to_str().unwrap(),
+        None,
+    );
     assert_eq!(
         mustang_text,
         ">model1\nACDEFGHIKLMn\n>model2\nACDEFGHIKLNp\n"
@@ -15855,8 +15857,11 @@ fn sweep_specs_and_gap_stripping_match_cpp_logic() {
         format!(">long.pdb\n{long_core}\n>long2\n{long_core}\n"),
     )
     .unwrap();
-    let long_mustang_text =
-        cmd_mustang_core(mustang_in.to_str().unwrap(), mustang_out.to_str().unwrap());
+    let long_mustang_text = cmd_mustang_core(
+        mustang_in.to_str().unwrap(),
+        mustang_out.to_str().unwrap(),
+        None,
+    );
     assert_eq!(
         long_mustang_text,
         format!(
@@ -15872,8 +15877,11 @@ fn sweep_specs_and_gap_stripping_match_cpp_logic() {
         std::process::id()
     ));
     set_log_file_name(mustang_warning_log.to_str().unwrap());
-    let mustang_warning =
-        cmd_mustang_core(mustang_in.to_str().unwrap(), mustang_out.to_str().unwrap());
+    let mustang_warning = cmd_mustang_core(
+        mustang_in.to_str().unwrap(),
+        mustang_out.to_str().unwrap(),
+        None,
+    );
     set_log_file_name("");
     assert_eq!(mustang_warning, "\nWARNING: 2 aligned cols < 10\n\n");
     assert_eq!(

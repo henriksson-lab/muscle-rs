@@ -44,6 +44,8 @@ where
     } else {
         let msa = run(&mut m3, &ap, &input_seqs);
         if let Some(file_name) = guide_tree_out_file_name {
+            // C++ reads opt(guidetreeout) only on this (not random-order) path.
+            set_cmd_opt_used("guidetreeout");
             tree_to_file_l13(&m3.guide_tree, file_name);
         }
         (msa, Some(m3.guide_tree.clone()))

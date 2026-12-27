@@ -106,6 +106,8 @@ pub(crate) fn reset_process_globals() {
     set_randomchaintree_enabled(false);
     set_qscorer_bysequence(false);
     set_sequence_accs(false);
+    set_ensemble_path_opts(false, false);
+    set_pprog_savedir(None);
     set_hmm_params_anchor_letter(None);
     set_super4_calnout(None);
     set_log_file_name("");

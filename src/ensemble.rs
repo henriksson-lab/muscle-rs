@@ -187,6 +187,18 @@ pub fn ensemble_to_efa(e: &Ensemble, file_name: &str) {
     write_output_file(file_name, out);
 }
 
+static ENSEMBLE_BASENAME: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static ENSEMBLE_INTSUFFIX: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Sets the C++ `-basename` / `-intsuffix` options read by
+/// `Ensemble::FromMSAPaths` when [`ensemble_from_file`] loads a list of MSA
+/// paths (any command that loads an ensemble).
+pub fn set_ensemble_path_opts(basename: bool, intsuffix: bool) {
+    ENSEMBLE_BASENAME.store(basename, std::sync::atomic::Ordering::SeqCst);
+    ENSEMBLE_INTSUFFIX.store(intsuffix, std::sync::atomic::Ordering::SeqCst);
+}
+
 /// Loads an Ensemble, auto-detecting EFA (`<`-prefixed) vs. a list of MSA file paths.
 #[track_caller]
 pub fn ensemble_from_file(e: &mut Ensemble, file_name: &str) {
@@ -194,7 +206,12 @@ pub fn ensemble_from_file(e: &mut Ensemble, file_name: &str) {
     if c == '<' {
         ensemble_from_efa(e, file_name);
     } else {
-        ensemble_from_msa_paths(e, file_name, false, false);
+        ensemble_from_msa_paths(
+            e,
+            file_name,
+            ENSEMBLE_BASENAME.load(std::sync::atomic::Ordering::SeqCst),
+            ENSEMBLE_INTSUFFIX.load(std::sync::atomic::Ordering::SeqCst),
+        );
     }
 }
 
@@ -205,14 +222,19 @@ pub fn ensemble_from_msa_paths(e: &mut Ensemble, file_name: &str, basename: bool
     e.msa_names = read_strings_from_file(file_name);
     let msa_count = e.msa_names.len() as uint;
     if msa_count == 0 {
+        let _ = warning("Empty ensemble");
         return;
     }
 
     for msa_index in 0..msa_count {
+        let _ = progress_step(msa_index, msa_count, "Reading m_MSAs");
         let msa_file_name = &e.msa_names[msa_index as usize];
         let m = msa_from_fasta_file_l95(msa_file_name);
         e.msas.push(m);
     }
+
+    // C++ reads opt(basename) and opt(intsuffix) here (marking them used).
+    set_cmd_opts_used(&["basename", "intsuffix"]);
 
     if basename {
         for msa_index in 0..msa_count {

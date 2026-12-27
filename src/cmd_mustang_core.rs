@@ -4,8 +4,15 @@ use crate::*;
 
 /// Extracts MUSTANG core columns: upper-cases fully-aligned columns, lower-
 /// cases inserts, squeezes out the inserts, and emits 80-wide FASTA output.
+///
+/// `max_gap_fract` is C++ `-max_gap_fract`: when set, insert squeezing
+/// classifies columns by gap fraction (C++ `GetMSAColIsAligned`).
 #[track_caller]
-pub fn cmd_mustang_core(input_file_name: &str, output_file_name: &str) -> String {
+pub fn cmd_mustang_core(
+    input_file_name: &str,
+    output_file_name: &str,
+    max_gap_fract: Option<f64>,
+) -> String {
     const MINCORECOLS: uint = 10;
 
     let input_msa = msa_from_fasta_file_preserve_case(input_file_name);
@@ -42,13 +49,26 @@ pub fn cmd_mustang_core(input_file_name: &str, output_file_name: &str) -> String
 
     let mut tmp_msa = MultiSequence::default();
     multi_sequence_from_strings(&mut tmp_msa, &labels, &tmp_rows);
-    let out_msa = squeeze_inserts(&tmp_msa);
+    let out_msa = match max_gap_fract {
+        Some(max_gap_fract) => {
+            // C++ GetMSAColIsAligned reads opt(max_gap_fract) per column.
+            if multi_sequence_get_col_count(&tmp_msa) > 0 && seq_count > 0 {
+                set_cmd_opt_used("max_gap_fract");
+            }
+            squeeze_inserts_by(&tmp_msa, |msa, col| {
+                get_msa_col_is_aligned_max_gap_fract(msa, col, max_gap_fract)
+            })
+        }
+        None => squeeze_inserts(&tmp_msa),
+    };
     assert_eq!(out_msa.seqs.len() as uint, seq_count);
     let new_col_count = multi_sequence_get_col_count(&out_msa) as usize;
 
     if aligned_col_count < MINCORECOLS {
         return warning(&format!("{aligned_col_count} aligned cols < {MINCORECOLS}"));
     }
+    // C++ reads opt(output) only after the MINCORECOLS check.
+    set_cmd_opt_used("output");
 
     let mut out = String::new();
     for seq in &out_msa.seqs {

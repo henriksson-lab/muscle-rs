@@ -109,13 +109,39 @@ fn p_prog_align_and_join_impl<FAlignMSAsFlat>(
 
     let new_msa_index = pp.input_msa_count + pp.join_index;
     p_prog_set_msa(pp, new_msa_index, &msa12);
-    if let Some(savedir) = savedir {
+    if let Some(savedir) = pprog_join_savedir(savedir) {
         let mut prefix = savedir.to_string();
         dirize(&mut prefix);
         let join_file_name = format!("{prefix}join{}", pp.join_index);
         let _ = progress_log(&format!("Writing join MSA: {join_file_name}\n"));
         multi_sequence_write_mfa(&msa12, &join_file_name);
     }
+}
+
+static PPROG_SAVEDIR: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Sets C++ `-savedir`: every PProg join (`PProg::AlignAndJoin`,
+/// `PProg::JoinByPrecomputedPath`) then writes `SAVEDIR/joinN`, whichever
+/// command runs it (`-pprog*`, `-super4/5/6/7`, ...).
+pub fn set_pprog_savedir(savedir: Option<String>) {
+    *PPROG_SAVEDIR
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = savedir;
+}
+
+/// The join-dump directory: `explicit` if given, else `-savedir`. Marks
+/// the option used when there is one (C++ reads `opt(savedir)` per join).
+pub(crate) fn pprog_join_savedir(explicit: Option<&str>) -> Option<String> {
+    let savedir = explicit.map(str::to_string).or_else(|| {
+        PPROG_SAVEDIR
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    });
+    if savedir.is_some() {
+        set_cmd_opt_used("savedir");
+    }
+    savedir
 }
 
 /// Runs PProg with a pre-specified join order (lists of paired indices).

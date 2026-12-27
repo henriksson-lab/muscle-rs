@@ -678,7 +678,7 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
         "msastats" => &["max_gap_fract"],
         "derep" => &["output"],
         "consseq" => &["output", "label"],
-        "fa2efa" => &["output", "basename", "intsuffix"],
+        "fa2efa" => &["output"],
         "qscore" => &["ref", "bysequence", "verbose"],
         "qscore_oldcode" => &["ref", "verbose"],
         "qscore2" => &["ref", "max_gap_fract"],
@@ -697,7 +697,7 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
         "make_a2m" => &["output", "max_gap_fract"],
         "make_a2m_refseq" => &["output", "label"],
         "core_blocks" => &["output", "min_core_block_cols", "min_core_block_seqs"],
-        "make_substmx" => &["output", "label", "minpctid", "maxpctid"],
+        "make_substmx" => &["output", "label", "minpctid"],
         "squeeze_inserts" => &["output", "max_gap_fract"],
         "colscore_efa" => &["ref", "output", "max_gap_fract"],
         "cmp_ref_msas" => &["ref", "max_gap_fract"],
@@ -725,8 +725,10 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
             "gapopen",
             "center",
             "blosumpct",
+            "blosumparamset",
             "perturb",
             "linkage",
+            "kmerdist",
             "treeiters",
             "output",
         ],
@@ -735,8 +737,10 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
             "gapopen",
             "center",
             "blosumpct",
+            "blosumparamset",
             "perturb",
             "linkage",
+            "kmerdist",
             "treeiters",
             "input2",
             "output",
@@ -750,11 +754,11 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
         "eacluster" => &["minea", "output", "nt", "amino", "mega"],
         "eesort" => &["db", "output", "tsvout"],
         "maxcc" => &["output"],
-        "mustang_core" => &["output"],
+        "mustang_core" => &[],
         "labels2randomchaintree" => &["output"],
         "relabel" => &["labels2", "output"],
         "resample" => &["output", "max_gap_fract", "minconf", "replicates"],
-        "perturbhmm" => &["nt"],
+        "perturbhmm" => &[],
         "sw" => &["mega"],
         "swmasm" => &["query", "output"],
         "swmasm_seq" => &["input", "input2", "output"],
@@ -774,7 +778,6 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
         "masm_stats" => &[],
         "muscle3" => &[
             "output",
-            "guidetreeout",
             "muscle3_randomorder",
             "substmx",
             "gapopen",
@@ -837,7 +840,7 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
             "centroids",
             "threads",
         ],
-        "uclust" => &["output", "minea", "threads", "mega"],
+        "uclust" => &["output", "minea", "mega"],
         "super4" => &[
             "output",
             "nt",
@@ -850,7 +853,6 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
             "super4_minea2",
             "consiters",
             "refineiters",
-            "input_order",
         ],
         "super5" => &[
             "output",
@@ -860,7 +862,6 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
             "perm",
             "perturb",
             "super5_minea1",
-            "input_order",
             "mega",
             "diversified",
             "replicates",
@@ -871,23 +872,16 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
             "consiters",
             "refineiters",
         ],
-        "super6" => &[
-            "output",
-            "nt",
-            "amino",
-            "super6_maxpd1",
-            "threads",
-            "input_order",
-            "mega",
-        ],
+        "super6" => &["output", "nt", "amino", "super6_maxpd1", "threads", "mega"],
         "upgma5" => &["output", "reseek", "scaledist", "eadist", "linkage"],
         "upgma5_msa" => &["output", "linkage", "threads"],
         "guide_tree_join_order" => &["output"],
         "permute_tree" => &["prefix", "output"],
         "tree_subset_nodes" => &["nodes", "output", "right"],
         "divide_tree" => &["label1", "label2", "subtreeout", "supertreeout"],
-        "shrub" => &["n"],
-        "super7" => &["mega", "output", "shrub_size", "guidetreein", "input_order"],
+        // C++ shrub.cpp reads opt_n directly, never marking -n used.
+        "shrub" => &[],
+        "super7" => &["mega", "output", "shrub_size", "guidetreein"],
         "sweep" => &[
             "gridspec",
             "refdir",
@@ -927,8 +921,8 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
         ],
         "mega2" => &["output", "gapopen", "gapext", "termgapopen", "termgapext"],
         "mega_msas" => &["input", "output", "mega"],
-        "pprog" => &["output", "guidetreeout", "savedir", "paircount"],
-        "pprog2" => &["joins", "output", "paircount", "savedir"],
+        "pprog" => &["output", "guidetreeout", "paircount"],
+        "pprog2" => &["joins", "output", "paircount"],
         "pprog_tree" => &["guidetreein", "output", "paircount", "mega"],
         "pprogt" => &["guidetreein", "output", "guidetreeout", "paircount"],
         "strip_anchors" => &["output"],
@@ -955,8 +949,27 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
 }
 
 #[track_caller]
-fn mark_app_dispatch_used_opts(cmd_name: &str) {
-    set_cmd_opts_used(app_dispatch_used_opts_for_command(cmd_name));
+fn mark_app_dispatch_used_opts(cmd_name: &str, cli: &MuscleCli) {
+    let substmx_set = cli.substmx.is_some();
+    // C++ M3AlnParams::SetFromCmdLine reads -blosumpct/-blosumparamset only
+    // without -substmx; -sweep/-spatter also read -blosumpct directly.
+    let reads_blosumpct_directly = matches!(cmd_name, "sweep" | "spatter");
+    for &opt in app_dispatch_used_opts_for_command(cmd_name) {
+        let skip = match opt {
+            "blosumparamset" => substmx_set,
+            "blosumpct" => substmx_set && !reads_blosumpct_directly,
+            // `if (opt(nt)) ... else if (opt(amino))` (eacluster, super4/5/6).
+            "amino" => cli.nt,
+            // cmd_upgma5: -scaledist only without -reseek, -eadist only
+            // without either.
+            "scaledist" => cli.reseek,
+            "eadist" => cli.reseek || cli.scaledist,
+            _ => false,
+        };
+        if !skip {
+            set_cmd_opt_used(opt);
+        }
+    }
 }
 
 /// Marks option uses performed by C++ `main.cpp` before command dispatch.
@@ -1134,6 +1147,8 @@ pub fn main_with_args(raw_args: Vec<String>) {
     set_randomchaintree_enabled(cli.randomchaintree);
     set_qscorer_bysequence(cli.bysequence);
     set_sequence_accs(cli.accs);
+    set_ensemble_path_opts(cli.basename, cli.intsuffix);
+    set_pprog_savedir(cli.savedir.clone());
     set_hmm_params_anchor_letter(cli.anchor_letter.as_deref());
     set_super4_calnout(cli.calnout.clone());
     if let Some(path) = cli.log.as_deref() {
@@ -1255,7 +1270,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
     if let Some((cmd_name, arg1)) = selected_command_opt(&cli) {
         set_arg1(arg1);
         set_cmd_opt_used(cmd_name);
-        mark_app_dispatch_used_opts(cmd_name);
+        mark_app_dispatch_used_opts(cmd_name, &cli);
     }
     let out = if let Some(input_file_name) = &cli.msastats {
         progress_log_out(cmd_msastats(input_file_name, cli.max_gap_fract))
@@ -1512,18 +1527,10 @@ pub fn main_with_args(raw_args: Vec<String>) {
         // Upstream reads these only while aligning; -replicates 0 aligns
         // nothing (the -minsuper path marks its own via Super5). -threads
         // is marked by get_requested_thread_count, which MPC calls only
-        // for two or more unique sequences (as upstream).
+        // for two or more unique sequences (as upstream); -input_order is
+        // marked by MPCFlat/Super5 SortMSA, also only reached then.
         if rep_count > 0 {
-            set_cmd_opts_used(&[
-                "perm",
-                "s_is",
-                "s_il",
-                "m_is",
-                "m_il",
-                "is_is",
-                "il_il",
-                "input_order",
-            ]);
+            set_cmd_opts_used(&["perm", "s_is", "s_il", "m_is", "m_il", "is_is", "il_il"]);
         }
         let perm = cli.perm.as_deref().map(str_to_treeperm);
         let (_mpc, _files, log) = cmd_align(
@@ -1576,7 +1583,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
             |input_seq_count| {
                 // C++ cmd_align calls cmd_super5, which reads its own options
                 // (-super5_minea1, -paircount, ...) only on this path.
-                mark_app_dispatch_used_opts("super5");
+                mark_app_dispatch_used_opts("super5", &cli);
                 let (_s5, files, log) = cmd_super5(
                     input_file_name,
                     cli.output.as_deref().unwrap_or(""),
@@ -1629,8 +1636,8 @@ pub fn main_with_args(raw_args: Vec<String>) {
                                         super4_set_opts(
                                             s4,
                                             cli.paircount,
-                                            None,
-                                            None,
+                                            cli.super4_minea1,
+                                            cli.super4_minea2,
                                             cli.consiters,
                                             cli.refineiters,
                                         )
@@ -1775,10 +1782,10 @@ pub fn main_with_args(raw_args: Vec<String>) {
                     cli.gapopen,
                     cli.center,
                     cli.blosumpct,
-                    None,
+                    cli.blosumparamset,
                     cli.perturb,
                     cli.linkage.as_deref(),
-                    None,
+                    cli.kmerdist.as_deref(),
                     cli.treeiters,
                 );
                 (ap.subst_mx_letter, ap.gap_open)
@@ -1797,10 +1804,10 @@ pub fn main_with_args(raw_args: Vec<String>) {
             cli.gapopen,
             cli.center,
             cli.blosumpct,
-            None,
+            cli.blosumparamset,
             cli.perturb,
             cli.linkage.as_deref(),
-            None,
+            cli.kmerdist.as_deref(),
             cli.treeiters,
         );
         // Logs / ProgressLogs internally; C++ writes nothing to stdout.
@@ -1829,17 +1836,21 @@ pub fn main_with_args(raw_args: Vec<String>) {
         );
         String::new()
     } else if let Some(input_file_name) = &cli.searchpd {
+        // C++ searchpd.cpp:37-41 checks in this order.
+        let max_pd = cli
+            .maxpd
+            .unwrap_or_else(|| myassertfail("optset_maxpd", "searchpd.cpp", 37));
+        let db = cli
+            .db
+            .as_deref()
+            .unwrap_or_else(|| myassertfail("optset_db", "searchpd.cpp", 38));
         if cli.output.is_some() {
             die("Use -tsvout not -output");
         }
         let _ = cmd_searchpd_threaded(
             input_file_name,
-            cli.db.as_deref().unwrap_or_else(|| {
-                die("Must set -db");
-            }),
-            cli.maxpd.unwrap_or_else(|| {
-                die("Must set -maxpd");
-            }),
+            db,
+            max_pd,
             cli.tsvout.as_deref().unwrap_or(""),
             // C++ GetRequestedThreadCount() inside the command.
             None,
@@ -1883,7 +1894,11 @@ pub fn main_with_args(raw_args: Vec<String>) {
             cmd_maxcc(input_file_name, cli.output.as_deref().unwrap());
         String::new()
     } else if let Some(input_file_name) = &cli.mustang_core {
-        let _ = cmd_mustang_core(input_file_name, cli.output.as_deref().unwrap_or(""));
+        let _ = cmd_mustang_core(
+            input_file_name,
+            cli.output.as_deref().unwrap_or(""),
+            cli.max_gap_fract,
+        );
         String::new()
     } else if let Some(input_file_name) = &cli.labels2randomchaintree {
         let _tree =
@@ -2070,10 +2085,11 @@ pub fn main_with_args(raw_args: Vec<String>) {
         String::new()
     } else if let Some(input_file_name) = &cli.batch {
         let mut ap = M3AlnParams::default();
+        // C++ SetFromCmdLine(false): DoLog defaults to true.
         let _ = m3_aln_params_set_from_cmd_line(
             &mut ap,
             false,
-            false,
+            true,
             cli.substmx.as_deref(),
             cli.gapopen,
             cli.center,
@@ -2133,10 +2149,11 @@ pub fn main_with_args(raw_args: Vec<String>) {
         String::new()
     } else if let Some(input_file_name) = &cli.bench {
         let mut ap = M3AlnParams::default();
+        // C++ SetFromCmdLine(false): DoLog defaults to true.
         let _ = m3_aln_params_set_from_cmd_line(
             &mut ap,
             false,
-            false,
+            true,
             cli.substmx.as_deref(),
             cli.gapopen,
             cli.center,
@@ -2251,6 +2268,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
         if cli.n.is_some() {
             myassertfail("!optset_n", "cmd_m3ensemble.cpp", 12);
         }
+        if cli.output.is_none() {
+            myassertfail("optset_output", "cmd_m3ensemble.cpp", 14);
+        }
         if cli.output.as_deref().unwrap_or("").is_empty() {
             die("Must set -output");
         }
@@ -2295,9 +2315,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
         cmd_swdistmx(input_file_name, cli.guidetreeout.as_deref().unwrap_or(""));
         String::new()
     } else if let Some(input_file_name) = &cli.uclustpd {
-        let max_pd = cli.maxpd.unwrap_or_else(|| {
-            die("Must set -maxpd");
-        });
+        let max_pd = cli
+            .maxpd
+            .unwrap_or_else(|| myassertfail("optset_maxpd", "uclustpd.cpp", 376));
         if cli.output.is_some() {
             die("Use -tsvout not -output");
         }
@@ -2329,9 +2349,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
         u_clust_pd_stats_out(&stats);
         String::new()
     } else if let Some(input_file_name) = &cli.uclustpd2 {
-        let max_pd = cli.maxpd.unwrap_or_else(|| {
-            die("Must set -maxpd");
-        });
+        let max_pd = cli
+            .maxpd
+            .unwrap_or_else(|| myassertfail("optset_maxpd", "uclustpd2.cpp", 81));
         if cli.output.is_some() || cli.tsvout.is_some() {
             die("Use -output1/2");
         }
@@ -2910,9 +2930,10 @@ pub fn main_with_args(raw_args: Vec<String>) {
             String::new()
         }
     } else if let Some(input_file_name) = &cli.sweep {
-        let grid_spec = cli.gridspec.as_deref().unwrap_or_else(|| {
-            die("Must set -gridspec");
-        });
+        let grid_spec = cli
+            .gridspec
+            .as_deref()
+            .unwrap_or_else(|| myassertfail("optset_gridspec", "sweep.cpp", 123));
         let (_s, _bench, log, _fev) = cmd_sweep(
             input_file_name,
             cli.refdir.as_deref().unwrap_or(""),
@@ -3091,9 +3112,10 @@ pub fn main_with_args(raw_args: Vec<String>) {
         // As cmd_mega_msas in mega_msas.cpp: read the -input MSA, then
         // the sequences through LoadInput (FASTA unless -mega or .mega,
         // so a FASTA argument dies with "No features in FILE").
-        let fasta_file_name = cli.input.as_deref().unwrap_or_else(|| {
-            die("Must set -input");
-        });
+        let fasta_file_name = cli
+            .input
+            .as_deref()
+            .unwrap_or_else(|| myassertfail("optset_input", "mega_msas.cpp", 17));
         let aln = msa_from_fasta_file_preserve_case(fasta_file_name);
         let _input_seqs = load_input(input_file_name, cli.mega);
         let _outputs =
@@ -3125,7 +3147,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
         String::new()
     } else if let Some(input_file_name) = &cli.pprog_tree {
         if cli.guidetreein.is_none() {
-            die("Must set -guidetreein");
+            myassertfail("optset_guidetreein", "pprog_tree.cpp", 11);
         }
         let _pp = cmd_pprog_tree(
             input_file_name,
@@ -3207,13 +3229,13 @@ pub fn main_with_args(raw_args: Vec<String>) {
         String::new()
     } else if let Some(input_file_name) = &cli.transalnref {
         if cli.input2.is_none() {
-            die("Must set -input2");
+            myassertfail("optset_input2", "transalnref.cpp", 23);
         }
         if cli.output.is_none() {
-            die("Must set -output");
+            myassertfail("optset_output", "transalnref.cpp", 24);
         }
         if cli.label.is_none() {
-            die("Must set -label");
+            myassertfail("optset_label", "transalnref.cpp", 25);
         }
         let (_ta, _extended, log) = cmd_transalnref(
             input_file_name,
@@ -3253,8 +3275,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
         String::new()
     } else if cli.test_mega.is_some() {
         cmd_test_mega()
-    } else if let Some(iter_count) = &cli.test_sw_aa {
-        let iters = str_to_uint_l1278(iter_count, false);
+    } else if cli.test_sw_aa.is_some() {
+        // C++ test_sw_aa.cpp ignores the argument: ITERS = 10000.
+        let iters = 10000;
         // C++ test_sw_aa.cpp writes its results with Log() only.
         log_out(cmd_test_sw_aa(
             iters,

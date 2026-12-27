@@ -56,9 +56,13 @@ pub fn output_dom_str(
         }
         done_labels.insert(up.clone());
 
-        let seq_index = *up_to_seq_index
-            .get(&up)
-            .unwrap_or_else(|| die(&format!("OutputDomStr label not found {up}")));
+        let seq_index = *up_to_seq_index.get(&up).unwrap_or_else(|| {
+            myassertfail(
+                "iter != g_UpToSeqIndex.end()",
+                "cmd_newbench_pfamgroups.cpp",
+                74,
+            )
+        });
         let seq = sequence_get_seq_as_string(&seqs.seqs[seq_index as usize]);
         fa.push_str(&seq_to_fasta_l2561(&seq, &up));
         tsv.push_str(&format!("{dom_str}\t{line}\n"));

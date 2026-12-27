@@ -146,6 +146,8 @@ pub fn cmd_make_substmx(
     max_pct_id: Option<uint>,
 ) -> String {
     let (min_pct_id, max_pct_id) = if let Some(min_pct_id) = min_pct_id {
+        // C++ reads opt(maxpctid) only with -minpctid.
+        set_cmd_opt_used("maxpctid");
         (
             min_pct_id,
             max_pct_id.unwrap_or_else(|| myassertfail("optset_maxpctid", "make_substmx.cpp", 88)),
