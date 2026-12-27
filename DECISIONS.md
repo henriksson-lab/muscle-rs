@@ -504,3 +504,35 @@ replicate upstream bugs; expensive checks go behind the opt-in
   `-pprog` family and `-eadistmx_msas`) and `ProfSeq` read the requested
   thread count where upstream does, so `-threads` is no longer reported as
   unused there.
+
+## Round 7
+
+- **D120 (round 7). `-transaln` treats `.` as a gap** (extends D15/D100/D112).
+  In the reference, `.` counts as a gap, as in `-transalnref`: the MSA
+  path and the ungapped reference rows skip it, and the reference rows
+  keep their `.` characters in the output. `.` and `-` are both removed
+  from the sequences to add. The output equals the output for the same
+  reference with `-` gaps, apart from the kept `.` characters, and for
+  one added sequence it equals `-transalnref` with that reference row.
+  Before, `.` was aligned as a residue: added rows were shifted against
+  the shipped `ref_alns` (which use `.`), and a `.` in an added sequence
+  made extra columns. Upstream never gets this far (U11). A reference row
+  of only `.`/`-` dies with "Empty sequence >label".
+- **D121 (round 7). Command-line arguments are decoded as lossy UTF-8.**
+  An invalid UTF-8 byte in an argument (a file name, label, prefix…)
+  becomes U+FFFD, so such a path cannot be opened and output file names
+  get U+FFFD; upstream uses the raw bytes. Valid UTF-8 (all non-ASCII
+  names in practice) passes through unchanged. File names are `&str`
+  throughout the code, so carrying `OsString` paths would touch most
+  commands and the library API. *Revisit:* together with D7 (byte
+  labels).
+- **D122 (round 7). `-mega_msas` loads its input like upstream
+  `LoadInput`**: the `-input` MSA first, then the `-mega_msas` file
+  (Mega format only with `-mega` or a `.mega` name, else FASTA), with the
+  usual "Input: …" line. A FASTA argument dies with "No features in
+  FILE", naming the `-mega_msas` file, as upstream. The library function
+  `cmd_mega_msas` still uses the Mega profiles already loaded.
+- **D123 (round 7). `%10.10s` counts bytes** in the `-swdistmx` log and
+  `LogAln` (extends D111); `LogAln` labels are right-aligned, as in C.
+  `ReadTabbedLine` at end of file dies with upstream's message instead of
+  panicking.
