@@ -214,8 +214,11 @@ intent is clear. The verified upstream bugs, with reproducers, are listed in
   shrubs, `-core_blocks` without `-output`, `-labels2randomchaintree` with
   fewer than 2 labels, negative, NaN or infinite values in a `-hmmin` file,
   `-upgma5` distance matrices with missing pairs, an empty or non-finite
-  `-gridspec` / `-spatterspec`, malformed `.masm` files, and a `-swmasm`
-  MASM whose features don't match the `-query` mega file.
+  `-gridspec` / `-spatterspec`, malformed `.masm` files, a `-swmasm`
+  MASM whose features don't match the `-query` mega file, NaN or infinite
+  mega frequencies or feature weights in commands that run the pair-HMM
+  on them, `-permute_tree` on a two-leaf tree without parentheses, and
+  `-m3refine` when a random block of rows is all gaps.
 - Working where upstream always fails: `-perm abc|acb|bca` and
   permutation-based ensembles (upstream `Tree::Ladderize` corrupts edge
   lengths; output equals upstream with that one-line fix), `-super7`, `-sw`,

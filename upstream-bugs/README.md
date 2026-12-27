@@ -654,3 +654,42 @@ first.
   letters 26-51 to `'a' + Letter` instead of `'a' + Letter - 26`.
 - muscle-rs writes the amino letters, so `xAA` has the input rows'
   residues (D132).
+
+### U170 — NaN or infinite Mega frequency or weight aborts in `LOGEXP1`
+- `muscle -align inputs/mega_freq_nan.mega -output o.afa -threads 1`
+  (`mega/BB11001.mega` with the first `freqs` value changed to `nan`);
+  `-uclust` and `-eacluster` on the same file behave alike.
+- Result: `Assertion failed: (x >= 0.00f), function LOGEXP1, scoretype.h:102`
+  (exit 134). The same for `inf` in a `freqs` line or the joint frequency
+  matrix, and for an infinite or NaN feature weight. With `NDEBUG` the run
+  would carry on with NaN scores.
+- Cause: `Mega::FromFile` accepts any number `strtod` parses. A frequency
+  below `VERY_SMALL_FREQ` (also negative or `-inf`) is clamped, but NaN and
+  `+inf` are not, and their logarithm reaches the pair-HMM. U51 family.
+- muscle-rs dies with "Invalid mega file FILE, frequency 'nan'" (or
+  "feature weight '...'") when the pair-HMM would use the values. Commands
+  that do not run the pair-HMM (`-masm_train`, `-swmasm`, ...) still accept
+  the file, as upstream does (D172).
+
+### U171 — `-permute_tree` on a two-leaf tree without parentheses
+- `muscle -permute_tree inputs/tree_2leaf.nwk -prefix x_`, where the tree
+  is `a:1,b:2;`.
+- Result: bus error (exit 138); ASan: `BUS` in `Tree::ToFile(TextFile&)`
+  from `cmd_permute_tree`. An empty `x_ABC.newick` is left behind.
+- Cause: the tree is unrooted and has no internal node, so
+  `GetAnyNonLeafNode` returns `UINT_MAX`, which `Tree::ToFile` uses as a
+  node index.
+- muscle-rs dies with "Cannot write unrooted tree with 2 nodes and no
+  internal node" and writes no file (D173).
+
+### U172 — `-m3refine` segfaults on an MSA with an all-gap row
+- `muscle -m3refine inputs/m3refine_gaprow.afa` (`ref_alns/BB11001`-like
+  MSA whose second row, `2lef_A`, is all gaps).
+- Result: segmentation fault (exit 139); ASan: `SEGV` in `NWSmall3` (UBSan:
+  reference binding to null pointer in `vector::operator[]`).
+- Cause: `M3Refine` splits the rows into three random contiguous blocks and
+  projects each, deleting all-gap columns. A block made only of all-gap
+  rows has no columns, and `NWSmall3` indexes its empty profile. Distinct
+  from U82 (one or two sequences).
+- muscle-rs dies with "-m3refine: sub-alignment of all-gap rows has no
+  columns (>label)" at the same point (D175).

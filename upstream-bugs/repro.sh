@@ -185,5 +185,11 @@ want U131 && { run U131 "$MUSCLE" -mega_msas "$DATA/mega/BB11001.mega" -input "$
                asan U131 "$MUSCLE_ASAN" -mega_msas "$DATA/mega/BB11001.mega" -input "$HERE/inputs/mega_msas_long.afa" -output u131a_; }
 want U132 && { run U132 "$MUSCLE" -mega_msas "$DATA/mega/BB11001.mega" -input "$HERE/inputs/mega_msas_ok.afa" -output u132_
                head -c 24 u132_AA | od -c | sed -n '1,2p' | sed 's/^/    /'; }
+want U170 && { run U170 "$MUSCLE" -align "$HERE/inputs/mega_freq_nan.mega" -output o.afa -threads 1
+               run U170b "$MUSCLE" -uclust "$HERE/inputs/mega_freq_nan.mega" -output o.fa -threads 1; }
+want U171 && { run U171 "$MUSCLE" -permute_tree "$HERE/inputs/tree_2leaf.nwk" -prefix u171_
+               asan U171 "$MUSCLE_ASAN" -permute_tree "$HERE/inputs/tree_2leaf.nwk" -prefix u171a_; }
+want U172 && { run U172 "$MUSCLE" -m3refine "$HERE/inputs/m3refine_gaprow.afa"
+               asan U172 "$MUSCLE_ASAN" -m3refine "$HERE/inputs/m3refine_gaprow.afa"; }
 echo
 echo "outputs kept in $T"
