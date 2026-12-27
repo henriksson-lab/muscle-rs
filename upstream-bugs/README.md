@@ -333,6 +333,11 @@ clear.
 - Cause: `cmd_align` has already called `LoadInput` (which sets the global
   input) when it hands over to `cmd_super5`, and `cmd_super5` calls
   `LoadInput` again. muscle-rs runs Super5; its output equals `-super5`.
+- Mega variant: `muscle -align mega/BB11001.mega -minsuper 2 -output o.afa`
+  fails earlier, in the second `Mega::FromFile`:
+  `mega.cpp(129) assert failed: m_FeatureNames.empty()`. muscle-rs dies with
+  the message `-align m1.txt -mega -minsuper 2` gives upstream, "-super5 does
+  not support -mega, use -super7" (Super5 cannot use Mega input).
 
 ### U53 — `-pprog` and `-eadistmx_msas` always die
 - `muscle -pprog list.txt -output o.afa` and

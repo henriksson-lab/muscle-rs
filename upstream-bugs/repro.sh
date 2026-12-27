@@ -113,7 +113,7 @@ printf '((BB11001,BB11002),(BB11005,BB11007));\n' > pt4.nwk
 printf 'a\tb\t1.5\na\tc\t0.5\nb\tc\t0.5\n' > upgma5_big.tsv
 want U50 && { mkdir -p hd; run U50 "$MUSCLE" -hmmdump hd/ -nt; }
 want U51 && { run U51 "$MUSCLE" -align "$DATA/fa/BB11001" -output o.afa -hmmin "$HERE/inputs/hmm_neg.hmm" -threads 1; }
-want U52 && { run U52 "$MUSCLE" -align "$DATA/fa/BB11001" -minsuper 2 -output o.afa; }
+want U52 && { run U52 "$MUSCLE" -align "$DATA/fa/BB11001" -minsuper 2 -output o.afa; run U52b "$MUSCLE" -align "$DATA/mega/BB11001.mega" -minsuper 2 -output o.afa; }
 want U53 && { run U53 "$MUSCLE" -pprog list2.txt -output o.afa; run U53b "$MUSCLE" -eadistmx_msas list2.txt -output d.tsv; }
 want U54 && { run U54 "$MUSCLE" -pprogt list4.txt -guidetreein pt4.nwk -output o.afa; }
 want U55 && { run U55 "$MUSCLE" -profseq "$DATA/ref_alns/BB11001" -input2 "$DATA/fa/BB11002"; }

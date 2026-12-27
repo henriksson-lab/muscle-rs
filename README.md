@@ -91,7 +91,11 @@ name ending in `.mega` as a Mega profile, as `-align` does. Errors, including
 internal errors, are returned as `MuscleError`; `build()` installs a quiet
 panic hook while it runs (restoring the previous hook afterwards), so nothing
 is printed on stderr for them. Panics on unrelated host threads during a
-`build()` still reach the previous hook.
+`build()` still reach the previous hook. A hook the host installs with
+`std::panic::set_hook` while a `build()` is running is replaced when the
+previous hook is restored. Called from a thread that is already panicking
+(e.g. from a `Drop` during unwinding), `build()` leaves the panic hook alone,
+so the host's hook sees its errors (they are still returned as `MuscleError`).
 
 Calls are serialized inside the
 API because the faithful translation still uses C++-style process-global state
@@ -219,7 +223,8 @@ intent is clear. The verified upstream bugs, with reproducers, are listed in
   `-super7`/`-swdistmx` on one sequence or all-equal distances, `-consseq`,
   `-eadistmx`, `-transaln`, `-letterconf -html`, `-shrub`, `-sweep`,
   `-muscle3`, `-m3select`, `-eesort`, `-usorter` hit counts, `-cmp_ref_msas`
-  (Q no longer exceeds 1), `-align -minsuper N` when it switches to Super5,
+  (Q no longer exceeds 1), `-align -minsuper N` when it switches to Super5
+  (for `.mega` input it dies as `-align -mega -minsuper N` does upstream),
   `-pprog`, `-pprogt`, `-eadistmx_msas`, `-profseq`, `-m3ensemble`,
   `-bench` / `-bench_blosums` (upstream dies in `GetGSIByLabel`),
   `-trimtoref` / `-trimtoref_efa` when test and reference have different

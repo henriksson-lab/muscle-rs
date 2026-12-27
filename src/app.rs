@@ -1598,7 +1598,11 @@ pub fn main_with_args(raw_args: Vec<String>) {
                     cli.perturb,
                     cli.super5_minea1,
                     cli.input_order,
-                    cli.mega,
+                    // cmd_align has already loaded the input; a `.mega` file
+                    // (Mega loaded without -mega) would be loaded a second
+                    // time, which upstream asserts on (U52). Treat it like
+                    // -mega: Super5 does not support Mega input.
+                    cli.mega || MEGA_LOADED.load(std::sync::atomic::Ordering::Relaxed),
                     cli.diversified,
                     cli.replicates.is_some(),
                     cli.stratified,
