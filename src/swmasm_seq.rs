@@ -42,7 +42,8 @@ where
     masm_to_file_l150(&m, output_file_name);
 
     let mut query = MultiSequence::default();
-    multi_sequence_load_mfa_l8(&mut query, fasta_file_name, true);
+    // C++ `Query.FromFASTA(FaFN)`: stripGaps defaults to false.
+    multi_sequence_load_mfa_l8(&mut query, fasta_file_name, false);
 
     let mut mem = XDPMem::default();
     let mut out = String::new();

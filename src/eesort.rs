@@ -38,6 +38,10 @@ where
     let _ = progress(&format!("Reading {db_file_name} ..."));
     multi_sequence_load_mfa_l8(&mut db, db_file_name, true);
     let _ = progress("done\n");
+    // Upstream asserts in the flat aligner on an empty (or, after gap
+    // stripping, all-gap) sequence; die cleanly instead.
+    die_on_empty_seq(&query);
+    die_on_empty_seq(&db);
     let mut global = MultiSequence::default();
     global.seqs.extend(query.seqs.iter().cloned());
     global
