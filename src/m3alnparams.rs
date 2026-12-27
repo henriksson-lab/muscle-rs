@@ -287,7 +287,9 @@ pub fn m3_aln_params_set_from_cmd_line(
     kmer_dist: Option<&str>,
     tree_iters: Option<uint>,
 ) -> Option<String> {
-    assert!(!is_nucleo);
+    if is_nucleo {
+        myassertfail("!IsNucleo", "m3alnparams.cpp", 141);
+    }
     set_alpha_lc(is_nucleo);
 
     if let Some(file_name) = subst_mx_file_name {

@@ -9,6 +9,17 @@ pub fn cmd_msaselfscore3(
     subst_mx_letter: &[[f32; 20]; 20],
     gap_open: f32,
 ) -> (Profile3, f32, String) {
+    cmd_msaselfscore3_with(input_file_name, |_| (*subst_mx_letter, gap_open))
+}
+
+/// As [`cmd_msaselfscore3`], but the scoring parameters come from
+/// `set_params(is_nucleo)`, called after the MSA is loaded and the alphabet
+/// guessed, where C++ calls `AP.SetFromCmdLine(IsNucleo)`.
+#[track_caller]
+pub fn cmd_msaselfscore3_with<F>(input_file_name: &str, set_params: F) -> (Profile3, f32, String)
+where
+    F: FnOnce(bool) -> ([[f32; 20]; 20], f32),
+{
     let mut msa = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut msa, input_file_name, false);
     let is_nucleo = multi_sequence_guess_is_nucleo(&msa);
@@ -17,6 +28,8 @@ pub fn cmd_msaselfscore3(
     } else {
         ALPHA::ALPHA_Amino
     });
+    let (subst_mx_letter, gap_open) = set_params(is_nucleo);
+    let subst_mx_letter = &subst_mx_letter;
 
     let seq_count = msa.seqs.len() as uint;
     let w = 1.0_f32 / seq_count as f32;

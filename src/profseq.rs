@@ -85,7 +85,9 @@ where
     multi_sequence_load_mfa_l8(&mut query, input2_file_name, true);
     let is_nucleo = multi_sequence_guess_is_nucleo(&msa1);
     let is_nucleo2 = multi_sequence_guess_is_nucleo(&query);
-    assert_eq!(is_nucleo2, is_nucleo);
+    if is_nucleo2 != is_nucleo {
+        myassertfail("IsNucleo2 == IsNucleo", "profseq.cpp", 67);
+    }
     set_alpha_l209(if is_nucleo {
         ALPHA::ALPHA_Nucleo
     } else {

@@ -40,7 +40,9 @@ where
     multi_sequence_load_mfa_l8(&mut msa2, input_file_name2, false);
     let is_nucleo = multi_sequence_guess_is_nucleo(&msa1);
     let is_nucleo2 = multi_sequence_guess_is_nucleo(&msa2);
-    assert_eq!(is_nucleo, is_nucleo2);
+    if is_nucleo != is_nucleo2 {
+        myassertfail("IsNucleo == IsNucleo2", "profprof3.cpp", 22);
+    }
     set_alpha_l209(if is_nucleo {
         ALPHA::ALPHA_Nucleo
     } else {

@@ -162,7 +162,10 @@ pub fn msa_to_fasta_file_l112(msa: &MultiSequence) -> String {
 pub fn msa_to_fasta_file_l124(msa: &MultiSequence) -> String {
     const FASTA_BLOCK: usize = 60;
     let col_count = multi_sequence_get_col_count(msa) as usize;
-    assert!(col_count > 0);
+    // Plain assert() upstream (aborts); e.g. -maxcc on an all-empty EFA.
+    if col_count == 0 {
+        myassertfail("uColCount > 0", "fasta.cpp", 127);
+    }
     let lines_per_seq = (col_count - 1) / FASTA_BLOCK + 1;
     let mut out = String::new();
     for seq in &msa.seqs {

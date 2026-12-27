@@ -1741,26 +1741,29 @@ pub fn main_with_args(raw_args: Vec<String>) {
         }
         String::new()
     } else if let Some(input_file_name) = &cli.build_prof3 {
-        let mut ap = M3AlnParams::default();
-        let _ = m3_aln_params_set_from_cmd_line(
-            &mut ap,
-            false,
-            true,
-            cli.substmx.as_deref(),
-            cli.gapopen,
-            cli.center,
-            cli.blosumpct,
-            None,
-            cli.perturb,
-            cli.linkage.as_deref(),
-            None,
-            cli.treeiters,
-        );
-        let (_prof, log, _tsv) = cmd_build_prof3(
+        // C++ profile3.cpp:341-347 loads the MSA and sets the alphabet before
+        // AP.SetFromCmdLine(IsNucleo), which asserts !IsNucleo.
+        let (_prof, log, _tsv) = cmd_build_prof3_with(
             input_file_name,
             cli.output.as_deref().unwrap_or(""),
-            &ap.subst_mx_letter,
-            ap.gap_open,
+            |is_nucleo| {
+                let mut ap = M3AlnParams::default();
+                let _ = m3_aln_params_set_from_cmd_line(
+                    &mut ap,
+                    is_nucleo,
+                    true,
+                    cli.substmx.as_deref(),
+                    cli.gapopen,
+                    cli.center,
+                    cli.blosumpct,
+                    None,
+                    cli.perturb,
+                    cli.linkage.as_deref(),
+                    None,
+                    cli.treeiters,
+                );
+                (ap.subst_mx_letter, ap.gap_open)
+            },
         );
         // C++ `Prof.LogMe(&MSA)` writes the profile table to the log only.
         crate::log(&log);
@@ -1932,23 +1935,26 @@ pub fn main_with_args(raw_args: Vec<String>) {
         let _ = cmd_newbench_selectpfams(input_file_name, cli.output.as_deref().unwrap_or(""));
         String::new()
     } else if let Some(input_file_name) = &cli.msaselfscore3 {
-        let mut ap = M3AlnParams::default();
-        let _ = m3_aln_params_set_from_cmd_line(
-            &mut ap,
-            false,
-            true,
-            cli.substmx.as_deref(),
-            cli.gapopen,
-            cli.center,
-            cli.blosumpct,
-            cli.blosumparamset,
-            cli.perturb,
-            cli.linkage.as_deref(),
-            cli.kmerdist.as_deref(),
-            cli.treeiters,
-        );
-        let (_prof, _self_score, log) =
-            cmd_msaselfscore3(input_file_name, &ap.subst_mx_letter, ap.gap_open);
+        // C++ msaselfscore3.cpp:9-15 loads the MSA and sets the alphabet
+        // before AP.SetFromCmdLine(IsNucleo), which asserts !IsNucleo.
+        let (_prof, _self_score, log) = cmd_msaselfscore3_with(input_file_name, |is_nucleo| {
+            let mut ap = M3AlnParams::default();
+            let _ = m3_aln_params_set_from_cmd_line(
+                &mut ap,
+                is_nucleo,
+                true,
+                cli.substmx.as_deref(),
+                cli.gapopen,
+                cli.center,
+                cli.blosumpct,
+                cli.blosumparamset,
+                cli.perturb,
+                cli.linkage.as_deref(),
+                cli.kmerdist.as_deref(),
+                cli.treeiters,
+            );
+            (ap.subst_mx_letter, ap.gap_open)
+        });
         // Logs / ProgressLogs internally; C++ writes nothing to stdout.
         let _ = log;
         String::new()
