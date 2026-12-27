@@ -788,6 +788,14 @@ where
         global_input.owners.push(false);
     }
     set_global_input_ms(&global_input);
+    // AlignPairFlat needs the alphabet and the HMM parameters, as in
+    // -eadistmx (eadistmx.cpp); upstream never gets here.
+    if multi_sequence_guess_is_nucleo(&global_input) {
+        set_alpha_l209(ALPHA::ALPHA_Nucleo);
+    } else {
+        set_alpha_l209(ALPHA::ALPHA_Amino);
+    }
+    init_probcons();
 
     let mut pw_paths = Vec::new();
     let mut fresh_index_to_msa_index = Vec::new();
