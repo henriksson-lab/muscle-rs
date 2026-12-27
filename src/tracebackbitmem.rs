@@ -26,7 +26,9 @@ pub fn trace_back_bit_mem(mem: &XDPMem, la: uint, lb: uint, state: byte, pi: &mu
 
         match state {
             b'M' => {
-                assert!(i > 0 && j > 0);
+                if !(i > 0 && j > 0) {
+                    myassertfail("i > 0 && j > 0", "tracebackbitmem.cpp", 37);
+                }
                 let t = mem.tb_bit[(i - 1) as usize][(j - 1) as usize];
                 if t & TRACEBITS_DM != 0 {
                     state = b'D';
@@ -39,7 +41,9 @@ pub fn trace_back_bit_mem(mem: &XDPMem, la: uint, lb: uint, state: byte, pi: &mu
                 j -= 1;
             }
             b'D' => {
-                assert!(i > 0);
+                if i == 0 {
+                    myassertfail("i > 0", "tracebackbitmem.cpp", 49);
+                }
                 let t = mem.tb_bit[(i - 1) as usize][j as usize];
                 if t & TRACEBITS_MD != 0 {
                     state = b'M';
@@ -49,7 +53,9 @@ pub fn trace_back_bit_mem(mem: &XDPMem, la: uint, lb: uint, state: byte, pi: &mu
                 i -= 1;
             }
             b'I' => {
-                assert!(j > 0);
+                if j == 0 {
+                    myassertfail("j > 0", "tracebackbitmem.cpp", 59);
+                }
                 let t = mem.tb_bit[i as usize][(j - 1) as usize];
                 if t & TRACEBITS_MI != 0 {
                     state = b'M';
