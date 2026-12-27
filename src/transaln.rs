@@ -749,10 +749,10 @@ where
         die(&format!("{ref_file_name} is not aligned"));
     }
     // The sequences to add are aligned ungapped (D15), so their gaps
-    // must go; a sequence without letters can't be aligned.
+    // must go; a sequence without letters can't be aligned. `.` is a gap
+    // as well as `-`, as in -transalnref (StripGaps, D100).
     for seq in &mut input_seqs.seqs {
-        // Same gap set as sequence_copy_delete_gaps below.
-        seq.char_vec.retain(|&c| c != '-');
+        seq.char_vec.retain(|&c| c != '-' && c != '.');
         if seq.char_vec.is_empty() {
             die(&format!(
                 "Empty sequence >{} in {input_file_name}",
@@ -761,7 +761,7 @@ where
         }
     }
     for seq in &ref_msa.seqs {
-        if seq.char_vec.iter().all(|&c| c == '-') {
+        if seq.char_vec.iter().all(|&c| c == '-' || c == '.') {
             die(&format!("Empty sequence >{} in {ref_file_name}", seq.label));
         }
     }
@@ -774,14 +774,14 @@ where
     let ref_key = |i: uint| format!("\u{1}transaln_ref_{i}");
     let mut global_input = MultiSequence::default();
     for (i, seq) in input_seqs.seqs.iter().enumerate() {
-        let ungapped = sequence_copy_delete_gaps(&sequence_get_seq_as_string(seq));
+        let ungapped = sequence_get_seq_as_string(seq);
         let mut global_seq = Sequence::default();
         sequence_from_string(&mut global_seq, &fresh_key(i as uint), &ungapped);
         global_input.seqs.push(global_seq);
         global_input.owners.push(false);
     }
     for (i, seq) in ref_msa.seqs.iter().enumerate() {
-        let ungapped = sequence_copy_delete_gaps(&sequence_get_seq_as_string(seq));
+        let ungapped = strip_gaps(&sequence_get_seq_as_string(seq));
         let mut global_seq = Sequence::default();
         sequence_from_string(&mut global_seq, &ref_key(i as uint), &ungapped);
         global_input.seqs.push(global_seq);
@@ -816,7 +816,12 @@ where
         pw_paths.push(pw_path);
     }
 
-    let mut ta = TransAln::default();
+    // The reference keeps its `.` gaps in the output rows, as in
+    // -transalnref; the MSA path and ungapped rows treat them as gaps.
+    let mut ta = TransAln {
+        dot_is_gap: true,
+        ..TransAln::default()
+    };
     trans_aln_init(
         &mut ta,
         &ref_msa,
