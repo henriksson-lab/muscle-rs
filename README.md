@@ -2,6 +2,7 @@
 
 A Rust implementation of [MUSCLE](https://drive5.com/muscle5) (MUltiple Sequence Comparison by Log-Expectation), a widely-used multiple sequence alignment tool for biological sequences.
 
+* 2026-12-27: Repeated audit/fix rounds until no medium+ issues remained: options that were silently ignored now honoured, a thread work-split overflow on many-core machines fixed, `.mega` input handled as upstream, remaining reachable panics turned into clean errors, library API errors made quiet; byte-identical to upstream on the parity set (decisions in [DECISIONS.md](DECISIONS.md))
 * 2026-12-26: Audit pass: translation bugs, unsound `unsafe`, a threading race and reachable panics fixed; upstream bugs no longer replicated (see [Differences from upstream](#differences-from-upstream) and [upstream-bugs/](upstream-bugs/README.md)); new opt-in `validateinput` feature
 * 2026-08-15: CI added, bug fixed
 * 2026-05-24: Careful testing on real data now possible. But beware, there is global state that should be removed in future versions!
