@@ -38,6 +38,10 @@ where
     let row_r_str = sequence_get_seq_as_string(row_r);
     let r_str = strip_gaps(&row_r_str);
     let lr = r_str.len() as uint;
+    // Upstream asserts or crashes in ViterbiFastMem on an empty sequence.
+    if lr == 0 {
+        die(&format!("Empty sequence >{}", row_r.label));
+    }
 
     let mut seqs_to_add = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut seqs_to_add, add_fasta_file_name, false);
@@ -48,6 +52,9 @@ where
     let row_a_str = sequence_get_seq_as_string(&seqs_to_add.seqs[0]);
     let a_str = strip_gaps(&row_a_str);
     let la = a_str.len() as uint;
+    if la == 0 {
+        die(&format!("Empty sequence >{add_label}"));
+    }
     // The fresh sequence enters TransAln ungapped, matching the pairwise
     // path. Upstream keeps the gaps there and asserts NF + NI == FreshL.
     seqs_to_add.seqs[0].char_vec = a_str.chars().collect();

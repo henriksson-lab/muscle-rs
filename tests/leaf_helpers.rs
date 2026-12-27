@@ -407,8 +407,9 @@ fn flat_buffer_sizes_match_cpp_formulas() {
     let profprof_log_file = prof_dir.join("profprof.log");
     let profprof5_file = std::path::Path::new("prof5.tsv");
     let _ = std::fs::remove_file(profprof5_file);
-    std::fs::write(&profprof_a, b">pa1\nAA\n>pa2\nCC\n").unwrap();
-    std::fs::write(&profprof_b, b">pb1\nGG\n>pb2\nTT\n").unwrap();
+    // Amino: upstream -profprof3 asserts on nucleotide MSAs (alpha2.cpp).
+    std::fs::write(&profprof_a, b">pa1\nMW\n>pa2\nKL\n").unwrap();
+    std::fs::write(&profprof_b, b">pb1\nFY\n>pb2\nHE\n").unwrap();
     let profprof_ap = M3AlnParams {
         subst_mx_letter: [[0.0; 20]; 20],
         gap_open: -1.0,
@@ -443,10 +444,10 @@ fn flat_buffer_sizes_match_cpp_formulas() {
                         "pb2".to_string(),
                     ],
                     &[
-                        "AA".to_string(),
-                        "CC".to_string(),
-                        "GG".to_string(),
-                        "TT".to_string(),
+                        "MW".to_string(),
+                        "KL".to_string(),
+                        "FY".to_string(),
+                        "HE".to_string(),
                     ],
                 );
                 let mut prof = Profile3::default();
@@ -472,7 +473,7 @@ fn flat_buffer_sizes_match_cpp_formulas() {
     assert!(profprof_global_log.contains("0 diffs"));
     assert_eq!(
         std::fs::read_to_string(&profprof_out).unwrap(),
-        ">pa1\nAA\n>pa2\nCC\n>pb1\nGG\n>pb2\nTT\n"
+        ">pa1\nMW\n>pa2\nKL\n>pb1\nFY\n>pb2\nHE\n"
     );
     assert!(
         std::fs::read_to_string(&profprof_p1)

@@ -419,6 +419,8 @@ replicate upstream bugs; expensive checks go behind the opt-in
   output equals upstream's output for the same reference with `-` gaps and
   an ungapped `-input2`; upstream asserts in `transaln.cpp`. The remaining
   `TransAln` and `-transalnref` asserts die with upstream's assert text. An
+  empty (or all-gap) reference row or `-input2` sequence dies with "Empty
+  sequence >label"; upstream asserts or segfaults in `ViterbiFastMem`. An
   empty `-output` name writes nothing, as upstream `WriteMFA("")`.
 - **D101 (round 5). `-m3select` writes the best replicate** (U102; extends
   D37). Its output does not match a U24-patched upstream, which writes the
