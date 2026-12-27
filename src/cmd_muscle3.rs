@@ -20,6 +20,9 @@ where
 {
     let mut input_seqs = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut input_seqs, input_file_name, false);
+    // Upstream asserts (Sequence::GetChar) on a sequence with no letters,
+    // e.g. a header-only record; die like -align.
+    die_on_empty_seq(&input_seqs);
     set_global_input_ms(&input_seqs);
     let is_nucleo = multi_sequence_guess_is_nucleo(&input_seqs);
     set_alpha_l209(if is_nucleo {

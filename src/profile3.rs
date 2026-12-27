@@ -424,6 +424,8 @@ where
     if msa.seqs.is_empty() {
         die(&format!("No sequences in {input_file_name}"));
     }
+    // Upstream asserts (Sequence::GetChar) on a zero-length row.
+    die_on_empty_seq(&msa);
     let is_nucleo = multi_sequence_guess_is_nucleo(&msa);
     set_alpha_l209(if is_nucleo {
         ALPHA::ALPHA_Nucleo

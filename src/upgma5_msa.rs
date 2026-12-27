@@ -65,6 +65,9 @@ where
 {
     let mut aln = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut aln, input_file_name, false);
+    // Upstream asserts (Sequence::GetChar) on a sequence with no letters,
+    // e.g. a header-only record; die like -align.
+    die_on_empty_seq(&aln);
     let is_nucleo = multi_sequence_guess_is_nucleo(&aln);
     set_alpha_l209(if is_nucleo {
         ALPHA::ALPHA_Nucleo

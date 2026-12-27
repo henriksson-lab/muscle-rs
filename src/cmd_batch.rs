@@ -64,6 +64,8 @@ where
 
                         let mut ms = MultiSequence::default();
                         multi_sequence_load_mfa_l8(&mut ms, &fasta_file_name, true);
+                        // As -muscle3: upstream asserts on a header-only record.
+                        die_on_empty_seq(&ms);
 
                         let output_file_name = format!("{output_dir}{name}");
                         let final_msa = run_muscle3(&mut m3, &ap, &ms);
