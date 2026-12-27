@@ -25,9 +25,13 @@ pub fn masm_col_get_consensus_aa_char(col: &MASMCol) -> char {
         .as_ref()
         .expect("MASMCol::GetConsensusAAChar, m_MASM is null");
     let fi = masm.aa_feature_idx as usize;
-    assert!(fi < col.freqs_vec.len());
+    if fi >= col.freqs_vec.len() {
+        myassertfail("FI < SIZE(m_FreqsVec)", "masmcol.cpp", 10);
+    }
     let freqs = &col.freqs_vec[fi];
-    assert_eq!(freqs.len(), 20);
+    if freqs.len() != 20 {
+        myassertfail("SIZE(Freqs) == 20", "masmcol.cpp", 12);
+    }
     let mut max_freq = 0.0_f32;
     let mut sum_freq = 0.0_f32;
     let mut max_letter = 0_usize;
@@ -87,7 +91,9 @@ pub fn masm_col_get_aa_scores(col: &MASMCol) -> &[f32] {
         .as_ref()
         .expect("MASMCol::GetAAScores, m_MASM is null");
     let aa_feature_idx = masm.aa_feature_idx as usize;
-    assert!(aa_feature_idx < col.scores_vec.len());
+    if aa_feature_idx >= col.scores_vec.len() {
+        myassertfail("AAFeatureIdx < SIZE(m_ScoresVec)", "masmcol.cpp", 66);
+    }
     &col.scores_vec[aa_feature_idx]
 }
 

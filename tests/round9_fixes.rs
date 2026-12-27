@@ -253,3 +253,35 @@ fn newbench_pfamgroups_bad_input_dies() {
         "Cannot create directory blocker/fa/",
     );
 }
+
+#[test]
+fn swmasm_bad_aa_feature_dies() {
+    let d = tmp_dir("masmaa");
+    let mega = repo_path("muscle/test_data/mega/BB11001.mega");
+    // Feature 0 renamed from AA: no AA feature index.
+    assert_rejected(
+        &d,
+        &[
+            "-swmasm",
+            &repo_path("tests/data/masm_no_aa.masm"),
+            "-query",
+            &mega,
+            "-output",
+            "o.txt",
+        ],
+        "masmcol.cpp(10) assert failed: FI < SIZE(m_FreqsVec)",
+    );
+    // AA feature with 25 letters.
+    assert_rejected(
+        &d,
+        &[
+            "-swmasm",
+            &repo_path("tests/data/masm_aa25.masm"),
+            "-query",
+            &mega,
+            "-output",
+            "o.txt",
+        ],
+        "masmcol.cpp(12) assert failed: SIZE(Freqs) == 20",
+    );
+}

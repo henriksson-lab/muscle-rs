@@ -588,7 +588,11 @@ replicate upstream bugs; expensive checks go behind the opt-in
   Hi`, `Hi <= L`, one species and length per UniProt id, `Lo > 0`) die with
   upstream's assert text, as does a `-newbench_pfamgroups` domain field
   not starting with `PF`. `WriteLetterConfJalView` mismatches die instead
-  of panicking.
+  of panicking. A hand-edited `.masm` with no `AA` feature, or an `AA`
+  feature that is not 20 letters, dies in `MASMCol` with upstream's
+  `masmcol.cpp` asserts (lines 10, 12, 66); upstream's `-swmasm` stops
+  earlier at its SW off-by-one assert, so the texts are checked against
+  the source.
 - **D141 (round 9). `-newbench_selectpfams` reads its argument.**
   Upstream treats the argument as the output file and always reads the
   hardcoded `d:/int/afdb_swissprot_bali/out/pfam_regions_intersect.tsv`
