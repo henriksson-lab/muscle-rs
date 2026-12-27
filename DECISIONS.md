@@ -415,9 +415,10 @@ replicate upstream bugs; expensive checks go behind the opt-in
 - **D100 (round 5). `-transalnref` accepts `.` gaps in the reference and a
   gapped `-input2` sequence** (U100). The reference row's `.` counts as a
   gap, as in upstream `StripGaps`, and the `.` characters are kept in the
-  output rows. The `-input2` sequence enters the extended MSA ungapped. The
-  output equals upstream's output for the same reference with `-` gaps and
-  an ungapped `-input2`; upstream asserts in `transaln.cpp`. The remaining
+  output rows. The `-input2` sequence enters the extended MSA ungapped.
+  Apart from those kept `.` characters, the output equals upstream's output
+  for the same reference with `-` gaps and an ungapped `-input2`; upstream
+  asserts in `transaln.cpp`. The remaining
   `TransAln` and `-transalnref` asserts die with upstream's assert text. An
   empty (or all-gap) reference row or `-input2` sequence dies with "Empty
   sequence >label"; upstream asserts or segfaults in `ViterbiFastMem`. An
@@ -466,3 +467,40 @@ replicate upstream bugs; expensive checks go behind the opt-in
   `-randseed` was not used. muscle-rs guesses the alphabet from a random
   sample of the input, so `-randseed` can change the result and counts as
   used.
+
+## Round 6
+
+- **D110 (round 6). Line-list files keep their bytes.**
+  `ReadStringsFromFile` readers (EFA files, `-pprog` and `-eadistmx_msas`
+  lists, `-bench`/`-batch` accession lists and the other file lists) decode
+  each line as lossy UTF-8, as labels are elsewhere (D7). Non-ASCII labels
+  and paths pass through unchanged; an invalid byte becomes U+FFFD. Before,
+  each byte became one Latin-1 character, which double-encoded UTF-8 labels
+  and made non-ASCII paths unopenable.
+- **D111 (round 6). Byte-based C string truncation.** Where upstream cuts a
+  string by bytes (`substr(0, 20)` on the `-pprog` progress label,
+  `%16.16s`, `%12.12s` and `%8.8s` in logs and one die message), muscle-rs
+  also cuts by bytes and pads by bytes. A multi-byte character cut in the
+  middle becomes U+FFFD instead of the raw partial bytes (and instead of a
+  panic). ASCII text is unchanged.
+- **D112 (round 6). `-transaln` sets the alphabet and HMM parameters**
+  (guessed from the input and reference sequences) before aligning, as
+  `-eadistmx` does (extends D15/D43). Before, the pair HMM was
+  uninitialised and the added sequences came out scattered. Upstream never
+  gets this far (U11). The guess samples at random, so `-randseed` counts
+  as used (as in D108), except with an empty input file, where nothing is
+  aligned and upstream succeeds.
+- **D113 (round 6). `-swsimple2` traces back from the 1-based end cell**,
+  as every other `TraceBackBitSW` caller does. Upstream passes the 0-based
+  cell and always fails `swsimple2.cpp(367) Path == Simple_Path` (U16,
+  `-swsimple2` sibling).
+- **D114 (round 6). `-profseq` empty sequences.** An all-gap profile row or
+  an empty query dies with "Empty sequence >label", as `-profalign` does;
+  upstream asserts in `fwdflat3.cpp` (or dies earlier with `GetGSIByLabel`).
+  `-profprof3` with a profile that has no columns (every row empty) dies
+  the same way; upstream asserts in `sequence.h` `GetChar`.
+- **D115 (round 6). Thread-count reads follow upstream.**
+  `CalcEADistMx` (`-eadistmx`), `GetPostPairsAlignedFlat[_mega]` (the
+  `-pprog` family and `-eadistmx_msas`) and `ProfSeq` read the requested
+  thread count where upstream does, so `-threads` is no longer reported as
+  unused there.
