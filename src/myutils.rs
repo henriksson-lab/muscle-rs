@@ -1088,6 +1088,16 @@ pub fn set_log_file_name(file_name: &str) {
         .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(file);
 }
 
+/// Whether a log file is open (C++ `g_fLog != 0`): upstream skips work
+/// whose only output is the log, e.g. `WriteLocalAln_MASM`.
+#[must_use]
+pub fn log_file_is_open() -> bool {
+    G_LOG_FILE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .is_some()
+}
+
 /// Writes `s` to the global log file and to stderr.
 #[track_caller]
 pub fn log(s: &str) {

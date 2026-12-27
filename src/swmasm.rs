@@ -17,7 +17,9 @@ pub fn sw_fast_masm(
 }
 
 /// CLI entry point: align one MASM against every mega-profile loaded from
-/// `mega_file_name` and emit score table plus traceback output.
+/// `mega_file_name` and emit score table plus traceback output. Returns the
+/// text logged; the local alignments are included only while a log file
+/// is open (as upstream, which writes them to the log only).
 #[track_caller]
 pub fn cmd_swmasm<FLoadMega>(
     masm_file_name: &str,
@@ -65,7 +67,10 @@ where
         let q = mega_get_profile(i);
         let label_q = mega_get_label(i);
         let (score, loi, loj, _leni, _lenj, path) = sw_fast_masm(&mut mem, &m, &q);
-        if !path.is_empty() {
+        // C++ WriteLocalAln_MASM(g_fLog, ...) returns at once without a log
+        // file, so the consensus strings (and their asserts) are only built
+        // when one is open. The returned text then has the Score lines only.
+        if !path.is_empty() && log_file_is_open() {
             let aln_log = write_local_aln_masm(&label_m, &m, &label_q, &q, loi, loj, &path);
             log(&aln_log);
             out.push_str(&aln_log);

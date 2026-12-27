@@ -17,7 +17,10 @@ pub fn get_mega_profile_aa_seq(profile: &[Vec<byte>]) -> String {
             break;
         }
     }
-    assert_ne!(pi, uint::MAX);
+    if pi == uint::MAX {
+        drop(mega);
+        myassertfail("PI != UINT_MAX", "logaln_masm.cpp", 16);
+    }
     let mut seq = String::new();
     for row in profile {
         let letter = row[pi as usize] as usize;

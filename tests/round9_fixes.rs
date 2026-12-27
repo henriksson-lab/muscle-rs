@@ -268,6 +268,10 @@ fn swmasm_bad_aa_feature_dies() {
             &mega,
             "-output",
             "o.txt",
+            // The consensus (and its asserts) is only built for the log
+            // (D150), as upstream's WriteLocalAln_MASM.
+            "-log",
+            "l.txt",
         ],
         "masmcol.cpp(10) assert failed: FI < SIZE(m_FreqsVec)",
     );
@@ -281,6 +285,10 @@ fn swmasm_bad_aa_feature_dies() {
             &mega,
             "-output",
             "o.txt",
+            // The consensus (and its asserts) is only built for the log
+            // (D150), as upstream's WriteLocalAln_MASM.
+            "-log",
+            "l.txt",
         ],
         "masmcol.cpp(12) assert failed: SIZE(Freqs) == 20",
     );
