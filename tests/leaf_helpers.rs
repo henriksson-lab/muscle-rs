@@ -6040,10 +6040,10 @@ fn hmm_path_feature_and_seq_gap_helpers_match_cpp_logic() {
     let perturb_cmd_report = cmd_perturbhmm(2, true);
     assert!(perturb_cmd_report.starts_with("Iter 0, trans 0.000000, emit 0.000000\n"));
     assert!(perturb_cmd_report.contains("Iter 1, trans "));
-    assert_eq!(get_feature_char(true, b'A' as uint), 0);
+    assert_eq!(get_feature_char(true, 0), b'A');
     assert_eq!(get_feature_char(false, 0), b'A');
     assert_eq!(get_feature_char(false, 25), b'Z');
-    assert_eq!(get_feature_char(false, 26), b'{');
+    assert_eq!(get_feature_char(false, 26), b'a');
 
     let mut align_input = MultiSequence::default();
     multi_sequence_from_strings(
@@ -17967,11 +17967,11 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
     std::fs::write(&mega_msa_in, b">p1\nA-C\n>p2\nDE.\n").unwrap();
     let mega_outputs = cmd_mega_msas(mega_msa_in.to_str().unwrap(), &mega_msa_prefix);
     assert_eq!(mega_outputs.len(), 2);
-    assert_eq!(mega_outputs[0].1, b">p1\n\xff-\xff\n>p2\n\xff\xff.\n");
+    assert_eq!(mega_outputs[0].1, b">p1\nA-C\n>p2\nDE.\n");
     assert_eq!(mega_outputs[1].1, b">p1\nA-B\n>p2\nCB.\n");
     assert_eq!(
         std::fs::read(format!("{mega_msa_prefix}AA")).unwrap(),
-        b">p1\n\xff-\xff\n>p2\n\xff\xff.\n"
+        b">p1\nA-C\n>p2\nDE.\n"
     );
     assert_eq!(
         std::fs::read(format!("{mega_msa_prefix}SS")).unwrap(),

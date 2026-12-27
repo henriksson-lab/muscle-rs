@@ -2,20 +2,22 @@
 #[allow(unused_imports)]
 use crate::*;
 
-/// Map a feature letter index to a display character (BLOSUM order for AA, A-Z/a-z otherwise).
+/// Map a feature letter index to a display character: the amino letter for
+/// the AA feature, A-Z then a-z otherwise. Upstream indexes the AA feature
+/// with `g_CharToLetterAmino` (a char-to-letter table, so every residue
+/// became 0xFF) and maps letters 26..51 to `'a' + Letter`; muscle-rs uses
+/// the letter-to-char table and `'a' + Letter - 26` (D132).
+#[track_caller]
 pub fn get_feature_char(is_aa: bool, letter: uint) -> byte {
     if is_aa {
-        let state = ALPHA_STATE
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        return state.char_to_letter[letter as usize] as byte;
+        return letter_to_char_amino(letter as usize) as byte;
     }
     if letter < 26 {
         b'A' + letter as byte
     } else if letter < 26 * 2 {
-        b'a' + letter as byte
+        b'a' + (letter - 26) as byte
     } else {
-        panic!("invalid feature letter");
+        myassertfail("false", "mega_msas.cpp", 11)
     }
 }
 
@@ -61,7 +63,16 @@ pub fn mega_msas_from_aln(
                 if c == '-' || c == '.' {
                     feature_row.push(c as byte);
                 } else {
-                    assert_eq!(profile[pos].len(), feature_count as usize);
+                    // Upstream reads past the profile here (heap overflow).
+                    if pos >= profile.len() {
+                        die(&format!(
+                            "Sequence >{label} has more residues than its Mega profile ({})",
+                            profile.len()
+                        ));
+                    }
+                    if profile[pos].len() != feature_count as usize {
+                        myassertfail("SIZE(Profile[Pos]) == FeatureCount", "mega_msas.cpp", 55);
+                    }
                     let feature_letter = profile[pos][feature_idx as usize] as uint;
                     feature_row.push(get_feature_char(is_aa, feature_letter));
                     pos += 1;

@@ -92,7 +92,7 @@ pub fn masm_col_get_aa_scores(col: &MASMCol) -> &[f32] {
 }
 
 /// C++ `g_LetterToCharAmino[Letter]`: the constant amino table, '?' past it.
-fn letter_to_char_amino(letter: usize) -> char {
+pub(crate) fn letter_to_char_amino(letter: usize) -> char {
     b"ACDEFGHIKLMNPQRSTVWY*"
         .get(letter)
         .map_or('?', |&c| c as char)
