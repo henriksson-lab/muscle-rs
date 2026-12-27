@@ -180,5 +180,6 @@ want U102 && { for n in 63 64; do
                  run U102_$n "${MUSCLE_U24FIX:-$MUSCLE}" -m3select r60.fa -output m3sel_$n.afa -replicates $n -threads 1
                  [ -s m3sel_$n.afa ] && "$MUSCLE" -msaselfscore3 m3sel_$n.afa 2>&1 | grep -a -m1 MSASelfScore3 | sed 's/^/    /'
                done; }
+want U130 && { run U130 "$MUSCLE" -efa_bestconf "$HERE/inputs/efa_highbyte.efa" -output u130.afa; }
 echo
 echo "outputs kept in $T"

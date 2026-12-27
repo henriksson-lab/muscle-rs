@@ -609,3 +609,18 @@ first.
   result also depends on scheduling.
 - muscle-rs keeps a copy of the best MSA, so `-m3select` writes the
   replicate with the highest self-score, whatever the thread count.
+
+### U130 — `TextFile::PutChar` aborts on a byte ≥ 0x80
+- `muscle -efa_bestconf inputs/efa_highbyte.efa -output o.afa` (an EFA
+  whose rows contain the UTF-8 bytes of `é`). `-efa_explode`, `-maxcc`
+  and `-efa_bestcols` fail the same way.
+- Result: `Assertion failed: (i == c), function PutChar, file
+  textfile.cpp, line 125`, exit 134. In a build with `NDEBUG` the bytes are
+  written.
+- Cause: `TextFile::PutChar` (`textfile.cpp:124-125`) compares the return
+  value of `fputc`, which is the byte as an `unsigned char`, with the
+  signed `char c`. For any byte ≥ 0x80 they differ. Labels are written with
+  `PutString` and are not affected; only residues written one at a time
+  are. This is part of the U04 family (signed `char` residues).
+- muscle-rs rejects residue bytes ≥ 0x80 in EFA input with "Invalid
+  non-ASCII byte 0x.. in sequence >label" (D8, D130).
