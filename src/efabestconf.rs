@@ -30,6 +30,12 @@ pub fn cmd_efa_bestconf(file_name: &str, output_file_name: &str) -> (String, uin
         let name = &e.msa_names[msa_index as usize];
         let n1 = ensemble_get_n1(&e, msa_index);
         let col_count = multi_sequence_get_col_count(m);
+        // Upstream takes the median of an empty vector (UB) and, when it
+        // survives, fails writing the zero-column MSA; die as -efa_bestcols
+        // and -maxcc do for zero columns (D91).
+        if col_count == 0 {
+            myassertfail("uColCount > 0", "fasta.cpp", 127);
+        }
         let total_conf = ensemble_get_total_conf(&e, msa_index);
         let median_conf = ensemble_get_median_conf(&e, msa_index);
         if total_conf > best_conf_total {

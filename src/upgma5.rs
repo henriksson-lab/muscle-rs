@@ -382,6 +382,13 @@ pub fn upgma5_read_dist_mx(u: &mut UPGMA5, file_name: &str) {
         let index1 = upgma5_get_label_index(u, &fields[0]);
         let index2 = upgma5_get_label_index(u, &fields[1]);
         let dist = str_to_float_l1204(&fields[2], false) as f32;
+        // D17: a NaN distance dies (upstream's min/max linkage lets it
+        // through to a Tree assert, or writes a tree with nan lengths).
+        if dist.is_nan() {
+            die(&format!(
+                "UPGMA5::ReadDistMx, distance matrix contains NaN (line {line_nr})"
+            ));
+        }
         if index1 == index2 {
             die(&format!(
                 "Line {line_nr} Index1={index1} Index2={index2} Label1='{}' Label2='{}'",
@@ -456,6 +463,10 @@ pub fn upgma5_read_dist_mx2(u: &mut UPGMA5, file_name: &str) {
             continue;
         }
         let dist = str_to_float_l1204(&fields[2], false) as f32;
+        // D17: a NaN distance dies, as in upgma5_read_dist_mx.
+        if dist.is_nan() {
+            die("UPGMA5::ReadDistMx2, distance matrix contains NaN");
+        }
         u.dist_mx[index1 as usize][index2 as usize] = dist;
         u.dist_mx[index2 as usize][index1 as usize] = dist;
         dist_count += 1;

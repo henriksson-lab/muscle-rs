@@ -285,3 +285,46 @@ fn swmasm_bad_aa_feature_dies() {
         "masmcol.cpp(12) assert failed: SIZE(Freqs) == 20",
     );
 }
+
+#[test]
+fn efa_bestconf_zero_columns_dies() {
+    let d = tmp_dir("bestconf0");
+    std::fs::write(d.join("z.efa"), "<a\n>s1\n\n>s2\n\n<b\n>s1\n\n>s2\n\n").unwrap();
+    for cmd in ["-efa_bestconf", "-efa_bestcols", "-maxcc"] {
+        assert_rejected(
+            &d,
+            &[cmd, "z.efa", "-output", "o.afa"],
+            "fasta.cpp(127) assert failed: uColCount > 0",
+        );
+    }
+}
+
+#[test]
+fn upgma5_nan_distance_dies() {
+    let d = tmp_dir("upgma5nan");
+    std::fs::write(d.join("n.tsv"), "a\tb\tnan\na\tc\t0.2\nb\tc\t0.3\n").unwrap();
+    for link in ["min", "max", "avg", "biased"] {
+        assert_rejected(
+            &d,
+            &["-upgma5", "n.tsv", "-linkage", link, "-output", "t.nwk"],
+            "UPGMA5::ReadDistMx, distance matrix contains NaN (line 1)",
+        );
+    }
+    std::fs::write(
+        d.join("n2.tsv"),
+        "distmx\t3\n0\ta\n1\tb\n2\tc\n0\t1\tnan\n0\t2\t0.2\n1\t2\t0.3\n",
+    )
+    .unwrap();
+    assert_rejected(
+        &d,
+        &["-upgma5", "n2.tsv", "-reseek", "-output", "t.nwk"],
+        "UPGMA5::ReadDistMx2, distance matrix contains NaN",
+    );
+    // Infinite distances are still accepted.
+    std::fs::write(d.join("i.tsv"), "a\tb\tinf\na\tc\t0.2\nb\tc\t0.3\n").unwrap();
+    let o = run(
+        &d,
+        &["-upgma5", "i.tsv", "-linkage", "min", "-output", "t.nwk"],
+    );
+    assert!(o.status.success(), "{}", stderr(&o));
+}

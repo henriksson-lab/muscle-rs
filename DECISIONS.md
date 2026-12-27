@@ -614,3 +614,13 @@ replicate upstream bugs; expensive checks go behind the opt-in
   The EFA non-ASCII check (D130) skips lines between `<name` and the first
   `>` of that MSA, which `MSA::FromStrings` discards, so such a file is
   accepted as upstream accepts it.
+- **D143 (round 9). Zero-column `-efa_bestconf` and NaN `-upgma5`
+  distances die.** `-efa_bestconf` on an MSA with no columns dies with
+  `fasta.cpp(127) assert failed: uColCount > 0`, as `-efa_bestcols` and
+  `-maxcc` do (D91); upstream takes the median of an empty vector and
+  crashes. `-upgma5` dies on a NaN distance when it reads the matrix
+  ("UPGMA5::ReadDistMx, distance matrix contains NaN (line N)", or
+  `ReadDistMx2` for `-reseek`), whatever the linkage (D17). Upstream's
+  `std::min`/`std::max` let NaN through to a `Tree::AssertAreNeighbors`
+  failure, and Rust's `f32::min`/`max` dropped it, so `-linkage min|max`
+  used to exit 0. Infinite distances and valid input are unchanged.

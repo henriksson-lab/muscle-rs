@@ -695,6 +695,9 @@ pub fn ensemble_get_median_conf(e: &Ensemble, msa_index: uint) -> f64 {
         let conf = ensemble_get_conf(e, unique_ix);
         confs.push(conf);
     }
+    if confs.is_empty() {
+        die("Ensemble::GetMedianConf, MSA has no columns");
+    }
     confs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
     confs[col_count as usize / 2]
 }
