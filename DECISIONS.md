@@ -366,3 +366,43 @@ replicate upstream bugs; expensive checks go behind the opt-in
   seeds" and "Align" steps, as in upstream. They are still returned in the
   run log. `cmd_uclustpd2` now prints the stats for each pass after that
   pass, as upstream does, so callers no longer print the returned stats.
+
+## Round 4
+
+- **D90 (round 4). An ensemble whose replicates have different numbers of
+  sequences dies with "Bad ensemble, different nr seqs"** (U90). This
+  covers `-fa2efa`, `-efastats`, `-maxcc`, `-disperse` and `-resample`.
+  Upstream upper-cases every replicate over the first one's count and
+  overruns a smaller one before its own count check runs.
+- **D91 (round 4). More input-reachable asserts die with upstream's assert
+  text** (extends D35 and D82). This covers `-profprof3` and `-profseq` with
+  amino mixed with nucleotide (`profprof3.cpp(22)`, `profseq.cpp(67)`),
+  `-muscle3`, `-msaselfscore3` and `-build_prof3` on nucleotide input
+  (`m3alnparams.cpp(141)`), and `-maxcc` when the best MSA has no columns
+  (`fasta.cpp(127)`). `-msaselfscore3` and `-build_prof3` now load the MSA
+  and set the alphabet before reading the M3 parameters, as upstream does,
+  so the "Random number seed" log line comes first again. Upstream leaves
+  an empty `-output` file on the `fasta.cpp(127)` failure; muscle-rs writes
+  none.
+- **D92 (round 4). `-eesort` dies with "Empty sequence >label"** when a
+  query or `-db` record is empty, or all gaps (the loader strips gaps), as
+  in D73. Upstream asserts in the aligner.
+- **D93 (round 4). A failed `-guidetreeout` write leaves no empty `-output`
+  file.** Upstream creates `-output` before it builds the tree, so a
+  `-guidetreeout` path that cannot be created leaves a 0-byte `-output`.
+  muscle-rs dies with the same message and writes nothing.
+- **D94 (round 4). Library runs start from fresh process state for the
+  alphabet, `-cmp_msa` colours and `-newbench_selectpfams` tables**
+  (extends the library API decisions). C++ keeps these in file-scope
+  statics that each process starts empty. Without the reset, a second
+  in-process `-cmp_msa` run picked different colours.
+- **D95 (round 4). `-align` marks the Super5 options used only when it
+  hands over to Super5** (`-minsuper`). Small inputs warn "Option
+  -paircount not used" (and the same for `-super5_minea1`, `-super4_minea1`,
+  `-super4_minea2`) as upstream does. On the `-minsuper` path the options
+  `-super5` reads count as used. Upstream cannot run that path (U52), so
+  `-super5` is the reference. Unused-option warnings now come in
+  `myopts.h` order, as in upstream `CheckUsedOpts`.
+- **D96 (round 4). `muscle file: EMPTYFILE` prints the banner and exits
+  0**, as upstream does. Upstream checks the raw argument count before it
+  expands `file:`, so the usage text is printed only for a bare `muscle`.
