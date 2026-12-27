@@ -389,7 +389,7 @@ pub struct MuscleCli {
     pub minsuper: Option<uint>,
     #[arg(long)]
     pub perm: Option<String>,
-    #[arg(long = "distmxin", alias = "distmx-in")]
+    #[arg(long)]
     pub distmxin: Option<String>,
     #[arg(long = "shrub_size", alias = "shrub-size")]
     pub shrub_size: Option<uint>,
@@ -720,11 +720,7 @@ pub fn app_dispatch_used_opts_for_command(cmd_name: &str) -> &'static [&'static 
             "is_is",
             "il_il",
             "input_order",
-            "super5_minea1",
             "mega",
-            "paircount",
-            "super4_minea1",
-            "super4_minea2",
             "threads",
         ],
         "profalign" => &[
@@ -1050,7 +1046,15 @@ pub fn main_with_args(raw_args: Vec<String>) {
         return;
     }
     let raw_args = if raw_args.iter().any(|a| a == "file:") {
-        expand_file_args(&raw_args)
+        let expanded = expand_file_args(&raw_args);
+        // C++ MyCmdLine prints the usage only when the raw argc is 1; a
+        // `file:` naming an empty file leaves just the program name, so C++
+        // prints the banner, finds no command and exits 0.
+        if expanded.len() <= 1 {
+            crate::myutils::eprint_ignore_errors(&print_banner());
+            return;
+        }
+        expanded
     } else {
         raw_args
     };
@@ -1562,6 +1566,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
                     .clone()
             },
             |input_seq_count| {
+                // C++ cmd_align calls cmd_super5, which reads its own options
+                // (-super5_minea1, -paircount, ...) only on this path.
+                mark_app_dispatch_used_opts("super5");
                 let (_s5, files, log) = cmd_super5(
                     input_file_name,
                     cli.output.as_deref().unwrap_or(""),

@@ -3145,12 +3145,8 @@ pub fn check_used_opts(log_all: bool) -> Vec<String> {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut warnings = Vec::new();
-    for name in FLAG_OPT_NAMES
-        .iter()
-        .chain(UNS_OPT_NAMES.iter())
-        .chain(FLT_OPT_NAMES.iter())
-        .chain(STR_OPT_NAMES.iter())
-    {
+    // C++ CheckUsedOpts walks myopts.h in declaration order.
+    for name in ALL_OPT_NAMES_MYOPTS_ORDER {
         if let Some(entry) = state.get(*name) {
             if entry.value.is_some() && !entry.used {
                 warnings.push(warning(&format!("Option -{name} not used")));
