@@ -11,7 +11,7 @@
 # MUSCLE_U24FIX is optional: upstream with U24 fixed, needed to reach U41,
 # U60 and U102.
 # MUSCLE_U16FIX is optional: upstream with U24 and U16 fixed, needed to
-# reach U101.
+# reach U101 and the U16 -swsimple2 sibling (U16c).
 # Cases marked (asan) only show a clear symptom under sanitizers.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -84,7 +84,9 @@ want U12 && { run U12 "$MUSCLE" -qscore_oldcode "$DATA/ref_alns/BB11001" -ref "$
 want U13 && { run U13 "$MUSCLE" -consseq "$DATA/ref_alns/BB11005" -output o.fa; }
 want U14 && { run U14 "$MUSCLE" -align "$HERE/inputs/m_badsym.mega" -output o.afa; asan U14 "$MUSCLE_ASAN" -align "$HERE/inputs/m_badsym.mega" -output o.afa; }
 want U15 && { run U15 "$MUSCLE" -align "$HERE/inputs/m_zero.mega" -output o.afa;   asan U15 "$MUSCLE_ASAN" -align "$HERE/inputs/m_zero.mega" -output o.afa; }
-want U16 && { run U16 "$MUSCLE" -super7 sw_two.fa -output o.afa; run U16b "$MUSCLE" -sw sw_ident.fa; }
+want U16 && { run U16 "$MUSCLE" -super7 sw_two.fa -output o.afa; run U16b "$MUSCLE" -sw sw_ident.fa
+              # swsimple2 sibling: needs a build with U16 fixed (MUSCLE_U16FIX).
+              run U16c "${MUSCLE_U16FIX:-$MUSCLE}" -swsimple2 sw_ident.fa; }
 want U17 && { run U17 "$MUSCLE" -super7 one.fa -output o.afa;    asan U17 "$MUSCLE_ASAN" -super7 one.fa -output o.afa; }
 want U18 && { run U18 "$MUSCLE" -super7 len1.fa -output o.afa; }
 want U19 && { run U19 "$MUSCLE" -eadistmx "$DATA/fa/BB11001" -output d.tsv; }

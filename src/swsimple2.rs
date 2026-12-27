@@ -341,6 +341,9 @@ where
     mem.tb_bit_allocated_row_count = mem.max_la;
     mem.tb_bit_allocated_col_count = mem.max_lb;
     log(&log_tbsw("Simple2", mem, la, lb));
+    // C++ swsimple2.cpp:363 passes the 0-based Besti, Bestj here, unlike every
+    // other TraceBackBitSW caller, and then fails `Path == Simple_Path`
+    // (U16, -swsimple2 sibling; D113). Pass the 1-based end as they do.
     let (len_i, len_j, traced_path) = trace_back_bit_sw(mem, la, lb, best_i + 1, best_j + 1);
     assert!(best_i + 1 >= len_i);
     assert!(best_j + 1 >= len_j);

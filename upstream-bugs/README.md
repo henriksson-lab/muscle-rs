@@ -237,6 +237,14 @@ clear.
 - Cause: `SWFast_SMx` passes 1-based `Besti+1, Bestj+1` to `TraceBackBitSW`
   (`sw.cpp:265/274`), but `sw.cpp:73-74` asserts `< LA` / `< LB`.
 - Fix: the asserts should be `<=`.
+- Sibling bug in `-swsimple2`: `SWSimple2` (`swsimple2.cpp:363`) passes the
+  0-based `Besti, Bestj` to `TraceBackBitSW`, while every other caller
+  passes `Besti+1, Bestj+1`. The traceback then starts one cell early.
+  On a build with U16 fixed (set `MUSCLE_U16FIX`), `muscle -swsimple2
+  sw_ident.fa` (any FASTA; the command uses built-in sequences) dies with
+  `swsimple2.cpp(367) assert failed: Path == Simple_Path`. Stock upstream
+  dies with U16 first. Fix: pass `Besti+1, Bestj+1`. muscle-rs does this
+  and reports the built-in alignment (score 9.81, path `MMMM`).
 
 ### U09 — `QScorer::CmpRefMSAs` reports Q > 1
 - `muscle -cmp_ref_msas bb5.afa -ref ref_alns/BB11005`, where `bb5.afa` is
