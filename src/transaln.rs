@@ -17,6 +17,10 @@ pub struct TransAln {
     pub msa_col_to_max_inserts: Vec<uint>,
     pub m_path: String,
     pub extended_msa: Option<MultiSequence>,
+    /// Treat `.` in MSA rows as a gap, like `-` (set by `-transalnref`,
+    /// whose `StripGaps` drops both). Upstream's `MakeMSAPath` and
+    /// `CopyDeleteGaps` only know `-`, so a `.` gap made it assert.
+    pub dot_is_gap: bool,
 } // original: TransAln (muscle/src/transaln.h)
 
 /// Dumps the full state of a `TransAln` (paths, inserts, alignments) for
@@ -254,7 +258,7 @@ pub fn trans_aln_make_t_path1(ta: &TransAln, fresh_index: uint) -> String {
     let mut msa_col = 0usize;
     for c in pw_path {
         if *c == b'B' || *c == b'Y' {
-            while msa_path[msa_col] == b'G' {
+            while msa_col < msa_path.len() && msa_path[msa_col] == b'G' {
                 msa_col += 1;
                 path1.push('g');
                 n_gap_msa += 1;
@@ -276,20 +280,28 @@ pub fn trans_aln_make_t_path1(ta: &TransAln, fresh_index: uint) -> String {
                 ng += 1;
                 msa_col += 1;
             }
-            _ => panic!("invalid PW path char {}", *c as char),
+            _ => myassertfail("false", "transaln.cpp", 262),
         }
     }
 
     while msa_col < msa_col_count as usize {
-        assert_eq!(msa_path[msa_col], b'G');
+        if msa_path[msa_col] != b'G' {
+            myassertfail("MSAPath[MSACol] == 'G'", "transaln.cpp", 268);
+        }
         msa_col += 1;
         path1.push('g');
         n_gap_msa += 1;
     }
 
-    assert_eq!(nf + ng + n_gap_msa, msa_col_count);
-    assert_eq!(nf + ni, fresh_l);
-    assert_eq!(nf + ng, ul);
+    if nf + ng + n_gap_msa != msa_col_count {
+        myassertfail("NF + NG + Ng == MSAColCount", "transaln.cpp", 274);
+    }
+    if nf + ni != fresh_l {
+        myassertfail("NF + NI == FreshL", "transaln.cpp", 275);
+    }
+    if nf + ng != ul {
+        myassertfail("NF + NG == UL", "transaln.cpp", 276);
+    }
     path1
 }
 
@@ -297,11 +309,13 @@ pub fn trans_aln_make_t_path1(ta: &TransAln, fresh_index: uint) -> String {
 #[track_caller]
 pub fn trans_aln_make_msa_path(ta: &TransAln, msa_index: uint) -> String {
     let msa_seq = trans_aln_get_msa_seq(ta, msa_index);
-    assert_eq!(msa_seq.char_vec.len() as uint, ta.msa_col_count);
+    if msa_seq.char_vec.len() as uint != ta.msa_col_count {
+        myassertfail("MSASeq.GetLength() == m_MSAColCount", "transaln.cpp", 284);
+    }
     let mut msa_path = String::new();
     for col in 0..ta.msa_col_count {
         let c = msa_seq.char_vec[col as usize];
-        if c == '-' {
+        if c == '-' || (ta.dot_is_gap && c == '.') {
             msa_path.push('G');
         } else {
             msa_path.push('M');
@@ -358,7 +372,10 @@ pub fn trans_aln_init(
         ta.msa_paths.push(msa_path);
 
         let seq = &msa.seqs[msa_index as usize];
-        let ungapped = sequence_copy_delete_gaps(&sequence_get_seq_as_string(seq));
+        let mut ungapped = sequence_copy_delete_gaps(&sequence_get_seq_as_string(seq));
+        if ta.dot_is_gap {
+            ungapped.retain(|c| c != '.');
+        }
         let mut ungapped_seq = Sequence::default();
         sequence_from_string(&mut ungapped_seq, &seq.label, &ungapped);
         ta.ungapped_msa_seqs.push(ungapped_seq);
