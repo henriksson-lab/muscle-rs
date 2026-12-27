@@ -543,3 +543,16 @@ first.
   Clustal weights of a single sequence do not sum to 1, so `Profile3::FromMSA`
   asserts first.
 - muscle-rs dies with the same assert text.
+
+### U90 — `Ensemble::ToUpper` overruns a replicate with fewer sequences
+- `muscle -efastats inputs/efa_fewer_seqs.efa` (an EFA whose second MSA has
+  two sequences and the first three). `-fa2efa`, `-maxcc`, `-disperse` and
+  `-resample` take the same path.
+- Result: the plain build happens to print "Bad ensemble, different nr seqs";
+  under ASan it is a heap-buffer-overflow in `Ensemble::ToUpper` (called from
+  `SetDerived` ← `FromEFA`).
+- Cause: `Ensemble::ToUpper` (`ensemble.cpp:199-213`) loops over
+  `GetSeqCount()`, the first MSA's count, for every MSA. The count check in
+  `SortMSAs` runs only after it.
+- muscle-rs upper-cases each MSA over its own count and then dies with
+  "Bad ensemble, different nr seqs", as upstream means to.

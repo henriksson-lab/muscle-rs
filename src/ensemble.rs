@@ -222,6 +222,10 @@ pub fn ensemble_to_upper(e: &mut Ensemble) {
     let seq_count = ensemble_get_seq_count(e) as usize;
     for msa_index in 0..msa_count {
         let col_count = multi_sequence_get_col_count(&e.msas[msa_index]) as usize;
+        // C++ loops over the first MSA's count and overruns a smaller later
+        // replicate (heap overflow, U90); SortMSAs then dies with "Bad
+        // ensemble, different nr seqs", so stop at this MSA's own count.
+        let seq_count = seq_count.min(e.msas[msa_index].seqs.len());
         for seq_index in 0..seq_count {
             for i in 0..col_count {
                 let c = e.msas[msa_index].seqs[seq_index].char_vec[i];

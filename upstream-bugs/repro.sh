@@ -158,5 +158,6 @@ want U81 && { run U81 "$MUSCLE" -pprog_tree "$DATA/fa/BB11001" -guidetreein t4.n
 awk '/^>/{n++} n<=2' "$DATA/ref_alns/BB11001" > two.afa
 awk '/^>/{n++} n<=1' "$DATA/ref_alns/BB11001" > one.afa
 want U82 && { run U82 "$MUSCLE" -m3refine two.afa; run U82b "$MUSCLE" -m3refine one.afa; }
+want U90 && { run U90 "$MUSCLE" -efastats "$HERE/inputs/efa_fewer_seqs.efa"; asan U90 "$MUSCLE_ASAN" -efastats "$HERE/inputs/efa_fewer_seqs.efa"; }
 echo
 echo "outputs kept in $T"
