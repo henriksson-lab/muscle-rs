@@ -234,11 +234,17 @@ pub fn cmd_newbench_pfamgroups(
         die(&format!("Read error {select_pfams_file_name}: {e}"));
     }
     close_stdio_file(Some(f));
-    for line in String::from_utf8_lossy(&bytes).lines() {
-        if line.is_empty() {
-            continue;
+    // C++ ReadLineStdioFile(FILE *, string &): every '\r' is dropped, a line
+    // ends at '\n', and a final unterminated line counts only if non-empty.
+    // Blank lines are kept (ParseLine then asserts FieldCount >= 7).
+    let segments: Vec<&[u8]> = bytes.split(|&b| b == b'\n').collect();
+    let segment_count = segments.len();
+    for (segment_index, segment) in segments.into_iter().enumerate() {
+        let line_bytes: Vec<u8> = segment.iter().copied().filter(|&b| b != b'\r').collect();
+        if segment_index + 1 == segment_count && line_bytes.is_empty() {
+            break;
         }
-        let line = line.to_string();
+        let line = String::from_utf8_lossy(&line_bytes).into_owned();
         lines.push(line.clone());
         let (dom_str, pfs) = parse_line(&line);
         for pf in pfs {
