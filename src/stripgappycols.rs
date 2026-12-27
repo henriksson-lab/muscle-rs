@@ -14,7 +14,8 @@ pub fn cmd_strip_gappy_cols(
     let seq_count = aln.seqs.len() as uint;
     let col_count = multi_sequence_get_col_count(&aln);
     progress_log(&format!(
-        "{seq_count} seqs, {col_count} cols, max gaps {max_gap_fract:.4}\n"
+        "{seq_count} seqs, {col_count} cols, max gaps {}\n",
+        c_fmt_f(max_gap_fract, 4)
     ));
 
     let mut keep_cols = Vec::<uint>::new();
@@ -31,8 +32,8 @@ pub fn cmd_strip_gappy_cols(
 
     let new_col_count = keep_cols.len() as uint;
     progress_log(&format!(
-        "Keeping {new_col_count} cols ({:.1}%)\n",
-        get_pct(new_col_count as f64, col_count as f64)
+        "Keeping {new_col_count} cols ({}%)\n",
+        c_fmt_f(get_pct(new_col_count as f64, col_count as f64), 1)
     ));
     if new_col_count == 0 {
         myassertfail("NewColCount > 0", "stripgappycols.cpp", 39);

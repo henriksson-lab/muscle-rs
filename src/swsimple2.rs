@@ -392,5 +392,7 @@ pub fn cmd_swsimple2() -> String {
         |pa, pb| path_scorer_aa_blosum62_get_score_ii(&ps, pa, pb),
     );
     let score_s = c_fmt_g(f64::from(score), 3);
-    format!("Score {score_s} path={path}\n")
+    let line = format!("Score {score_s} path={path}\n");
+    log(&line);
+    line
 }

@@ -36,8 +36,9 @@ pub fn cmd_make_a2m(
     }
 
     progress_log(&format!(
-        "{match_count} match cols ({:.1}%), maxgapfract {max_gap_fract:.3}\n",
-        get_pct(match_count as f64, col_count as f64)
+        "{match_count} match cols ({}%), maxgapfract {}\n",
+        c_fmt_f(get_pct(match_count as f64, col_count as f64), 1),
+        c_fmt_f(max_gap_fract, 3)
     ));
     if match_count == 0 {
         myassertfail("MatchCount > 0", "make_a2m.cpp", 38);

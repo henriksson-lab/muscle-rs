@@ -14,7 +14,8 @@ pub fn cmd_strip_gappy_rows(
     let seq_count = aln.seqs.len() as uint;
     let col_count = multi_sequence_get_col_count(&aln);
     progress_log(&format!(
-        "{seq_count} seqs, {col_count} cols, max gaps {max_gap_fract:.4}\n"
+        "{seq_count} seqs, {col_count} cols, max gaps {}\n",
+        c_fmt_f(max_gap_fract, 4)
     ));
     let mut discard_count = 0_u32;
     let mut out = String::new();
@@ -41,8 +42,8 @@ pub fn cmd_strip_gappy_rows(
     assert!(discard_count <= seq_count);
     write_output_file(output_file_name, &out);
     progress_log(&format!(
-        "Discarded {discard_count} / {seq_count} seqs ({:.1}%)\n",
-        get_pct(discard_count as f64, seq_count as f64)
+        "Discarded {discard_count} / {seq_count} seqs ({}%)\n",
+        c_fmt_f(get_pct(discard_count as f64, seq_count as f64), 1)
     ));
     discard_count
 }

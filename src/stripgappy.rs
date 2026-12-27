@@ -14,7 +14,8 @@ pub fn cmd_strip_gappy(
     let seq_count = aln.seqs.len() as uint;
     let col_count = multi_sequence_get_col_count(&aln);
     progress_log(&format!(
-        "{seq_count} seqs, {col_count} cols, max gaps {max_gap_fract:.4}, {}\n",
+        "{seq_count} seqs, {col_count} cols, max gaps {}, {}\n",
+        c_fmt_f(max_gap_fract, 4),
         c_fmt_g(max_gap_fract_row, 3)
     ));
 

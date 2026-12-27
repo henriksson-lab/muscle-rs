@@ -3232,9 +3232,13 @@ pub fn main_with_args(raw_args: Vec<String>) {
         });
         String::new()
     } else if cli.test_malloc.is_some() {
-        cmd_test_malloc()
+        // C++ only ProgressLogs these lines; nothing goes to stdout.
+        let _ = cmd_test_malloc();
+        String::new()
     } else if cli.swsimple2.is_some() {
-        cmd_swsimple2()
+        // C++ Log()s the score line (log file only); nothing goes to stdout.
+        let _ = cmd_swsimple2();
+        String::new()
     } else if cli.build_guide_tree.is_some() {
         cmd_build_guide_tree()
     } else if cli.test.is_some() {
