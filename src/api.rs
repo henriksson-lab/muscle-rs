@@ -20,7 +20,8 @@ pub(crate) fn panics_quiet() -> bool {
 
 /// Marks this thread's panics as reported through the library result.
 pub(crate) fn set_panics_quiet(quiet: bool) {
-    PANICS_QUIET.with(|q| q.set(quiet));
+    // try_with: build() may run from a thread-local destructor.
+    let _ = PANICS_QUIET.try_with(|q| q.set(quiet));
 }
 
 type PanicHook = Box<dyn Fn(&std::panic::PanicHookInfo<'_>) + Sync + Send + 'static>;
@@ -36,6 +37,13 @@ struct QuietPanicHookGuard {
 
 impl QuietPanicHookGuard {
     fn install() -> Self {
+        // The panic hook cannot be changed from a thread that is already
+        // panicking (e.g. build() called from a Drop during unwinding):
+        // take_hook/set_hook would panic and abort the process. Leave the
+        // host's hook in place then; errors still come back as MuscleError.
+        if std::thread::panicking() {
+            return Self { previous: None };
+        }
         let previous: Arc<PanicHook> = Arc::new(std::panic::take_hook());
         let forward = Arc::clone(&previous);
         std::panic::set_hook(Box::new(move |info| {
@@ -61,13 +69,19 @@ impl QuietPanicHookGuard {
 impl Drop for QuietPanicHookGuard {
     fn drop(&mut self) {
         set_panics_quiet(false);
+        let Some(previous) = self.previous.take() else {
+            return;
+        };
+        if std::thread::panicking() {
+            // Cannot restore from a panicking thread; the quiet hook stays
+            // but, with this thread no longer quiet, only forwards.
+            return;
+        }
         // Drops the quiet hook and with it its clone of `previous`.
         drop(std::panic::take_hook());
-        if let Some(previous) = self.previous.take() {
-            match Arc::try_unwrap(previous) {
-                Ok(hook) => std::panic::set_hook(hook),
-                Err(shared) => std::panic::set_hook(Box::new(move |info| shared(info))),
-            }
+        match Arc::try_unwrap(previous) {
+            Ok(hook) => std::panic::set_hook(hook),
+            Err(shared) => std::panic::set_hook(Box::new(move |info| shared(info))),
         }
     }
 }
@@ -248,7 +262,11 @@ impl MuscleBuilder {
     /// [`MuscleError`]; nothing is printed for them on stderr. While this
     /// runs, a temporary panic hook is installed (and the previous one
     /// restored afterwards); panics on threads other than this one and its
-    /// workers are passed on to the previous hook.
+    /// workers are passed on to the previous hook. A hook the host installs
+    /// with [`std::panic::set_hook`] while a `build()` is running is replaced
+    /// when that previous hook is restored. Called from a thread that is
+    /// already panicking (e.g. from a `Drop` during unwinding), `build()`
+    /// leaves the panic hook alone, so the host's hook sees its errors.
     pub fn build(self) -> Result<Alignment, MuscleError> {
         let _guard = API_LOCK
             .lock()

@@ -4,6 +4,17 @@ use muscle_rs::*;
 
 const BB11005: &str = "muscle/test_data/fa/BB11005";
 
+/// The tests here swap the process panic hook (and build() swaps it too):
+/// run them one at a time even under the parallel test runner, so one test's
+/// build() cannot restore a hook over another test's.
+static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn serial() -> std::sync::MutexGuard<'static, ()> {
+    SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 fn builder_align() -> String {
     Muscle::builder()
         .input_file(BB11005)
@@ -21,6 +32,7 @@ fn tmp_path(name: &str) -> String {
 
 #[test]
 fn builder_after_main_with_args_is_independent() {
+    let _serial = serial();
     let before = builder_align();
     // A CLI run that initialises the pair-HMM with a perturbed model.
     let out = tmp_path("perturbed.afa");
@@ -39,6 +51,7 @@ fn builder_after_main_with_args_is_independent() {
 
 #[test]
 fn builder_error_after_main_with_args_does_not_exit() {
+    let _serial = serial();
     main_with_args(
         [
             "muscle",
@@ -75,6 +88,7 @@ fn cli_output(args: &[&str], name: &str) -> String {
 
 #[test]
 fn main_with_args_runs_do_not_share_hmm_or_mega_state() {
+    let _serial = serial();
     let super5 = ["muscle", "-super5", BB11005];
     let plain1 = cli_output(&super5, "s5_plain1.afa");
     let mut perturbed_args = super5.to_vec();
@@ -100,6 +114,7 @@ fn main_with_args_runs_do_not_share_hmm_or_mega_state() {
 
 #[test]
 fn builder_tree_perm_all_is_an_error() {
+    let _serial = serial();
     let err = Muscle::builder()
         .input_file(BB11005)
         .threads(1)
@@ -116,6 +131,7 @@ fn builder_tree_perm_all_is_an_error() {
 
 #[test]
 fn main_with_args_cmp_msa_runs_are_independent() {
+    let _serial = serial();
     // -cmp_msa picks random colours from file-scope state that a fresh C++
     // process starts unset; a second in-process run must match the first.
     let cmp = [
@@ -152,6 +168,7 @@ fn align_path(path: &str) -> Result<String, MuscleError> {
 
 #[test]
 fn input_fasta_parses_like_input_file() {
+    let _serial = serial();
     let texts = [
         // Duplicate labels: renamed "<label> dupelabel<N>", not an error.
         ">x\nMKVLAAGIVALLA\n>x\nMKVIAAGIVLLA\n>y\nMKVLAGIVALA\n",
@@ -182,6 +199,7 @@ fn input_fasta_parses_like_input_file() {
 
 #[test]
 fn input_file_loads_mega_like_cli_align() {
+    let _serial = serial();
     let mega = "muscle/test_data/mega/BB11005.mega";
     let api = align_path(mega).expect("mega input should align");
     let cli = cli_output(&["muscle", "-align", mega], "mega_cli.afa");
@@ -192,6 +210,7 @@ fn input_file_loads_mega_like_cli_align() {
 
 #[test]
 fn build_errors_do_not_reach_the_panic_hook() {
+    let _serial = serial();
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
     let calls = Arc::new(AtomicUsize::new(0));
