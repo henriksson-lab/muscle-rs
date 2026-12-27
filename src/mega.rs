@@ -57,10 +57,9 @@ pub(crate) fn mega_reset_process_state() {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = new_mega_state();
     MEGA_LOADED.store(false, std::sync::atomic::Ordering::Relaxed);
-    MEGA_HAS_BAD_VALUE.store(false, std::sync::atomic::Ordering::Relaxed);
-    *MEGA_BAD_VALUE
+    *MEGA_PAIR_HMM_NAN_MSG
         .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = String::new();
     MEGA_DUPLICATE_SEQUENCE_WARNING_DONE.store(false, std::sync::atomic::Ordering::Relaxed);
 }
 
@@ -534,36 +533,33 @@ pub fn mega_from_file(file_name: &str) {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = local;
     MEGA_LOADED.store(true, std::sync::atomic::Ordering::Relaxed);
-    if let Some(what) = bad_value {
-        *MEGA_BAD_VALUE
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) =
-            Some(format!("Invalid mega file {file_name}, {what}"));
-        MEGA_HAS_BAD_VALUE.store(true, std::sync::atomic::Ordering::Relaxed);
-    }
+    // Message for mega_die_pair_hmm_nan: name the first NaN/infinite value
+    // when there is one (the likely cause), else the overflow.
+    let what = bad_value
+        .unwrap_or_else(|| "scores overflow (frequency or feature weight too large)".to_string());
+    *MEGA_PAIR_HMM_NAN_MSG
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) =
+        format!("Invalid mega file {file_name}, {what}");
 }
 
-/// Set when the loaded Mega file has a NaN or infinite feature weight, or a
-/// NaN or +inf frequency. Commands that only read the profiles or log-odds
-/// (`-masm_train`, `-swmasm`, ...) work with such a file upstream; the
-/// pair-HMM forward/backward aborts in `LOGEXP1` (U170), so muscle-rs dies
-/// there instead ([`mega_check_pair_hmm_values`]).
-static MEGA_HAS_BAD_VALUE: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
-static MEGA_BAD_VALUE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+/// Fatal-error text for [`mega_die_pair_hmm_nan`], set when a Mega file is
+/// loaded. Loading never dies on NaN/infinite values: commands that only read
+/// the profiles or log-odds (`-masm_train`, `-swmasm`, ...) work with such a
+/// file upstream, as do pair-HMM commands whose aligned pairs never use them.
+static MEGA_PAIR_HMM_NAN_MSG: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 
-/// Dies if the loaded Mega file has values that make the pair-HMM scores
-/// NaN (see `MEGA_HAS_BAD_VALUE`).
+/// Dies where upstream's Mega pair-HMM aborts in `LOGEXP1` (U170): a NaN
+/// reached a forward/backward/total-probability `LOG_ADD`, from a NaN or
+/// infinite frequency or weight used by a scored pair, or from scores that
+/// overflow `f32`. Does not lock the Mega state (callers may hold it).
 #[track_caller]
-pub fn mega_check_pair_hmm_values() {
-    if MEGA_HAS_BAD_VALUE.load(std::sync::atomic::Ordering::Relaxed) {
-        let msg = MEGA_BAD_VALUE
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone()
-            .unwrap_or_default();
-        die(&msg);
-    }
+pub fn mega_die_pair_hmm_nan() -> ! {
+    let msg = MEGA_PAIR_HMM_NAN_MSG
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone();
+    die(&msg)
 }
 
 /// Return the weighted log-probability insertion score at one profile position.

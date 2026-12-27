@@ -13,8 +13,6 @@ pub fn mega_calc_fwd_flat_mega(profile_x: &[Vec<byte>], profile_y: &[Vec<byte>],
         ));
     }
     assert!(lx > 0 && ly > 0);
-    // C++ aborts in LOGEXP1 on NaN scores from a bad Mega file (U170).
-    mega_check_pair_hmm_values();
     assert!(flat.len() >= get_fb_size(lx, ly) as usize);
 
     let start_score = *PAIR_HMM_START_SCORE
@@ -23,6 +21,14 @@ pub fn mega_calc_fwd_flat_mega(profile_x: &[Vec<byte>], profile_y: &[Vec<byte>],
     let trans_score = *PAIR_HMM_TRANS_SCORE
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
+    // Set where C++ LOG_ADD aborts in LOGEXP1 (NaN scores from a bad Mega
+    // file, U170); checked once after the pass.
+    let mut bad = false;
+    // Zero transitions give -inf scores; LOG_ADD(-inf, -inf) is -inf then (D60).
+    let allow_ninf = start_score
+        .iter()
+        .chain(trans_score.iter().flatten())
+        .any(|&t| t == f32::NEG_INFINITY);
     let t_sm = start_score[HMMSTATE_M as usize];
     let t_si = start_score[HMMSTATE_IX as usize];
     let t_sj = start_score[HMMSTATE_JX as usize];
@@ -115,30 +121,50 @@ pub fn mega_calc_fwd_flat_mega(profile_x: &[Vec<byte>], profile_y: &[Vec<byte>],
                 let jx_m = flat[base_i1_j1 + HMMSTATE_JX as usize] + t_jm;
                 let iy_m = flat[base_i1_j1 + HMMSTATE_IY as usize] + t_im;
                 let jy_m = flat[base_i1_j1 + HMMSTATE_JY as usize] + t_jm;
-                let sum_prev = log_add_hack(
+                let sum_prev = log_add_hack_chk(
                     m_m,
-                    log_add_hack(ix_m, log_add_hack(jx_m, log_add_hack(iy_m, jy_m))),
+                    log_add_hack_chk(
+                        ix_m,
+                        log_add_hack_chk(
+                            jx_m,
+                            log_add_hack_chk(iy_m, jy_m, allow_ninf, &mut bad),
+                            allow_ninf,
+                            &mut bad,
+                        ),
+                        allow_ninf,
+                        &mut bad,
+                    ),
+                    allow_ninf,
+                    &mut bad,
                 );
                 flat[base_i_j + HMMSTATE_M as usize] = sum_prev + emit_pair;
             }
 
             let prev_m_i1_j = flat[base_i1_j + HMMSTATE_M as usize];
             let prev_m_i_j1 = flat[base_i_j1 + HMMSTATE_M as usize];
-            flat[base_i_j + HMMSTATE_IX as usize] = log_add_hack(
+            flat[base_i_j + HMMSTATE_IX as usize] = log_add_hack_chk(
                 flat[base_i1_j + HMMSTATE_IX as usize] + t_ii,
                 prev_m_i1_j + t_mi,
+                allow_ninf,
+                &mut bad,
             ) + emit_x;
-            flat[base_i_j + HMMSTATE_JX as usize] = log_add_hack(
+            flat[base_i_j + HMMSTATE_JX as usize] = log_add_hack_chk(
                 flat[base_i1_j + HMMSTATE_JX as usize] + t_jj,
                 prev_m_i1_j + t_mj,
+                allow_ninf,
+                &mut bad,
             ) + emit_x;
-            flat[base_i_j + HMMSTATE_IY as usize] = log_add_hack(
+            flat[base_i_j + HMMSTATE_IY as usize] = log_add_hack_chk(
                 flat[base_i_j1 + HMMSTATE_IY as usize] + t_ii,
                 prev_m_i_j1 + t_mi,
+                allow_ninf,
+                &mut bad,
             ) + emit_y;
-            flat[base_i_j + HMMSTATE_JY as usize] = log_add_hack(
+            flat[base_i_j + HMMSTATE_JY as usize] = log_add_hack_chk(
                 flat[base_i_j1 + HMMSTATE_JY as usize] + t_jj,
                 prev_m_i_j1 + t_mj,
+                allow_ninf,
+                &mut bad,
             ) + emit_y;
 
             base_i_j += base_inc_j;
@@ -151,5 +177,8 @@ pub fn mega_calc_fwd_flat_mega(profile_x: &[Vec<byte>], profile_y: &[Vec<byte>],
         base_i1_j += base_inc_j;
         base_i_j1 += base_inc_j;
         base_i1_j1 += base_inc_j;
+    }
+    if bad {
+        mega_die_pair_hmm_nan();
     }
 }

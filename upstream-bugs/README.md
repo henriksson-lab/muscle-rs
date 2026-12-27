@@ -655,21 +655,28 @@ first.
 - muscle-rs writes the amino letters, so `xAA` has the input rows'
   residues (D132).
 
-### U170 — NaN or infinite Mega frequency or weight aborts in `LOGEXP1`
+### U170 — NaN, infinite or overflowing Mega values abort in `LOGEXP1`
 - `muscle -align inputs/mega_freq_nan.mega -output o.afa -threads 1`
   (`mega/BB11001.mega` with the first `freqs` value changed to `nan`);
   `-uclust` and `-eacluster` on the same file behave alike.
 - Result: `Assertion failed: (x >= 0.00f), function LOGEXP1, scoretype.h:102`
   (exit 134). The same for `inf` in a `freqs` line or the joint frequency
-  matrix, and for an infinite or NaN feature weight. With `NDEBUG` the run
-  would carry on with NaN scores.
+  matrix, for an infinite or NaN feature weight, and for a finite weight so
+  large (about `1e37`, line 2 field 4 of `BB11001.mega`) that the weighted
+  scores overflow `f32`. With `NDEBUG` the run would carry on with NaN
+  scores.
 - Cause: `Mega::FromFile` accepts any number `strtod` parses. A frequency
   below `VERY_SMALL_FREQ` (also negative or `-inf`) is clamped, but NaN and
-  `+inf` are not, and their logarithm reaches the pair-HMM. U51 family.
+  `+inf` are not, and their logarithm reaches the pair-HMM; weights are not
+  checked at all. The abort comes only when a bad score is used: a NaN or
+  infinite value on a letter (or letter pair) that no aligned pair uses is
+  harmless, and upstream exits 0. U51 family.
 - muscle-rs dies with "Invalid mega file FILE, frequency 'nan'" (or
-  "feature weight '...'") when the pair-HMM would use the values. Commands
-  that do not run the pair-HMM (`-masm_train`, `-swmasm`, ...) still accept
-  the file, as upstream does (D172).
+  "feature weight '...'", or "scores overflow (frequency or feature weight
+  too large)") exactly where upstream aborts: when a NaN reaches a
+  `LOG_ADD` of the Mega forward/backward pass or the total probability
+  (D172). Files whose bad values are never used, and commands that do not
+  run the pair-HMM (`-masm_train`, `-swmasm`, ...), work as upstream.
 
 ### U171 — `-permute_tree` on a two-leaf tree without parentheses
 - `muscle -permute_tree inputs/tree_2leaf.nwk -prefix x_`, where the tree

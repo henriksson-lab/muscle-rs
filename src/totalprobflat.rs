@@ -12,8 +12,21 @@ pub fn calc_total_prob_flat(flat_fwd: &[f32], flat_bwd: &[f32], lx: uint, ly: ui
     assert!(flat_bwd.len() >= base + state_count);
 
     let mut sum = LOG_ZERO;
+    let mut bad = false;
     for state in 0..state_count {
-        sum = log_add_hack(sum, flat_fwd[base + state] + flat_bwd[base + state]);
+        sum = log_add_hack_chk(
+            sum,
+            flat_fwd[base + state] + flat_bwd[base + state],
+            true,
+            &mut bad,
+        );
+    }
+    if bad {
+        // C++ LOG_PLUS_EQUALS fails assert(x >= 0) in LOGEXP1 here.
+        if MEGA_LOADED.load(std::sync::atomic::Ordering::Relaxed) {
+            mega_die_pair_hmm_nan();
+        }
+        myassertfail("x >= 0.00f", "scoretype.h", 102);
     }
     sum
 }

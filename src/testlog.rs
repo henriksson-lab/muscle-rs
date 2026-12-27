@@ -56,6 +56,33 @@ pub fn log_add_hack(x: f32, y: f32) -> f32 {
     }
 }
 
+/// [`log_add_hack`] that also records, in `bad`, the inputs on which C++
+/// `LOG_ADD` fails `assert(x >= 0)` in `LOGEXP1` (scoretype.h:102): `x - y`
+/// is NaN (a NaN argument, or two equal infinities). With `allow_ninf`
+/// (zero HMM transitions are configured) two `-inf` are not recorded:
+/// muscle-rs treats that sum as `-inf` (D60). The result is the same as
+/// `log_add_hack`, so valid input is unaffected.
+#[inline(always)]
+pub fn log_add_hack_chk(x: f32, y: f32, allow_ninf: bool, bad: &mut bool) -> f32 {
+    if x < y {
+        return if x == LOG_ZERO || y - x >= LOG_UNDERFLOW_THRESHOLD {
+            y
+        } else {
+            hack(y - x) + x
+        };
+    }
+    if y == LOG_ZERO {
+        return x;
+    }
+    let d = x - y;
+    if d < LOG_UNDERFLOW_THRESHOLD {
+        hack(d) + y
+    } else {
+        *bad |= d.is_nan() & !(allow_ninf && x == f32::NEG_INFINITY && y == f32::NEG_INFINITY);
+        x
+    }
+}
+
 /// Numerically stable `log(1 + exp(x))`, returning 0 for very negative
 /// inputs.
 #[track_caller]
