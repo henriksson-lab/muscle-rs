@@ -860,7 +860,7 @@ pub fn read_line_stdio_file_l605(f: &mut std::fs::File, bytes: uint32) -> Option
     if line.last() == Some(&b'\n') || line.last() == Some(&b'\r') {
         line.pop();
     }
-    Some(String::from_utf8(line).expect("line is not UTF-8"))
+    Some(String::from_utf8_lossy(&line).into_owned())
 }
 
 /// Reads one tab-delimited line of `field_count` fields, or an empty vector on EOF.
@@ -878,13 +878,13 @@ pub fn read_tabbed_line(f: &mut std::fs::File, field_count: uint) -> Vec<String>
 /// Return false on EOF, true if line successfully read.
 #[track_caller]
 pub fn read_line_stdio_file_l650(f: &mut std::fs::File) -> Option<String> {
-    let mut line = String::new();
+    let mut line: Vec<u8> = Vec::new();
     let mut buf = [0_u8; 1];
     loop {
         match std::io::Read::read(f, &mut buf) {
             Ok(0) => {
                 if !line.is_empty() {
-                    return Some(line);
+                    return Some(String::from_utf8_lossy(&line).into_owned());
                 }
                 return None;
             }
@@ -894,9 +894,9 @@ pub fn read_line_stdio_file_l650(f: &mut std::fs::File) -> Option<String> {
                     continue;
                 }
                 if c == b'\n' {
-                    return Some(line);
+                    return Some(String::from_utf8_lossy(&line).into_owned());
                 }
-                line.push(c as char);
+                line.push(c);
             }
             Err(e) => die(&format!("ReadLineStdioFile, errno={e}")),
         }
@@ -1676,6 +1676,23 @@ pub fn secs_to_hhmmss(secs: uint) -> String {
     } else {
         format!("{hh:02}:{mm:02}:{ss:02}")
     }
+}
+
+/// The first `max_bytes` bytes of `s`, as C++ `string::substr(0, n)` or a
+/// printf precision would take them. A multi-byte character cut in the
+/// middle becomes U+FFFD (lossy), so this never panics.
+pub fn c_truncate_bytes(s: &str, max_bytes: usize) -> String {
+    let b = s.as_bytes();
+    String::from_utf8_lossy(&b[..b.len().min(max_bytes)]).into_owned()
+}
+
+/// C printf `%{width}.{precision}s`: at most `precision` bytes of `s`,
+/// right-aligned to `width` bytes (padding counts bytes, as C does).
+pub fn c_fmt_s(s: &str, width: usize, precision: usize) -> String {
+    let n = s.len().min(precision);
+    let mut out = " ".repeat(width.saturating_sub(n));
+    out.push_str(&c_truncate_bytes(s, precision));
+    out
 }
 
 /// C printf `%.{precision}g` (C locale): round to `precision` significant
@@ -2701,13 +2718,13 @@ pub fn starts_with_l1982(s: &str, t: &str) -> bool {
 /// Returns an uppercase copy of `s` (ASCII only).
 #[track_caller]
 pub fn to_upper(s: &str) -> String {
-    s.bytes().map(|c| c.to_ascii_uppercase() as char).collect()
+    s.to_ascii_uppercase()
 }
 
 /// Returns a lowercase copy of `s` (ASCII only).
 #[track_caller]
 pub fn to_lower(s: &str) -> String {
-    s.bytes().map(|c| c.to_ascii_lowercase() as char).collect()
+    s.to_ascii_lowercase()
 }
 
 /// Removes ASCII whitespace from `str_` in place.
@@ -3556,13 +3573,13 @@ pub fn get_base_name(path_name: &str) -> String {
             start = i + 1;
         }
     }
-    let mut base_name = String::new();
-    for (i, c) in path_name.bytes().enumerate().skip(start) {
-        if i + n == n && c == b'/' {
-            break;
-        }
-        base_name.push(c as char);
-    }
+    // `start` follows an ASCII '/' or '\\' (or is 0), so it is a char
+    // boundary. C++ stops at a '/' only when it is the first byte (i == 0).
+    let mut base_name = if start == 0 && path_name.starts_with('/') {
+        String::new()
+    } else {
+        path_name[start..].to_string()
+    };
     for ext in [".afa", ".fa", ".aln", ".msa"] {
         if let Some(p) = base_name.find(ext) {
             base_name.truncate(p);
@@ -3589,11 +3606,11 @@ pub fn seq_to_fasta_l2571(seq: &[byte], label: Option<&str>) -> String {
     if seq.is_empty() {
         return String::new();
     }
-    let mut out = String::new();
+    let mut out: Vec<u8> = Vec::new();
     if let Some(label) = label {
-        out.push('>');
-        out.push_str(label);
-        out.push('\n');
+        out.push(b'>');
+        out.extend_from_slice(label.as_bytes());
+        out.push(b'\n');
     }
     let rowlen = 80;
     let block_count = seq.len().div_ceil(rowlen);
@@ -3603,12 +3620,10 @@ pub fn seq_to_fasta_l2571(seq: &[byte], label: Option<&str>) -> String {
         if to >= seq.len() {
             to = seq.len();
         }
-        for &c in &seq[from..to] {
-            out.push(c as char);
-        }
-        out.push('\n');
+        out.extend_from_slice(&seq[from..to]);
+        out.push(b'\n');
     }
-    out
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// Fisher-Yates shuffle of `v` in place using the global PRNG.

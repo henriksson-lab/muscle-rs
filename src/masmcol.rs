@@ -135,8 +135,7 @@ pub fn masm_col_log_me(col: &MASMCol) -> String {
         let alpha_size = mega.alpha_sizes[feature_idx] as usize;
         let name = &mega.feature_names[feature_idx];
         let scores = &col.scores_vec[feature_idx];
-        let truncated_name: String = name.chars().take(8).collect();
-        out.push_str(&format!("  | {truncated_name:>8} |"));
+        out.push_str(&format!("  | {} |", c_fmt_s(name, 8, 8)));
         for letter in 0..alpha_size {
             out.push_str(&format!(
                 " {}={}",

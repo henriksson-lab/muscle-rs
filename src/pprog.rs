@@ -49,21 +49,23 @@ pub fn read_strings_from_file(file_name: &str) -> Vec<String> {
     }
     let bytes = std::fs::read(file_name)
         .unwrap_or_else(|e| die(&format!("Cannot open {file_name}, {}", errno_msg(&e))));
+    // Lines are collected as raw bytes and decoded per line (lossy UTF-8, as
+    // labels are elsewhere, D7), so non-ASCII text and paths survive.
     let mut strings = Vec::new();
-    let mut line = String::new();
+    let mut line: Vec<u8> = Vec::new();
     for b in bytes {
         if b == b'\r' {
             continue;
         }
         if b == b'\n' {
-            strings.push(line);
-            line = String::new();
+            strings.push(String::from_utf8_lossy(&line).into_owned());
+            line.clear();
         } else {
-            line.push(b as char);
+            line.push(b);
         }
     }
     if !line.is_empty() {
-        strings.push(line);
+        strings.push(String::from_utf8_lossy(&line).into_owned());
     }
     strings
 }

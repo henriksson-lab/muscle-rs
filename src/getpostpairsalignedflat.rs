@@ -13,11 +13,8 @@ pub fn p_prog_get_post_pairs_aligned_flat(
     seq_indexes2: &[uint],
     sparse_posts: &mut Vec<MySparseMx>,
 ) -> f32 {
-    let progress_str = if progress_str.len() > 20 {
-        &progress_str[..20]
-    } else {
-        progress_str
-    };
+    // C++ ProgressStr.substr(0, 20): bytes, lossy if a character is cut.
+    let progress_str = c_truncate_bytes(progress_str, 20);
 
     let seq_count1 = msa1.seqs.len() as uint;
     let seq_count2 = msa2.seqs.len() as uint;
@@ -26,6 +23,8 @@ pub fn p_prog_get_post_pairs_aligned_flat(
     assert!(sparse_posts.is_empty());
 
     sparse_posts.resize(pair_count as usize, MySparseMx::default());
+    // C++ getpostpairsalignedflat.cpp:24 reads the thread count (marks -threads used).
+    let _ = get_requested_thread_count();
 
     let mut sum_ea = 0.0_f32;
     for pair_index in 0..pair_count {

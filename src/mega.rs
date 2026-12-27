@@ -162,8 +162,10 @@ pub fn mega_get_profile_by_seq(seq: &str, fail_on_error: bool) -> Option<Vec<Vec
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(idx) = mega.seq_to_idx.get(seq) else {
         if fail_on_error {
-            let prefix: String = seq.chars().take(16).collect();
-            die(&format!("Mega::GetProfileBySeq({prefix:>16}...)"));
+            die(&format!(
+                "Mega::GetProfileBySeq({}...)",
+                c_fmt_s(seq, 16, 16)
+            ));
         }
         return None;
     };

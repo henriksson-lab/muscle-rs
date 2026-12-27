@@ -110,8 +110,7 @@ pub fn msa_log_me(msa: &MultiSequence) -> String {
         out.push('\n');
         for seq_index in 0..msa.seqs.len() {
             let name = msa_get_seq_name(msa, seq_index as uint);
-            let display_name = if name.len() > 12 { &name[..12] } else { &name };
-            out.push_str(&format!("{display_name:>12}"));
+            out.push_str(&c_fmt_s(&name, 12, 12));
             out.push_str("           ");
             for i in start..end {
                 out.push(msa_get_char(msa, seq_index as uint, i));

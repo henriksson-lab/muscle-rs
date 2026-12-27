@@ -55,9 +55,10 @@ where
         // out as 0; the Rust aligner reports UINT_MAX there.
         let loi = if loi == uint::MAX { 0 } else { loi };
         let loj = if loj == uint::MAX { 0 } else { loj };
-        let label = q.label.chars().take(16).collect::<String>();
+        // %16.16s: bytes (lossy if a character is cut), padded by bytes.
+        let label = c_fmt_s(&q.label, 16, 16);
         let query_log = format!(
-            "{:>10}  {:>16}  {:7}  {:7}  {}\n\n",
+            "{:>10}  {}  {:7}  {:7}  {}\n\n",
             format_g3(score),
             label,
             loi,
