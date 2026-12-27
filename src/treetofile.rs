@@ -28,6 +28,29 @@ pub fn tree_to_file_l13(t: &Tree, file_name: &str) {
     text_file_write_output(file_name, &file.data);
 }
 
+/// Write tree `t` as upstream `TextFile TF(FileName, true); t.ToFile(TF)`
+/// does (`-upgma5`, `-upgma5_msa`). Unlike `Tree::ToFile(FileName)`, an
+/// empty name is not skipped: `fopen("")` fails and `TextFile` dies.
+#[track_caller]
+pub fn tree_to_text_file(t: &Tree, file_name: &str) {
+    if file_name.is_empty() {
+        die("Cannot open '' errno=2\n");
+    }
+    let mut file = TextFile::default();
+    tree_to_file_l22(t, &mut file);
+    if file_name == "-" {
+        text_file_write_output(file_name, &file.data);
+        return;
+    }
+    if let Err(e) = std::fs::write(file_name, &file.data) {
+        die(&format!(
+            "Cannot open '{}' errno={}\n",
+            file_name,
+            e.raw_os_error().unwrap_or(0)
+        ));
+    }
+}
+
 /// Serialize tree `t` to `file` in Newick format (rooted or unrooted).
 #[track_caller]
 pub fn tree_to_file_l22(t: &Tree, file: &mut TextFile) {

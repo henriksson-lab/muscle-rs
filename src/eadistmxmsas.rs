@@ -13,15 +13,14 @@ pub fn cmd_eadistmx_msas<FAlignMSAsFlat>(
 where
     FAlignMSAsFlat: FnMut(&str, &MultiSequence, &MultiSequence, uint, &mut String) -> f32,
 {
-    let text = std::fs::read_to_string(list_file_name).expect("failed to read MSA file list");
-    let msa_file_names = text
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .map(ToString::to_string)
-        .collect::<Vec<_>>();
+    // Upstream ReadStringsFromFile: no trimming, blank lines kept.
+    let msa_file_names = read_strings_from_file(list_file_name);
     let msa_count = msa_file_names.len() as uint;
-    assert!(!output_file_name.is_empty());
+    // An empty name is upstream's CreateStdioFile("") = null FILE*, which
+    // the fprintf below would crash on.
+    if output_file_name.is_empty() {
+        die("Missing output file name");
+    }
     let mut pp = PProg::default();
     if let Some(pair_count) = target_pair_count {
         pp.target_pair_count = pair_count;

@@ -13,13 +13,17 @@ pub fn set_alpha_lc(is_nucleo: bool) {
         if alpha == ALPHA::ALPHA_Nucleo {
             return;
         }
-        assert_eq!(alpha, ALPHA::ALPHA_Undefined);
+        if alpha != ALPHA::ALPHA_Undefined {
+            myassertfail("g_Alpha == ALPHA_Undefined", "alpha2.cpp", 17);
+        }
         set_alpha_l209(ALPHA::ALPHA_Nucleo);
     } else {
         if alpha == ALPHA::ALPHA_Amino {
             return;
         }
-        assert_eq!(alpha, ALPHA::ALPHA_Undefined);
+        if alpha != ALPHA::ALPHA_Undefined {
+            myassertfail("g_Alpha == ALPHA_Undefined", "alpha2.cpp", 27);
+        }
         set_alpha_l209(ALPHA::ALPHA_Amino);
     }
 }

@@ -44,6 +44,9 @@ impl Default for PProg {
 /// Reads `file_name` as text and returns one entry per line.
 #[track_caller]
 pub fn read_strings_from_file(file_name: &str) -> Vec<String> {
+    if file_name.is_empty() {
+        die("Missing input file name");
+    }
     let bytes = std::fs::read(file_name)
         .unwrap_or_else(|e| die(&format!("Cannot open {file_name}, {}", errno_msg(&e))));
     let mut strings = Vec::new();

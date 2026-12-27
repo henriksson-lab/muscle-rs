@@ -86,7 +86,7 @@ where
     let mut log = format!("UPGMA5({s_link})\n");
     let _ = progress_log(&log);
     let tree = run_upgma(&mut u, s_link);
-    tree_to_file_l13(&tree, output_file_name);
+    tree_to_text_file(&tree, output_file_name);
     log.push_str("All done.\n");
     let _ = progress_log("All done.\n");
     (u, tree, log)

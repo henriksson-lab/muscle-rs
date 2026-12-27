@@ -38,10 +38,22 @@ where
     let mut msa2 = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut msa1, input_file_name, false);
     multi_sequence_load_mfa_l8(&mut msa2, input_file_name2, false);
+    // Upstream crashes on an empty file.
+    if msa1.seqs.is_empty() {
+        die(&format!("No sequences in {input_file_name}"));
+    }
+    if msa2.seqs.is_empty() {
+        die(&format!("No sequences in {input_file_name2}"));
+    }
     let is_nucleo = multi_sequence_guess_is_nucleo(&msa1);
     let is_nucleo2 = multi_sequence_guess_is_nucleo(&msa2);
     if is_nucleo != is_nucleo2 {
         myassertfail("IsNucleo == IsNucleo2", "profprof3.cpp", 22);
+    }
+    // Upstream's M3AlnParams::SetFromCmdLine(false) has already set the
+    // amino alphabet, and alpha2.cpp SetAlpha refuses to change it.
+    if is_nucleo {
+        myassertfail("g_Alpha == ALPHA_Undefined", "alpha2.cpp", 17);
     }
     set_alpha_l209(if is_nucleo {
         ALPHA::ALPHA_Nucleo
