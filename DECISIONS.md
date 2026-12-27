@@ -180,6 +180,9 @@ replicate upstream bugs; expensive checks go behind the opt-in
 - **D37 (round 2). `-m3select` works.** Like `-muscle3` (U24), it now sets
   the global input before `Muscle3::Run`; upstream always dies with
   `GetGSIByLabel`. The selected MSA goes only to `-output`, never to stdout.
+  It is the replicate with the highest self-score. Upstream keeps a pointer
+  to a per-thread result that later replicates overwrite, so with U24 fixed
+  it writes the last replicate instead (U102, see D101).
 - **D38 (round 2). `-` as an output name means stdout only for writers that
   go through upstream `TextFile(name, true)`.** These are `MSA::ToFASTAFile`
   (`-trimtoref`, `-letterconf`, `-maxcc`, `-efabestconf`, `-efabestcols`,
@@ -406,3 +409,58 @@ replicate upstream bugs; expensive checks go behind the opt-in
 - **D96 (round 4). `muscle file: EMPTYFILE` prints the banner and exits
   0**, as upstream does. Upstream checks the raw argument count before it
   expands `file:`, so the usage text is printed only for a bare `muscle`.
+
+## Round 5
+
+- **D100 (round 5). `-transalnref` accepts `.` gaps in the reference and a
+  gapped `-input2` sequence** (U100). The reference row's `.` counts as a
+  gap, as in upstream `StripGaps`, and the `.` characters are kept in the
+  output rows. The `-input2` sequence enters the extended MSA ungapped. The
+  output equals upstream's output for the same reference with `-` gaps and
+  an ungapped `-input2`; upstream asserts in `transaln.cpp`. The remaining
+  `TransAln` and `-transalnref` asserts die with upstream's assert text. An
+  empty `-output` name writes nothing, as upstream `WriteMFA("")`.
+- **D101 (round 5). `-m3select` writes the best replicate** (U102; extends
+  D37). Its output does not match a U24-patched upstream, which writes the
+  last replicate run on the thread that found the best score.
+- **D102 (round 5). A successful `-guidetreeout` leaves no `-output` file**
+  (extends D93). With `-guidetreeout`, `-align` writes the guide tree and
+  stops ("Quitting."), as upstream does. Upstream has already created
+  `-output` by then and leaves it empty (0 bytes). muscle-rs does not
+  create it.
+- **D103 (round 5). More empty-input checks.** An empty input file dies
+  with "No sequences in input file" in `-swdistmx` (upstream asserts in
+  `swdistmx.cpp`) and `-protdists` (upstream segfaults). `-msaselfscore3`,
+  `-build_prof3`, `-profprof3` and `-profseq` die with "No sequences in
+  FILE" (upstream segfaults).
+- **D104 (round 5). `-profprof3` on nucleotide MSAs dies with
+  `alpha2.cpp(17) assert failed: g_Alpha == ALPHA_Undefined`**, as upstream
+  (extends D91). Upstream's `M3AlnParams::SetFromCmdLine(false)` has
+  already set the amino alphabet, and `SetAlpha` in `alpha2.cpp` refuses
+  to change it. No other command sets the alphabet twice in upstream.
+  `set_alpha_lc` dies with the same text instead of panicking.
+- **D105 (round 5). `-upgma5` and `-upgma5_msa` write the tree through
+  upstream's `TextFile(name, true)`**: without `-output` (or with an empty
+  name) they die with "Cannot open '' errno=2", and a failed write gives
+  "Cannot open 'NAME' errno=N". The other tree writers use
+  `Tree::ToFile(name)`, which skips an empty name, as before.
+- **D106 (round 5). `-eadistmx_msas` reads its list like upstream
+  `ReadStringsFromFile`**: lines are not trimmed and a blank line is an
+  empty file name (unlike the `-pprog` lists, D82). An unreadable list dies
+  like `OpenStdioFile`. Without `-output` it dies with
+  `eadistmxmsas.cpp(10) assert failed: optset_output`. An empty `-output`
+  name dies with "Missing output file name"; upstream writes to a null
+  `FILE*`.
+- **D107 (round 5). Small log and warning fixes.** `-align -replicates 0`
+  warns that `-threads`, `-perm`, `-input_order` and the HMM options were
+  not used, as upstream does. `-upgma5_msa` uses `-threads`. `-swmasm_seq`
+  logs 0 for the start positions of a query with no hit (upstream logs its
+  uninitialised values, which come out as 0). The `UClustPD` "remaining"
+  count uses `IntToStr` ("12.0k"). `UPGMA5::ScaleDistMx` with one leaf logs
+  "Re-scaling, min 0, max 0" and "Scaled min dist 3.4e+38, max 3.4e+38" as
+  upstream does (upstream reads past the matrix there).
+- **D108 (round 5). `-consseq` uses `-randseed`.** Upstream `-consseq`
+  always dies (U13), so it never draws a random number and warns that
+  `-randseed` was not used. muscle-rs guesses the alphabet from a random
+  sample of the input, so `-randseed` can change the result and counts as
+  used.

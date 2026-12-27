@@ -8,7 +8,10 @@
 #
 # MUSCLE_ASAN is optional; it should be upstream built with
 #   -O1 -g -fsanitize=address,undefined
-# MUSCLE_U24FIX is optional: upstream with U24 fixed, needed to reach U41.
+# MUSCLE_U24FIX is optional: upstream with U24 fixed, needed to reach U41,
+# U60 and U102.
+# MUSCLE_U16FIX is optional: upstream with U24 and U16 fixed, needed to
+# reach U101.
 # Cases marked (asan) only show a clear symptom under sanitizers.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -159,5 +162,21 @@ awk '/^>/{n++} n<=2' "$DATA/ref_alns/BB11001" > two.afa
 awk '/^>/{n++} n<=1' "$DATA/ref_alns/BB11001" > one.afa
 want U82 && { run U82 "$MUSCLE" -m3refine two.afa; run U82b "$MUSCLE" -m3refine one.afa; }
 want U90 && { run U90 "$MUSCLE" -efastats "$HERE/inputs/efa_fewer_seqs.efa"; asan U90 "$MUSCLE_ASAN" -efastats "$HERE/inputs/efa_fewer_seqs.efa"; }
+# U100: ref_alns/BB11001 has '.' gaps; -log avoids U36.
+awk '/^>/{p=($1==">1j46_A")} p' "$DATA/fa/BB11001" | sed 's/^>.*/>new/' > add_1j46.fa
+awk '/^>/{print;next} {print substr($0,1,10) "--" substr($0,11)}' add_1j46.fa > add_1j46_gap.fa
+tr '.' '-' < "$DATA/ref_alns/BB11001" > ref_dash.afa
+want U100 && { run U100 "$MUSCLE" -transalnref "$DATA/ref_alns/BB11001" -input2 add_1j46.fa -label 1aab_ -output o.afa -log u100.log
+               run U100b "$MUSCLE" -transalnref ref_dash.afa -input2 add_1j46_gap.fa -label 1aab_ -output o.afa -log u100b.log
+               run U100c "$MUSCLE" -transalnref ref_dash.afa -input2 add_1j46.fa -label 1aab_ -output o.afa -log u100c.log; }
+# U101 needs a build with U24 and U16 fixed (set MUSCLE_U16FIX); plain upstream hits U16 first.
+want U101 && { run U101 "${MUSCLE_U16FIX:-$MUSCLE}" -sw sw_ident.fa
+               run U101b "${MUSCLE_U16FIX:-$MUSCLE}" -sw sw_ident.fa -log u101.log; }
+# U102 needs a build with U24 fixed (set MUSCLE_U24FIX); plain upstream dies in GetGSIByLabel.
+awk '/^>/{n++} n<=60' "$DATA/rdrp/rdrp.fa" > r60.fa
+want U102 && { for n in 63 64; do
+                 run U102_$n "${MUSCLE_U24FIX:-$MUSCLE}" -m3select r60.fa -output m3sel_$n.afa -replicates $n -threads 1
+                 [ -s m3sel_$n.afa ] && "$MUSCLE" -msaselfscore3 m3sel_$n.afa 2>&1 | grep -a -m1 MSASelfScore3 | sed 's/^/    /'
+               done; }
 echo
 echo "outputs kept in $T"

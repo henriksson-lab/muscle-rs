@@ -556,3 +556,48 @@ first.
   `SortMSAs` runs only after it.
 - muscle-rs upper-cases each MSA over its own count and then dies with
   "Bad ensemble, different nr seqs", as upstream means to.
+
+### U100 — `-transalnref` asserts on `.` gaps in the reference or gaps in `-input2`
+- `muscle -transalnref ref_alns/BB11001 -input2 add.fa -label 1aab_ -output o.afa -log l.txt`,
+  where `add.fa` is the `1j46_A` sequence from `fa/BB11001` renamed `new`.
+  `ref_alns/BB11001` uses `.` as well as `-` for gaps. (Without `-log` the
+  run segfaults first, U36.)
+- Result: `transaln.cpp(268) assert failed: MSAPath[MSACol] == 'G'`. The
+  same reference with every `.` changed to `-` works.
+- Cause: `StripGaps` (`transalnref.cpp:11`) drops both `-` and `.` before
+  the pairwise alignment, but `TransAln::MakeMSAPath` (`transaln.cpp:286`)
+  and `Sequence::CopyDeleteGaps` treat only `-` as a gap, so the path and
+  the ungapped reference disagree.
+- A gapped `-input2` sequence fails the same way:
+  `transaln.cpp(275) assert failed: NF + NI == FreshL`. `StripGaps` removes
+  its gaps for the alignment, but `TransAln` gets the gapped sequence.
+- muscle-rs treats `.` as a gap in the reference row, like `StripGaps`, and
+  keeps the `.` characters in the output rows. It hands the ungapped
+  `-input2` sequence to `TransAln`. The output equals upstream's output on
+  the same input with `-` gaps.
+
+### U101 — `-sw` without `-log` writes to a null `FILE*`
+- `muscle -sw sw_ident.fa` (two identical sequences), on a build with U16
+  fixed (set `MUSCLE_U16FIX`). Stock upstream dies with U16 first.
+- Result: segfault (exit 139). With `-log` the run works.
+- Cause: `cmd_sw` calls `WriteLocalAln(g_fLog, …)` (`sw.cpp:365`) for every
+  hit, with `g_fLog` null when there is no `-log`. This is the same class
+  of bug as U35 and U36.
+- muscle-rs writes the local alignment to the log only when there is one.
+
+### U102 — `-m3select` writes the last replicate's MSA, not the best one
+- `muscle -m3select r60.fa -output o.afa -replicates 63` and the same with
+  `-replicates 64`, on a build with U24 fixed (set `MUSCLE_U24FIX`;
+  stock upstream dies with `GetGSIByLabel`, D37). `r60.fa` holds the first
+  60 sequences of `rdrp/rdrp.fa`. Single-threaded.
+- Result: the two outputs differ, and both score lower than the best MSA
+  of the first 63 replicates. `-msaselfscore3` gives 215.09 (63
+  replicates) and 216.75 (64 replicates). muscle-rs picks an MSA scoring
+  218.66 in both cases, so the best of 64 can be no worse than that.
+- Cause: `BestMSA = M3.m_FinalMSA` (`m3select.cpp:76`) keeps a pointer to
+  the thread's `Muscle3` result (`m_PP3.m_MSA`, `muscle3.cpp:72`), which
+  the next replicate on that thread overwrites. The file written is that
+  thread's last replicate, whatever its score. With several threads the
+  result also depends on scheduling.
+- muscle-rs keeps a copy of the best MSA, so `-m3select` writes the
+  replicate with the highest self-score, whatever the thread count.
