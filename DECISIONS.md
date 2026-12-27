@@ -337,7 +337,8 @@ replicate upstream bugs; expensive checks go behind the opt-in
   upstream. `-sw` now loads through `LoadInput` as upstream does. It prints
   the "Input: N seqs" line, and it dies on duplicate labels and empty
   sequences. Like `-pprog_tree` and `-eacluster`, it reads a `.mega` input
-  by its file extension, but it ignores the `-mega` flag.
+  by its file extension and (since D163, which supersedes the earlier
+  "ignores the `-mega` flag") with the `-mega` flag, as upstream.
 - **D80 (round 3). `GetPairs` keeps upstream's cross-profile `i == j`
   skip; revisit later** (U81). The skip leaves out valid pairs and biases
   the sample. Removing it would change which pairs are sampled, and so the
@@ -712,3 +713,20 @@ replicate upstream bugs; expensive checks go behind the opt-in
   restored when `build()` returns. With `RUST_BACKTRACE` set, internal
   errors (not die() messages) are still passed to the previous hook, as in
   the CLI hook. The CLI's own hook is unchanged.
+
+- **D163 (round 11). Every `LoadInput` command honours `.mega` and
+  `-mega` as upstream.** C++ `LoadInput` reads a Mega profile when
+  `opt(mega)` is set or the input name ends in `.mega`. muscle-rs publishes
+  `-mega` once per run (`set_load_input_mega_opt`, reset for library runs)
+  and `load_input` reads it, so `-align`, `-super4`, `-super5`, `-super6`,
+  `-super7`, `-uclust`, `-eacluster`, `-pprog_tree`, `-sw` and `-mega_msas`
+  all behave alike. `-uclust` now loads through `load_input` (it read only
+  FASTA). `-super7 -mega` runs `cmd_super7` as upstream does (upstream's
+  `super7_mega` command is commented out in `cmds.h`; muscle-rs routed
+  `-mega` to its translation, which dies "_mega"); `cmd_super7_mega` is no
+  longer reachable from the CLI. These commands no longer warn "Option
+  -mega not used". Supersedes the `-mega` part of D73. Verified against
+  C++ for each command with a `.mega` name, with and without `-mega`, and a
+  name without the extension, with and without `-mega`. The C++ crash for
+  `-sw m1.txt -mega` is the known U101 (`-sw` without `-log` writes to a
+  null `FILE*`), not a Mega bug.
