@@ -512,8 +512,10 @@ replicate upstream bugs; expensive checks go behind the opt-in
   path and the ungapped reference rows skip it, and the reference rows
   keep their `.` characters in the output. `.` and `-` are both removed
   from the sequences to add. The output equals the output for the same
-  reference with `-` gaps, apart from the kept `.` characters, and for
-  one added sequence it equals `-transalnref` with that reference row.
+  reference with `-` gaps, apart from the kept `.` characters. For one added
+  sequence it usually equals `-transalnref` with that reference row; the
+  two use different aligners, so the placement of equal-scoring gaps can
+  differ.
   Before, `.` was aligned as a residue: added rows were shifted against
   the shipped `ref_alns` (which use `.`), and a `.` in an added sequence
   made extra columns. Upstream never gets this far (U11). A reference row
@@ -536,3 +538,28 @@ replicate upstream bugs; expensive checks go behind the opt-in
   `LogAln` (extends D111); `LogAln` labels are right-aligned, as in C.
   `ReadTabbedLine` at end of file dies with upstream's message instead of
   panicking.
+
+## Round 8
+
+- **D130 (round 8). Non-ASCII residue bytes in EFA input are rejected**
+  (extends D8). `Ensemble::FromEFA` dies with "Invalid non-ASCII byte 0x..
+  in sequence >label", the message FASTA input gives, naming the raw byte
+  in the file. Before, such bytes were kept as Unicode characters while
+  alignment was checked by byte length, which gave "MSA not aligned" on
+  aligned rows, a wrong `IsAligned` assert, or a panic in `Ensemble`.
+  Upstream reads them as signed `char`s (U04) and aborts when writing them
+  (U130). `msa_from_strings2` also rejects a non-ASCII character, for
+  library callers, so byte lengths and column counts always agree. Labels
+  and MSA names may still be non-ASCII (D7). The `GetFastaSeq` reader
+  (aligned FASTA for `-qscore`, `-strip_gappy*`, `-make_a2m`, …) is
+  unchanged: it warns "Invalid byte hex .. in FASTA sequence data,
+  ignored" and drops the byte, as upstream does where `isalpha` is false
+  for bytes ≥ 0x80 (the C locale on glibc; macOS's `isalpha` accepts some
+  Latin-1 letters and keeps them). No EFA input that worked before is
+  rejected now: every EFA with such bytes already died or panicked.
+- **D131 (round 8). Small log and parser fixes.** The `SimpleCluster` log
+  pads and truncates labels by bytes (`%8.8s`, as D111). `UPGMA5`
+  distance files drop every '\r', as `ReadLineStdioFile` does, not only a
+  trailing one. The `-transalnref` duplicate-label warning keeps the
+  plain `WARNING:` form: muscle-rs never prints upstream's
+  `file.cpp(line):` prefix on warnings.
