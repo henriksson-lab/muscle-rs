@@ -563,3 +563,13 @@ replicate upstream bugs; expensive checks go behind the opt-in
   trailing one. The `-transalnref` duplicate-label warning keeps the
   plain `WARNING:` form: muscle-rs never prints upstream's
   `file.cpp(line):` prefix on warnings.
+- **D132 (round 8). `-mega_msas` writes amino letters in the AA feature
+  file** (U132; fixes upstream garbage on valid input, like D12/U31).
+  Upstream writes every residue of `<prefix>AA` as the byte 0xFF, so the
+  AA file now differs from upstream on valid input; the other feature
+  files are unchanged. Feature letters 26-51 map to `a`-`z` (upstream:
+  `'a' + Letter`, which gives `{` and beyond). A row with more residues
+  than its Mega profile dies with "Sequence >label has more residues than
+  its Mega profile (N)" before any file is written (U131: upstream reads
+  past the profile).
+

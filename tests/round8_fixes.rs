@@ -1,6 +1,7 @@
 //! Round-8 regression tests: non-ASCII residue bytes in EFA input are
 //! rejected (D130), byte-based `%8.8s` in the `SimpleCluster` log, and
-//! `UPGMA5` distance files drop every '\r'.
+//! `UPGMA5` distance files drop every '\r'; `-mega_msas` checks row
+//! lengths against the profiles and writes amino letters for AA (D132).
 
 use muscle_rs::*;
 use std::path::{Path, PathBuf};
@@ -149,4 +150,62 @@ fn upgma5_dist_mx_drops_every_cr() {
     assert_eq!(u.dist_mx[0][1], 1.25);
     assert_eq!(u.dist_mx[1][2], 2.5);
     assert_eq!(u.dist_mx[0][2], 3.75);
+}
+
+fn repo_path(rel: &str) -> String {
+    format!("{}/{rel}", env!("CARGO_MANIFEST_DIR"))
+}
+
+#[test]
+fn mega_msas_row_longer_than_profile_dies() {
+    let d = tmp_dir("mega_msas_long");
+    let mega = repo_path("muscle/test_data/mega/BB11001.mega");
+    let input = repo_path("upstream-bugs/inputs/mega_msas_long.afa");
+    assert_rejected(
+        &d,
+        &["-mega_msas", &mega, "-input", &input, "-output", "x"],
+        "Sequence >1aab__A has more residues than its Mega profile (83)",
+    );
+    assert!(!d.join("xAA").exists());
+}
+
+#[test]
+fn mega_msas_aa_feature_has_amino_letters() {
+    let d = tmp_dir("mega_msas_aa");
+    let mega = repo_path("muscle/test_data/mega/BB11001.mega");
+    let input = repo_path("upstream-bugs/inputs/mega_msas_ok.afa");
+    let o = run(
+        &d,
+        &[
+            "-mega_msas",
+            &mega,
+            "-input",
+            &input,
+            "-output",
+            "x",
+            "-quiet",
+        ],
+    );
+    assert!(o.status.success(), "{}", stderr(&o));
+    // The AA feature file is the input alignment itself (upstream: 0xFF).
+    let rows = |t: &str| -> String {
+        t.lines()
+            .filter(|l| !l.starts_with('>'))
+            .collect::<Vec<_>>()
+            .concat()
+    };
+    let aa = std::fs::read_to_string(d.join("xAA")).unwrap();
+    let inp = std::fs::read_to_string(&input).unwrap();
+    assert_eq!(rows(&aa), rows(&inp));
+    assert!(aa.starts_with(">1aab__A\nGKGD---PKKP"), "{aa}");
+}
+
+#[test]
+fn feature_char_letters() {
+    assert_eq!(get_feature_char(true, 0), b'A');
+    assert_eq!(get_feature_char(true, 19), b'Y');
+    assert_eq!(get_feature_char(false, 0), b'A');
+    assert_eq!(get_feature_char(false, 25), b'Z');
+    assert_eq!(get_feature_char(false, 26), b'a');
+    assert_eq!(get_feature_char(false, 51), b'z');
 }

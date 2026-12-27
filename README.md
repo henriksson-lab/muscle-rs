@@ -215,7 +215,8 @@ intent is clear. The verified upstream bugs, with reproducers, are listed in
   `-bench` / `-bench_blosums` (upstream dies in `GetGSIByLabel`),
   `-trimtoref` / `-trimtoref_efa` when test and reference have different
   sequence counts, `-muscle3 -treeiters 0` on one sequence (upstream frees
-  it twice).
+  it twice), `-mega_msas` (the AA feature file holds amino letters;
+  upstream writes every residue as the byte 0xFF).
 - Deeply nested Newick trees are parsed without stack overflow.
 
 **Other differences:**
