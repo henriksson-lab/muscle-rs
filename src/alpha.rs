@@ -26,7 +26,7 @@ pub(crate) struct AlphaState {
     pub(crate) invalid_letter_count: i32,
 }
 
-pub(crate) static ALPHA_STATE: std::sync::Mutex<AlphaState> = std::sync::Mutex::new(AlphaState {
+const ALPHA_STATE_INIT: AlphaState = AlphaState {
     char_to_letter: [INVALID_LETTER; 256],
     char_to_letter_ex: [INVALID_LETTER; 256],
     letter_to_char: [b'?'; 256],
@@ -39,7 +39,17 @@ pub(crate) static ALPHA_STATE: std::sync::Mutex<AlphaState> = std::sync::Mutex::
     alpha_size: 0,
     invalid_letters: [false; 256],
     invalid_letter_count: 0,
-});
+};
+
+pub(crate) static ALPHA_STATE: std::sync::Mutex<AlphaState> =
+    std::sync::Mutex::new(ALPHA_STATE_INIT);
+
+/// Restores the alphabet tables to the state a fresh process starts with.
+pub(crate) fn reset_alpha_state() {
+    *ALPHA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = ALPHA_STATE_INIT;
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ALPHA {

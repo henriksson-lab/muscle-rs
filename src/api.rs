@@ -39,6 +39,12 @@ pub(crate) fn reset_process_globals() {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = false;
     crate::mega::mega_reset_process_state();
+    // C++ file-scope statics: each process starts with the alphabet
+    // undefined, the -cmp_msa colour state unset and the -newbench_selectpfams
+    // tables empty.
+    crate::alpha::reset_alpha_state();
+    crate::cmp_ref_msas::reset_cmp_msa_color_state();
+    crate::cmd_newbench_selectpfams::reset_newbench_select_pfams_state();
 }
 
 /// High-level library entry point for MUSCLE alignment.
@@ -377,5 +383,25 @@ fn panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
         (*message).to_string()
     } else {
         "alignment failed".to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn requested_thread_count_uses_published_value() {
+        // The thread count is process-global: hold the API lock so no
+        // in-process run sees the values set here.
+        let _guard = API_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        set_requested_threads(Some(1));
+        assert_eq!(get_requested_thread_count(), 1);
+        set_requested_threads(Some(u32::MAX));
+        assert_eq!(get_requested_thread_count(), get_cpu_core_count().max(1));
+        set_requested_threads(None);
+        assert_eq!(get_requested_thread_count(), get_cpu_core_count().max(1));
     }
 }

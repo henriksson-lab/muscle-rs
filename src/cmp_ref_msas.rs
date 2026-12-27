@@ -9,12 +9,21 @@ pub(crate) struct CmpMsaColorState {
     pub(crate) prev_random_color: uint,
 }
 
+const CMP_MSA_COLOR_STATE_INIT: CmpMsaColorState = CmpMsaColorState {
+    h: f64::MAX,
+    colors: Vec::new(),
+    prev_random_color: 0,
+};
+
 pub(crate) static CMP_MSA_COLOR_STATE: std::sync::Mutex<CmpMsaColorState> =
-    std::sync::Mutex::new(CmpMsaColorState {
-        h: f64::MAX,
-        colors: Vec::new(),
-        prev_random_color: 0,
-    });
+    std::sync::Mutex::new(CMP_MSA_COLOR_STATE_INIT);
+
+/// Restores the `-cmp_msa` colour state that a fresh process starts with.
+pub(crate) fn reset_cmp_msa_color_state() {
+    *CMP_MSA_COLOR_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = CMP_MSA_COLOR_STATE_INIT;
+}
 
 /// Map a Q-score in [0,1] to a single display character: `|`, `:`, `.`, `@`, or `*`.
 pub fn get_q_char(q: f64) -> char {

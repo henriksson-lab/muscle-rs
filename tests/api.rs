@@ -115,11 +115,21 @@ fn builder_tree_perm_all_is_an_error() {
 }
 
 #[test]
-fn requested_thread_count_uses_published_value() {
-    set_requested_threads(Some(1));
-    assert_eq!(get_requested_thread_count(), 1);
-    set_requested_threads(Some(u32::MAX));
-    assert_eq!(get_requested_thread_count(), get_cpu_core_count().max(1));
-    set_requested_threads(None);
-    assert_eq!(get_requested_thread_count(), get_cpu_core_count().max(1));
+fn main_with_args_cmp_msa_runs_are_independent() {
+    // -cmp_msa picks random colours from file-scope state that a fresh C++
+    // process starts unset; a second in-process run must match the first.
+    let cmp = [
+        "muscle",
+        "-cmp_msa",
+        "muscle/test_data/ref_alns/BB11001",
+        "-ref",
+        "muscle/test_data/ref_alns/BB11001",
+    ];
+    let html1 = cli_output(&cmp, "cmp1.html");
+    let html2 = cli_output(&cmp, "cmp2.html");
+    assert!(html1.contains("background-color:#"));
+    assert!(
+        html1 == html2,
+        "-cmp_msa colour state leaked into the next run"
+    );
 }

@@ -49,6 +49,17 @@ pub static NEWBENCH_SELECT_PFAMS_STATE: std::sync::LazyLock<
     std::sync::Mutex<NewbenchSelectPfamsState>,
 > = std::sync::LazyLock::new(|| std::sync::Mutex::new(NewbenchSelectPfamsState::default()));
 
+/// Empties the `-newbench_selectpfams` tables, as at process start.
+pub(crate) fn reset_newbench_select_pfams_state() {
+    NEWBENCH_UNGAPPED_SEQS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clear();
+    *NEWBENCH_SELECT_PFAMS_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = NewbenchSelectPfamsState::default();
+}
+
 /// Length of the cached ungapped sequence at `seq_index`.
 #[track_caller]
 pub fn get_ungapped_seq_length(seq_index: uint) -> uint {
@@ -871,7 +882,7 @@ pub fn cmd_newbench_selectpfams(
             out.push_str(&row);
             selected_count += 1;
         }
-        let pct = 100.0 * selected_count as f64 / (upix + 1) as f64;
+        let pct = 100.0 * (selected_count as f64 / (upix + 1) as f64);
         let _ = progress_step(
             upix,
             up_count,
@@ -884,7 +895,7 @@ pub fn cmd_newbench_selectpfams(
     let pct = if up_count == 0 {
         0.0
     } else {
-        100.0 * selected_count as f64 / up_count as f64
+        100.0 * (selected_count as f64 / up_count as f64)
     };
     let _ = progress_log(&format!(
         "{selected_count} / {up_count} selected ({pct:.1}%)"
