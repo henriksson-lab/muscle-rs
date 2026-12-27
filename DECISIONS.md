@@ -730,3 +730,82 @@ replicate upstream bugs; expensive checks go behind the opt-in
   name without the extension, with and without `-mega`. The C++ crash for
   `-sw m1.txt -mega` is the known U101 (`-sw` without `-log` writes to a
   null `FILE*`), not a Mega bug.
+
+- **D170 (round 12). `-align FILE.mega -minsuper N` handing over to Super5
+  dies like `-align -mega`.** Upstream `cmd_align` has loaded the input
+  when it calls `cmd_super5`, which loads it again: for FASTA that is U52
+  (muscle-rs runs Super5), for a `.mega` name the second `Mega::FromFile`
+  asserts (`mega.cpp(129)`, U52 Mega variant). Super5 cannot use Mega input,
+  and upstream's own message for `-align m1.txt -mega -minsuper N` is
+  "-super5 does not support -mega, use -super7"; muscle-rs now gives that
+  message whenever Mega is loaded at the hand-over (`.mega` name or
+  `-mega`), instead of an internal assertion. FASTA `-minsuper` output is
+  unchanged. `-align`→`-super5` is the only command that hands over to
+  another `LoadInput` command (checked all `LoadInput`/`Mega::FromFile`
+  callers upstream and all `load_input`/`mega_from_file` callers here).
+- **D171 (round 12). Library `build()` and the panic hook.** Called from a
+  thread that is already panicking (e.g. from a `Drop` during unwinding),
+  `build()` neither installs nor restores the quiet panic hook
+  (`take_hook`/`set_hook` would panic and abort the process); its errors are
+  still returned as `MuscleError` but the host's hook sees them. A hook the
+  host installs with `set_hook` while a `build()` runs is replaced when the
+  previous hook is restored (documented in README and `build()` docs). The
+  tests in `tests/api.rs` that swap the hook are serialised with a shared
+  mutex so the parallel test runner is reliable. `LOAD_INPUT_MEGA_OPT`
+  staying set after a `main_with_args` run is harmless: every run (CLI and
+  `build()`) resets it first.
+- **D172 (round 12). NaN or infinite Mega values die before the
+  pair-HMM.** `Mega::FromFile` clamps frequencies below `VERY_SMALL_FREQ`
+  (negative values and `-inf` included) but lets NaN and `+inf` through,
+  and takes any feature weight; with a NaN/`+inf` frequency (`freqs` line
+  or joint matrix) or a NaN/infinite weight, upstream `-align`, `-uclust`,
+  `-eacluster` (any command whose pair-HMM forward/backward runs on Mega
+  profiles) abort in `LOGEXP1` (U170). muscle-rs records the first such
+  value while loading and dies with "Invalid mega file FILE, frequency
+  'nan'" / "feature weight '...'" when the Mega forward/backward is first
+  called (an atomic flag check per call). Loading itself does not die:
+  `-masm_train`, `-swmasm` and `-swmasm_seq` never use these values and
+  work upstream with such a file (`-masm_train` output verified
+  identical). NaN log-odds scores are accepted, as upstream does
+  (no abort, exit 0). Valid Mega files are unchanged (`-align` parity on
+  all `test_data/mega`).
+- **D173 (round 12). `-permute_tree` on a two-leaf unrooted tree.** A
+  Newick tree without parentheses such as `a:1,b:2;` is read as unrooted
+  with no internal node; upstream `Tree::ToFile` then indexes with
+  `UINT_MAX` (bus error, U171). muscle-rs dies in the unrooted tree writer
+  with "Cannot write unrooted tree with N nodes and no internal node",
+  before any output file is created (upstream leaves an empty
+  `x_ABC.newick`). The parenthesised `(a:1,b:2);` and one-leaf `a;` work
+  as upstream.
+- **D174 (round 12). `-addconfseq` confidence range asserts.** The
+  `ConfToChar1`/`ConfToChar2`/`ConfToChar_1` range checks fail through
+  `myassertfail` with upstream's text and line (`addconfseq.cpp(7/17/27)
+  assert failed: Conf >= 0 && Conf <= 1`), not a Rust assert ("Internal
+  error"). A one-row MSA with a gap column (NaN confidence) reaches it, as
+  upstream does.
+- **D175 (round 12). `-m3refine` on an MSA with an all-gap row.** Each of
+  the 32 iterations splits the rows into three random contiguous blocks
+  and projects them (all-gap columns deleted). A block of only all-gap rows
+  has no columns and upstream segfaults in `NWSmall3` (U172). muscle-rs
+  dies at that point with "-m3refine: sub-alignment of all-gap rows has no
+  columns (>label)", not up front: with a lucky split upstream completes,
+  and the iterations before the failing one log as upstream. Other
+  `NWSmall3` callers (`-muscle3`, `-m3select`, `-m3ensemble`, `-pprog3`,
+  `-profprof3`) align whole profiles of loaded MSAs or sequences with
+  letters (D160), never a projection, so an all-gap row there still has
+  columns and stays accepted as in D160.
+- **D176 (round 12). `-super7` multi-shrub joins run upstream's checks.**
+  The shrub joins use the strict `PProg::AlignAndJoin` (the
+  `AssertSeqsEq`/`AssertSameSeqsJoin`/`AssertSameLabels` checks C++ always
+  runs), so a `-guidetreein` leaf repeated across shrubs dies with
+  upstream's "pprog2.cpp:32 AssertSameSeqs dupe GSI1=N" instead of
+  writing a sequence twice (extends D35). With one shrub upstream aligns
+  the input without using the tree's leaves, and so does muscle-rs. Valid
+  input output is unchanged.
+- **D177 (round 12). Unused-option warnings for `-align -threads` and
+  `-super7 -distmxin`.** `-threads` counts as used only when
+  `get_requested_thread_count` runs, i.e. when MPC has two or more unique
+  sequences (as upstream's `GetRequestedThreadCount`), so `-align` on one
+  sequence or identical sequences warns "Option -threads not used".
+  `-super7` reads `-distmxin` only when `-guidetreein` is not set, so with
+  both it warns "Option -distmxin not used".
