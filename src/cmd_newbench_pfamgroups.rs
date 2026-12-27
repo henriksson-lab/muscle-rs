@@ -177,15 +177,15 @@ pub fn parse_line(line: &str) -> (String, Vec<String>) {
     let fields = split(line, '\t');
     let field_count = fields.len() as uint;
     if field_count < 7 {
-        die(&format!(
-            "Expected >= 7 tab-separated fields, got {field_count}: {line}"
-        ));
+        myassertfail("FieldCount >= 7", "cmd_newbench_pfamgroups.cpp", 184);
     }
     let pf_count = str_to_uint_l1278(&fields[3], false);
     if u64::from(field_count) != 3 * u64::from(pf_count) + 4 {
-        die(&format!(
-            "Field count {field_count} doesn't match {pf_count} PFams: {line}"
-        ));
+        myassertfail(
+            "FieldCount == 3*PFCount + 4",
+            "cmd_newbench_pfamgroups.cpp",
+            186,
+        );
     }
 
     let mut dom_str = String::new();

@@ -145,8 +145,13 @@ pub fn masm_from_msa(
     gap_open: f32,
     gap_ext: f32,
 ) {
-    assert!(gap_open >= 0.0);
-    assert!(gap_ext >= 0.0);
+    // `!(x >= 0)` so NaN fails too, as in C++.
+    if !(gap_open >= 0.0) {
+        myassertfail("GapOpen >= 0", "masm.cpp", 103);
+    }
+    if !(gap_ext >= 0.0) {
+        myassertfail("GapExt >= 0", "masm.cpp", 104);
+    }
 
     *masm = MASM::default();
     masm.label = label.to_string();

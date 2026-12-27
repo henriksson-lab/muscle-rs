@@ -27,6 +27,19 @@ pub fn cmd_efa_bestcols(
     let unique_ix_count = e.unique_ix_to_ixs.len() as uint;
     let mut unique_ixs = Vec::<uint>::new();
     for unique_ix in 0..unique_ix_count {
+        // C++ efabestcols.cpp:33.
+        let n = confs.len() as uint;
+        let pct = get_pct(f64::from(n), f64::from(unique_ix_count));
+        let _ = progress_step(
+            unique_ix,
+            unique_ix_count,
+            &format!(
+                "{n} cols ({}%) conf >= {}, gaps <= {}",
+                c_fmt_f(pct, 1),
+                c_fmt_g(min_conf, 3),
+                c_fmt_g(max_gap_fract, 3)
+            ),
+        );
         let conf = ensemble_get_conf(&e, unique_ix);
         if conf < min_conf {
             continue;

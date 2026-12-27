@@ -1949,8 +1949,13 @@ pub fn main_with_args(raw_args: Vec<String>) {
         );
         String::new()
     } else if let Some(input_file_name) = &cli.newbench_selectpfams {
-        // The returned rows are the -output file contents, not stdout.
-        let _ = cmd_newbench_selectpfams(input_file_name, cli.output.as_deref().unwrap_or(""));
+        // The returned rows are the -output file contents, not stdout, so
+        // without -output the run would be wasted (D150).
+        let output = cli.output.as_deref().unwrap_or("");
+        if output.is_empty() {
+            die("Must set -output");
+        }
+        let _ = cmd_newbench_selectpfams(input_file_name, output);
         String::new()
     } else if let Some(input_file_name) = &cli.msaselfscore3 {
         // C++ msaselfscore3.cpp:9-15 loads the MSA and sets the alphabet
