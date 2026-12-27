@@ -61,6 +61,14 @@ pub fn tree_to_file_l22(t: &Tree, file: &mut TextFile) {
     }
 
     let node_index = tree_get_any_non_leaf_node(t);
+    // An unrooted tree read from e.g. "a:1,b:2;" has no internal node; C++
+    // indexes the neighbour arrays with UINT_MAX (U171).
+    if node_index == NULL_NEIGHBOR {
+        die(&format!(
+            "Cannot write unrooted tree with {} nodes and no internal node",
+            t.node_count
+        ));
+    }
     text_file_put_string(file, "(\n");
     tree_to_file_node_unrooted(t, file, t.neighbor1[node_index as usize], node_index);
     text_file_put_string(file, ",\n");
