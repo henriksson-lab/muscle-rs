@@ -78,6 +78,15 @@ pub fn msa_from_strings2(labels: &[String], seqs: &[String]) -> MultiSequence {
     for seq_index in 0..seq_count {
         let label = &labels[seq_index];
         let seq = &seqs[seq_index];
+        // Residues are single bytes (D8, D130): a non-ASCII char would make
+        // byte lengths and column indexes disagree.
+        if let Some(c) = seq.chars().find(|c| !c.is_ascii()) {
+            let mut buf = [0u8; 4];
+            die(&format!(
+                "Invalid non-ASCII byte 0x{:02x} in sequence >{label}",
+                c.encode_utf8(&mut buf).as_bytes()[0]
+            ));
+        }
         let n = seq.len();
         if n != col_count {
             die(&format!("MSA not aligned, seq lengths {col_count}, {n}"));

@@ -44,30 +44,39 @@ impl Default for PProg {
 /// Reads `file_name` as text and returns one entry per line.
 #[track_caller]
 pub fn read_strings_from_file(file_name: &str) -> Vec<String> {
+    // Lines are decoded per line (lossy UTF-8, as labels are elsewhere, D7),
+    // so non-ASCII text and paths survive.
+    read_byte_lines_from_file(file_name)
+        .iter()
+        .map(|line| String::from_utf8_lossy(line).into_owned())
+        .collect()
+}
+
+/// Reads `file_name` as raw byte lines, split like `read_strings_from_file`
+/// (every '\r' dropped, a final unterminated line kept).
+#[track_caller]
+pub fn read_byte_lines_from_file(file_name: &str) -> Vec<Vec<u8>> {
     if file_name.is_empty() {
         die("Missing input file name");
     }
     let bytes = std::fs::read(file_name)
         .unwrap_or_else(|e| die(&format!("Cannot open {file_name}, {}", errno_msg(&e))));
-    // Lines are collected as raw bytes and decoded per line (lossy UTF-8, as
-    // labels are elsewhere, D7), so non-ASCII text and paths survive.
-    let mut strings = Vec::new();
+    let mut lines = Vec::new();
     let mut line: Vec<u8> = Vec::new();
     for b in bytes {
         if b == b'\r' {
             continue;
         }
         if b == b'\n' {
-            strings.push(String::from_utf8_lossy(&line).into_owned());
-            line.clear();
+            lines.push(std::mem::take(&mut line));
         } else {
             line.push(b);
         }
     }
     if !line.is_empty() {
-        strings.push(String::from_utf8_lossy(&line).into_owned());
+        lines.push(line);
     }
-    strings
+    lines
 }
 
 /// Reads all of `file_name` as text (lossy UTF-8); dies like C++

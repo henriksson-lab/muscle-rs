@@ -111,13 +111,34 @@ pub fn ensemble_sort_ms_as(e: &mut Ensemble) {
 pub fn ensemble_from_efa(e: &mut Ensemble, file_name: &str) {
     *e = Ensemble::default();
 
-    let strings = read_strings_from_file(file_name);
-    if strings.is_empty() {
+    let lines = read_byte_lines_from_file(file_name);
+    if lines.is_empty() {
         die(&format!("Empty EFA ({file_name})"));
     }
-    if !strings[0].starts_with('<') {
+    if !lines[0].starts_with(b"<") {
         die(&format!("Invalid EFA, must start with '<' ({file_name})"));
     }
+    // Residue bytes >= 0x80 are rejected as in FASTA input (D8, D130); the
+    // raw bytes are checked here so the message names the byte in the file.
+    let mut label: &[u8] = b"";
+    for line in &lines {
+        match line.first() {
+            Some(b'<') => label = b"",
+            Some(b'>') => label = &line[1..],
+            _ => {
+                if let Some(&b) = line.iter().find(|&&b| b >= 0x80) {
+                    die(&format!(
+                        "Invalid non-ASCII byte 0x{b:02x} in sequence >{}",
+                        String::from_utf8_lossy(label)
+                    ));
+                }
+            }
+        }
+    }
+    let strings: Vec<String> = lines
+        .iter()
+        .map(|line| String::from_utf8_lossy(line).into_owned())
+        .collect();
 
     let mut msa_strings = Vec::<String>::new();
     for s in strings {
