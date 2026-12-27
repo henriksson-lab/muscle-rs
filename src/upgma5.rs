@@ -487,8 +487,17 @@ pub fn upgma5_fix_ea_dist_mx(u: &mut UPGMA5) {
 pub fn upgma5_scale_dist_mx(u: &mut UPGMA5, input_is_similarity: bool) {
     const SCALE: f32 = 10.0;
     // C++ reads m_DistMx[0][1] unconditionally (out of bounds for one leaf);
-    // with fewer than two leaves there is nothing to scale.
+    // with fewer than two leaves there is nothing to scale. For one leaf
+    // upstream still logs both lines; its out-of-bounds read gives 0 there.
     if u.leaf_count < 2 {
+        if u.leaf_count == 1 {
+            let _ = progress_log("Re-scaling, min 0, max 0\n");
+            let _ = progress_log(&format!(
+                "Scaled min dist {}, max {}. scale\n",
+                upgma5_format_g(f32::MAX, 3),
+                upgma5_format_g(f32::MAX, 3)
+            ));
+        }
         return;
     }
     let mut min_dist = u.dist_mx[0][1];
@@ -579,7 +588,7 @@ where
     let mut log = format!("UPGMA5({s_link})\n");
     progress_log(&log);
     let tree = run_upgma(&mut u, s_link);
-    tree_to_file_l13(&tree, output_file_name);
+    tree_to_text_file(&tree, output_file_name);
     log.push_str("All done.\n");
     progress_log("All done.\n");
     (u, tree, log)

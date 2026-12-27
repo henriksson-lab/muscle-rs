@@ -7,7 +7,7 @@ fn format_protdists_dist_g4(d: f64) -> String {
 }
 
 fn protdists_pair_indexes(seq_count: uint) -> Vec<(uint, uint)> {
-    let pair_count = (seq_count * (seq_count - 1)) / 2;
+    let pair_count = (seq_count * seq_count.saturating_sub(1)) / 2;
     let mut seq_indexi = uint::MAX;
     let mut seq_indexj = uint::MAX;
     let mut pairs = Vec::with_capacity(pair_count as usize);
@@ -30,6 +30,10 @@ fn protdists_pair_indexes(seq_count: uint) -> Vec<(uint, uint)> {
 fn protdists_setup(input_file_name: &str) -> MultiSequence {
     let mut input_seqs = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut input_seqs, input_file_name, false);
+    // Upstream crashes on an empty input file.
+    if input_seqs.seqs.is_empty() {
+        die("No sequences in input file");
+    }
     die_on_empty_seq(&input_seqs);
     let is_nucleo = multi_sequence_guess_is_nucleo(&input_seqs);
     set_alpha_l209(if is_nucleo {

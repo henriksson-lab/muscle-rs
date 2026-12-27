@@ -226,6 +226,10 @@ pub fn cmd_swdistmx(
 ) -> (Tree, Vec<Vec<f32>>) {
     let mut input = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut input, input_file_name, true);
+    // Upstream asserts in CalcGuideTree_SW_BLOSUM62 (swdistmx.cpp:112).
+    if input.seqs.is_empty() {
+        die("No sequences in input file");
+    }
     set_global_input_ms(&input);
     let mut t = Tree::default();
     let (dist_mx, _log) = calc_guide_tree_sw_blosum62(&input, &mut t);

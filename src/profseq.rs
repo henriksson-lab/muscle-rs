@@ -83,6 +83,13 @@ where
     let mut query = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut msa1, profseq_file_name, false);
     multi_sequence_load_mfa_l8(&mut query, input2_file_name, true);
+    // Upstream crashes on an empty file.
+    if msa1.seqs.is_empty() {
+        die(&format!("No sequences in {profseq_file_name}"));
+    }
+    if query.seqs.is_empty() {
+        die(&format!("No sequences in {input2_file_name}"));
+    }
     let is_nucleo = multi_sequence_guess_is_nucleo(&msa1);
     let is_nucleo2 = multi_sequence_guess_is_nucleo(&query);
     if is_nucleo2 != is_nucleo {

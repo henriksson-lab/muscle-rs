@@ -22,6 +22,10 @@ where
 {
     let mut msa = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut msa, input_file_name, false);
+    // Upstream crashes on an empty file.
+    if msa.seqs.is_empty() {
+        die(&format!("No sequences in {input_file_name}"));
+    }
     let is_nucleo = multi_sequence_guess_is_nucleo(&msa);
     set_alpha_l209(if is_nucleo {
         ALPHA::ALPHA_Nucleo
