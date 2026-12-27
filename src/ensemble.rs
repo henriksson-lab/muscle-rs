@@ -120,12 +120,15 @@ pub fn ensemble_from_efa(e: &mut Ensemble, file_name: &str) {
     }
     // Residue bytes >= 0x80 are rejected as in FASTA input (D8, D130); the
     // raw bytes are checked here so the message names the byte in the file.
-    let mut label: &[u8] = b"";
+    // Lines between "<name" and the first '>' of that MSA are discarded
+    // (as by MSA::FromStrings), so they are not checked.
+    let mut label: Option<&[u8]> = None;
     for line in &lines {
         match line.first() {
-            Some(b'<') => label = b"",
-            Some(b'>') => label = &line[1..],
+            Some(b'<') => label = None,
+            Some(b'>') => label = Some(&line[1..]),
             _ => {
+                let Some(label) = label else { continue };
                 if let Some(&b) = line.iter().find(|&&b| b >= 0x80) {
                     die(&format!(
                         "Invalid non-ASCII byte 0x{b:02x} in sequence >{}",
