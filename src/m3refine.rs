@@ -79,6 +79,16 @@ where
         let sub_msa0 = multi_sequence_project_l3(&current_best_msa, &index_vec[0]);
         let sub_msa1 = multi_sequence_project_l3(&current_best_msa, &index_vec[1]);
         let sub_msa2 = multi_sequence_project_l3(&current_best_msa, &index_vec[2]);
+        // A block made only of all-gap rows projects to zero columns; C++
+        // NWSmall3 then dereferences an empty profile (U172).
+        for sub_msa in [&sub_msa0, &sub_msa1, &sub_msa2] {
+            if multi_sequence_get_col_count(sub_msa) == 0 {
+                die(&format!(
+                    "-m3refine: sub-alignment of all-gap rows has no columns (>{})",
+                    sub_msa.seqs[0].label
+                ));
+            }
+        }
 
         let mut seq_weights0 = Vec::new();
         let mut seq_weights1 = Vec::new();
