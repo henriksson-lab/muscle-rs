@@ -44,8 +44,11 @@ replicate upstream bugs; expensive checks go behind the opt-in
   *Revisit:* store labels as `Vec<u8>`. This touches much of the code.
 - **D8. Residue bytes ≥ 0x80 are rejected at load.** Upstream has undefined
   behaviour here.
-- **D9. `-` means stdin for every input reader.** Upstream only does this for
-  `TextFile` readers.
+- **D9. `-` means stdin only for the readers that support it.** As
+  upstream, the readers built on `TextFile` (FASTA, trees, most text inputs)
+  read stdin for the name `-`; readers built on `OpenStdioFile` /
+  `ReadAllStdioFile` die "Cannot open -" like upstream, and
+  `CreateStdioFile` writers create a file named `-` (round-13 wording fix).
 - **D10. The CLI runs on a 1 GiB-stack thread.** The memory is reserved but
   only committed as it is used. This keeps the recursive tree walks from
   overflowing on deep trees; the Newick parser itself is iterative.
@@ -754,21 +757,27 @@ replicate upstream bugs; expensive checks go behind the opt-in
   mutex so the parallel test runner is reliable. `LOAD_INPUT_MEGA_OPT`
   staying set after a `main_with_args` run is harmless: every run (CLI and
   `build()`) resets it first.
-- **D172 (round 12). NaN or infinite Mega values die before the
-  pair-HMM.** `Mega::FromFile` clamps frequencies below `VERY_SMALL_FREQ`
-  (negative values and `-inf` included) but lets NaN and `+inf` through,
-  and takes any feature weight; with a NaN/`+inf` frequency (`freqs` line
-  or joint matrix) or a NaN/infinite weight, upstream `-align`, `-uclust`,
-  `-eacluster` (any command whose pair-HMM forward/backward runs on Mega
-  profiles) abort in `LOGEXP1` (U170). muscle-rs records the first such
-  value while loading and dies with "Invalid mega file FILE, frequency
-  'nan'" / "feature weight '...'" when the Mega forward/backward is first
-  called (an atomic flag check per call). Loading itself does not die:
-  `-masm_train`, `-swmasm` and `-swmasm_seq` never use these values and
-  work upstream with such a file (`-masm_train` output verified
-  identical). NaN log-odds scores are accepted, as upstream does
-  (no abort, exit 0). Valid Mega files are unchanged (`-align` parity on
-  all `test_data/mega`).
+- **D172 (round 12, revised round 13). Mega values that make the
+  pair-HMM scores NaN die where upstream aborts.** `Mega::FromFile` clamps
+  frequencies below `VERY_SMALL_FREQ` (negative values and `-inf`
+  included) but lets NaN and `+inf` through, and takes any feature weight.
+  Upstream aborts in `LOGEXP1` (U170) when a bad value is used in a scored
+  pair: a NaN or `+inf` frequency of a letter (or letter pair) a profile
+  uses, a NaN/infinite weight, or a finite weight so large that the
+  weighted scores overflow. A bad value on a letter no aligned pair uses is
+  harmless upstream (exit 0, same output). muscle-rs mirrors that exactly:
+  the Mega forward and backward passes use `log_add_hack_chk`, which
+  records the `LOG_ADD` inputs on which `LOGEXP1`'s `assert(x >= 0)` fails
+  (`x - y` NaN; two `-inf` only when zero HMM transitions make them
+  legitimate, D60) at no measurable cost, and the pass then dies with
+  "Invalid mega file FILE, frequency 'nan'" / "feature weight '...'" (the
+  first NaN/infinite value in the file, if any) or "scores overflow
+  (frequency or feature weight too large)"; the total-probability sum does
+  the same check. Loading never dies, so `-masm_train`, `-swmasm` and
+  `-swmasm_seq` work with such files as upstream. Round 12 flagged the
+  file at load time, which died on unused values and missed overflow.
+  Valid Mega output is unchanged (`-align` parity on all `test_data/mega`
+  at 1/4/18 threads).
 - **D173 (round 12). `-permute_tree` on a two-leaf unrooted tree.** A
   Newick tree without parentheses such as `a:1,b:2;` is read as unrooted
   with no internal node; upstream `Tree::ToFile` then indexes with
@@ -809,3 +818,75 @@ replicate upstream bugs; expensive checks go behind the opt-in
   sequence or identical sequences warns "Option -threads not used".
   `-super7` reads `-distmxin` only when `-guidetreein` is not set, so with
   both it warns "Option -distmxin not used".
+
+- **D180 (round 13). `-mustang_core` honours `-max_gap_fract`.** Upstream
+  squeezes inserts with `GetMSAColIsAligned`, which classifies columns by
+  gap fraction when `-max_gap_fract` is set (case otherwise); muscle-rs
+  always used the case rule, so the output differed. The option is now
+  passed through and marked used where upstream reads it; `-output` is
+  marked only after the `MINCORECOLS` check, so fewer than 10 aligned
+  columns warns "Option -output not used" as upstream. In
+  `-newbench_selectpfams` the same call sits in `Trim()`, which upstream
+  never calls (its caller is commented out), so nothing changes there.
+- **D181 (round 13). M3 parameter options reach every `SetFromCmdLine`
+  caller.** `-build_prof3` and `-profprof3` now pass `-blosumparamset` and
+  `-kmerdist` (the gap parameters, hence the output, changed);
+  `-bench` and `-batch` log the parameter block as upstream's default
+  `DoLog = true` does (completes D34); `-align -minsuper` passes
+  `-super4_minea1/2` to Super4 like `-super5`. With `-substmx`, upstream
+  never reads `-blosumpct`/`-blosumparamset` in `SetFromCmdLine`, so they
+  are reported unused (except `-blosumpct` in `-sweep`/`-spatter`, which
+  read it directly).
+- **D182 (round 13). Ensemble MSA-path lists apply `-basename` and
+  `-intsuffix` in every command.** Upstream `Ensemble::FromFile` reads them
+  in `FromMSAPaths` for any input that is not EFA, so `-efa_explode`
+  file names, the `<name` lines of `-addconfseq`/`-trimtoref_efa` output
+  and the names printed by `-efastats` & co. depend on them; muscle-rs
+  applied them only in `-fa2efa`. They are now a process-global setting
+  (reset by the library API) read by `ensemble_from_file`, marked used
+  only on the paths branch after the "Empty ensemble" warning (now
+  printed), and `-fa2efa` prints upstream's three progress lines.
+- **D183 (round 13). `-savedir` dumps every PProg join.** Upstream
+  `PProg::AlignAndJoin` and `JoinByPrecomputedPath` write
+  `SAVEDIR/joinN` after each join whatever command runs them (`-super4`,
+  `-super5`, `-super6`, `-super7` shrub joins, `-pprogt`, `-pprog_tree`),
+  and read `opt(savedir)` only then. `-savedir` is now a process-global
+  setting used by all PProg joins and marked used per join; `-align`
+  (never a PProg join) still warns that it is unused, as upstream.
+  Verified file-identical (join files included) against upstream and the
+  U16-patched build for `-super4/5/6/7`.
+- **D184 (round 13). Option sweep: "not used" warnings follow upstream's
+  read paths.** All 106 `cmds.h` commands were traced for every option
+  upstream reads (table in the round-13 notes, `optmatrix.txt`). Options
+  read only on some paths are now marked where the read happens instead
+  of in the static per-command table: `-input_order` in the MPC/Super5
+  sort (so one unique sequence, or all-singleton clusters, warns),
+  `-threads` in `get_requested_thread_count` (`-uclust` on one
+  sequence), `-nt` per `-perturbhmm` iteration, `-guidetreeout` only on
+  the non-random-order `-muscle3` path, `-maxpctid` only with
+  `-minpctid`; the static table skips `-amino` with `-nt` (eacluster,
+  super4/5/6), `-scaledist` with `-reseek` and `-eadist` with either
+  (`-upgma5`), and `-shrub` no longer marks `-n` (upstream reads `opt_n`
+  directly). Output was unaffected by these.
+- **D185 (round 13). More upstream assert texts.** Missing required
+  options die with upstream's assert text and order instead of "Must set
+  -X": `-uclustpd`/`-uclustpd2`/`-searchpd` (`-maxpd`, then `-db`, then
+  the `-output` check), `-sweep` (`-gridspec`), `-pprog_tree`
+  (`-guidetreein`), `-m3ensemble` (`-output` unset; an empty value still
+  says "Must set -output"), `-transalnref` (`-input2`, `-output`,
+  `-label`), `-mega_msas` (`-input`); `-newbench_pfamgroups` with an
+  unknown label and the three `tracebackbitmem.cpp` asserts (reachable
+  through `-mega2` with huge weights or gap scores) use upstream's text
+  too, not a Rust panic. `-test_sw_aa` ignores its argument and runs
+  10000 iterations, as upstream.
+- **D186 (round 13). Left as is: `-spatter` check order.** Upstream
+  checks `-warmup_pct` first and the other `-spatter` options after
+  loading the benchmark, and never checks `-spatterspec` (it then fails
+  `spatter.cpp(146)`); muscle-rs checks all seven up front with "Must set
+  -X". Only the error text of an invalid command line differs, and
+  moving the checks would need the bench loader to run first; not worth
+  the churn.
+- **D187 (round 13). Labels with an embedded NUL byte are kept whole.**
+  Upstream's C strings cut such a label at the NUL; muscle-rs writes it
+  out unchanged (documented in the README differences). No tool writes
+  such labels.

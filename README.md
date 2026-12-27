@@ -215,9 +215,9 @@ intent is clear. The verified upstream bugs, with reproducers, are listed in
   fewer than 2 labels, negative, NaN or infinite values in a `-hmmin` file,
   `-upgma5` distance matrices with missing pairs, an empty or non-finite
   `-gridspec` / `-spatterspec`, malformed `.masm` files, a `-swmasm`
-  MASM whose features don't match the `-query` mega file, NaN or infinite
-  mega frequencies or feature weights in commands that run the pair-HMM
-  on them, `-permute_tree` on a two-leaf tree without parentheses, and
+  MASM whose features don't match the `-query` mega file, mega
+  frequencies or feature weights (NaN, infinite or too large) that make
+  the pair-HMM scores of an aligned pair NaN, `-permute_tree` on a two-leaf tree without parentheses, and
   `-m3refine` when a random block of rows is all gaps.
 - Working where upstream always fails: `-perm abc|acb|bca` and
   permutation-based ensembles (upstream `Tree::Ladderize` corrupts edge
@@ -240,7 +240,8 @@ intent is clear. The verified upstream bugs, with reproducers, are listed in
 
 - Carriage returns are stripped from labels (upstream keeps `\r` from CRLF
   files in output labels).
-- `-` means standard input for every input file.
+- A NUL byte inside a label is kept and written out (upstream's C strings
+  cut the label at the NUL).
 - Labels are stored as UTF-8: bytes that are not valid UTF-8 in labels
   become U+FFFD.
 - `-calnout` writes the consensus alignment (upstream always dies).
