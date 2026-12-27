@@ -23,14 +23,25 @@ pub fn get_feature_char(is_aa: bool, letter: uint) -> byte {
 #[track_caller]
 pub fn cmd_mega_msas(fasta_file_name: &str, output_prefix: &str) -> Vec<(String, Vec<byte>)> {
     let aln = msa_from_fasta_file_preserve_case(fasta_file_name);
+    mega_msas_from_aln(&aln, fasta_file_name, output_prefix)
+}
+
+/// Writes the per-feature MSAs for `aln` from the loaded Mega profiles;
+/// `mega_name` names the Mega input in the "No features" message.
+#[track_caller]
+pub fn mega_msas_from_aln(
+    aln: &MultiSequence,
+    mega_name: &str,
+    output_prefix: &str,
+) -> Vec<(String, Vec<byte>)> {
     let seq_count = aln.seqs.len() as uint;
-    let col_count = multi_sequence_get_col_count(&aln);
+    let col_count = multi_sequence_get_col_count(aln);
     let feature_count = MEGA_STATE
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .feature_count;
     if feature_count == 0 {
-        die(&format!("No features in {fasta_file_name}"));
+        die(&format!("No features in {mega_name}"));
     }
 
     let mut outputs = Vec::new();
@@ -42,7 +53,7 @@ pub fn cmd_mega_msas(fasta_file_name: &str, output_prefix: &str) -> Vec<(String,
         let mut out = Vec::new();
         for seq_idx in 0..seq_count {
             let row = sequence_get_seq_as_string(&aln.seqs[seq_idx as usize]);
-            let label = msa_get_seq_label(&aln, seq_idx);
+            let label = msa_get_seq_label(aln, seq_idx);
             let profile = mega_get_profile_by_label(&label);
             let mut pos = 0_usize;
             let mut feature_row = Vec::new();
