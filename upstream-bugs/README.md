@@ -624,3 +624,28 @@ first.
   are. This is part of the U04 family (signed `char` residues).
 - muscle-rs rejects residue bytes ≥ 0x80 in EFA input with "Invalid
   non-ASCII byte 0x.. in sequence >label" (D8, D130).
+
+### U131 — `-mega_msas` reads past a profile shorter than its row
+- `muscle -mega_msas $DATA/mega/BB11001.mega -input inputs/mega_msas_long.afa -output x`,
+  where the `1aab__A` row of `mega_msas_long.afa` has five residues more
+  than the `1aab__A` profile in `BB11001.mega`.
+- Result: the plain build dies with `mega_msas.cpp(55) assert failed:
+  SIZE(Profile[Pos]) == FeatureCount` after reading past the profile;
+  under ASan it is a heap-buffer-overflow in `cmd_mega_msas`.
+- Cause: `cmd_mega_msas` (`mega_msas.cpp:55-56`) indexes `Profile[Pos]`
+  for every residue in the row without checking `Pos < SIZE(Profile)`.
+- muscle-rs dies with "Sequence >label has more residues than its Mega
+  profile (N)" and writes no output file.
+
+### U132 — `-mega_msas` writes the AA feature as 0xFF bytes
+- `muscle -mega_msas $DATA/mega/BB11001.mega -input inputs/mega_msas_ok.afa -output x`
+  (the `BB11001.mega` sequences, aligned).
+- Result: exit 0, but every residue in `xAA` is the byte 0xFF; gaps are
+  kept. The other feature files are fine.
+- Cause: `GetFeatureChar` (`mega_msas.cpp:6`) returns
+  `g_CharToLetterAmino[Letter]`, a char-to-letter table, for a letter;
+  small letter values are control characters there, which map to 0xFF.
+  It should be `g_LetterToCharAmino[Letter]`. The same function maps
+  letters 26-51 to `'a' + Letter` instead of `'a' + Letter - 26`.
+- muscle-rs writes the amino letters, so `xAA` has the input rows'
+  residues (D132).

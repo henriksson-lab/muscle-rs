@@ -181,5 +181,9 @@ want U102 && { for n in 63 64; do
                  [ -s m3sel_$n.afa ] && "$MUSCLE" -msaselfscore3 m3sel_$n.afa 2>&1 | grep -a -m1 MSASelfScore3 | sed 's/^/    /'
                done; }
 want U130 && { run U130 "$MUSCLE" -efa_bestconf "$HERE/inputs/efa_highbyte.efa" -output u130.afa; }
+want U131 && { run U131 "$MUSCLE" -mega_msas "$DATA/mega/BB11001.mega" -input "$HERE/inputs/mega_msas_long.afa" -output u131_
+               asan U131 "$MUSCLE_ASAN" -mega_msas "$DATA/mega/BB11001.mega" -input "$HERE/inputs/mega_msas_long.afa" -output u131a_; }
+want U132 && { run U132 "$MUSCLE" -mega_msas "$DATA/mega/BB11001.mega" -input "$HERE/inputs/mega_msas_ok.afa" -output u132_
+               head -c 24 u132_AA | od -c | sed -n '1,2p' | sed 's/^/    /'; }
 echo
 echo "outputs kept in $T"
