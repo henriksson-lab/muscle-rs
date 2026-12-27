@@ -68,6 +68,8 @@ fn cmd_m3select_quiet(
     // the result does not depend on thread scheduling and equals the
     // single-threaded upstream order (D152).
     let best = std::sync::Mutex::new((0.0_f32, uint::MAX, None::<MultiSequence>));
+    // Workers report panics like the calling thread (library API).
+    let panics_quiet = crate::api::panics_quiet();
     std::thread::scope(|scope| {
         let mut handles = Vec::new();
         for _thread_index in 0..thread_count {
@@ -76,6 +78,7 @@ fn cmd_m3select_quiet(
             let input_seqs = &input_seqs;
             let master_subst_mx_letter = &master_subst_mx_letter;
             handles.push(scope.spawn(move || {
+                crate::api::set_panics_quiet(panics_quiet);
                 loop {
                     let ii = next_replicate.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     if ii >= replicates {

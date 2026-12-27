@@ -133,6 +133,10 @@ pub fn cmd_searchpd_threaded(
     let progress_counter = std::sync::Mutex::new(0);
     let mut results = vec![String::new(); query_seq_count as usize];
 
+    // Workers report panics like the calling thread (library API).
+
+    let panics_quiet = crate::api::panics_quiet();
+
     std::thread::scope(|scope| {
         let mut handles = Vec::new();
         for thread_index in 0..thread_count {
@@ -141,6 +145,7 @@ pub fn cmd_searchpd_threaded(
             let db = &db;
             let progress_counter = &progress_counter;
             handles.push(scope.spawn(move || {
+                crate::api::set_panics_quiet(panics_quiet);
                 let mut thread_results = Vec::new();
                 for query_seq_index in start..end {
                     {

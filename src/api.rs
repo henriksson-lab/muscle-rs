@@ -1,6 +1,76 @@
 use crate::*;
+use std::cell::Cell;
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
+
+thread_local! {
+    /// Set on the thread running [`MuscleBuilder::build`] and inherited by
+    /// the worker threads it spawns: the panic hook installed by `build()`
+    /// keeps panics on these threads off stderr (they come back as
+    /// [`MuscleError`]).
+    static PANICS_QUIET: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Whether panics on this thread are reported only through the library
+/// result. Worker-spawning code passes this on with [`set_panics_quiet`].
+pub(crate) fn panics_quiet() -> bool {
+    // try_with: the hook may run while thread-locals are being destroyed.
+    PANICS_QUIET.try_with(Cell::get).unwrap_or(false)
+}
+
+/// Marks this thread's panics as reported through the library result.
+pub(crate) fn set_panics_quiet(quiet: bool) {
+    PANICS_QUIET.with(|q| q.set(quiet));
+}
+
+type PanicHook = Box<dyn Fn(&std::panic::PanicHookInfo<'_>) + Sync + Send + 'static>;
+
+/// For the duration of one `build()` (called with `API_LOCK` held): panics
+/// on the build thread and its workers (die() and internal errors alike)
+/// print nothing; their message becomes the `MuscleError`. Panics on other
+/// threads still go to the hook that was installed before. Dropping the
+/// guard restores that hook.
+struct QuietPanicHookGuard {
+    previous: Option<Arc<PanicHook>>,
+}
+
+impl QuietPanicHookGuard {
+    fn install() -> Self {
+        let previous: Arc<PanicHook> = Arc::new(std::panic::take_hook());
+        let forward = Arc::clone(&previous);
+        std::panic::set_hook(Box::new(move |info| {
+            if !panics_quiet() {
+                forward(info);
+                return;
+            }
+            // Debug aid, as in the CLI hook: with RUST_BACKTRACE set an
+            // internal error (not a die() message) still gets the full report.
+            if std::env::var_os("RUST_BACKTRACE").is_some()
+                && !panic_message_of(info.payload()).contains("---Fatal error---")
+            {
+                forward(info);
+            }
+        }));
+        set_panics_quiet(true);
+        Self {
+            previous: Some(previous),
+        }
+    }
+}
+
+impl Drop for QuietPanicHookGuard {
+    fn drop(&mut self) {
+        set_panics_quiet(false);
+        // Drops the quiet hook and with it its clone of `previous`.
+        drop(std::panic::take_hook());
+        if let Some(previous) = self.previous.take() {
+            match Arc::try_unwrap(previous) {
+                Ok(hook) => std::panic::set_hook(hook),
+                Err(shared) => std::panic::set_hook(Box::new(move |info| shared(info))),
+            }
+        }
+    }
+}
 
 /// Serializes every in-process MUSCLE run (builder and `main_with_args`):
 /// the translated core keeps C++ process-global state.
@@ -112,13 +182,18 @@ impl Default for MuscleBuilder {
 }
 
 impl MuscleBuilder {
-    /// Use FASTA text as the input sequence set.
+    /// Use FASTA text as the input sequence set. The text is parsed exactly
+    /// like a file given to [`input_file`](Self::input_file) (and like the
+    /// CLI's `-align` input): same label rules, duplicate labels renamed
+    /// `<label> dupelabel<N>`, gaps stripped.
     pub fn input_fasta(mut self, fasta: impl Into<String>) -> Self {
         self.input = InputSource::Fasta(fasta.into());
         self
     }
 
-    /// Use a FASTA file as the input sequence set.
+    /// Use a FASTA file as the input sequence set; like the CLI's `-align`,
+    /// a name ending in `.mega` is loaded as a Mega profile. `-` reads
+    /// standard input.
     pub fn input_file(mut self, path: impl Into<PathBuf>) -> Self {
         self.input = InputSource::File(path.into());
         self
@@ -167,6 +242,12 @@ impl MuscleBuilder {
     }
 
     /// Run the alignment and return aligned FASTA text.
+    ///
+    /// Errors (bad input, and internal errors) are returned as
+    /// [`MuscleError`]; nothing is printed for them on stderr. While this
+    /// runs, a temporary panic hook is installed (and the previous one
+    /// restored afterwards); panics on threads other than this one and its
+    /// workers are passed on to the previous hook.
     pub fn build(self) -> Result<Alignment, MuscleError> {
         let _guard = API_LOCK
             .lock()
@@ -175,7 +256,9 @@ impl MuscleBuilder {
         // process state, and die() must unwind rather than exit the host.
         reset_process_globals();
         set_die_process_exit_enabled(false);
+        let quiet_hook = QuietPanicHookGuard::install();
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.build_inner()));
+        drop(quiet_hook);
         match result {
             Ok(result) => result,
             Err(payload) => Err(MuscleError::new(panic_message(payload))),
@@ -185,14 +268,18 @@ impl MuscleBuilder {
     fn build_inner(self) -> Result<Alignment, MuscleError> {
         let mut input_seqs = match &self.input {
             InputSource::None => return Err(MuscleError::new("missing input FASTA")),
-            InputSource::Fasta(fasta) => multi_sequence_from_fasta_text(fasta)?,
-            InputSource::File(path) => {
+            // Same TextFile parser as a file (C++ MultiSequence::LoadMFA).
+            InputSource::Fasta(fasta) => {
                 let mut ms = MultiSequence::default();
+                multi_sequence_load_mfa_bytes(&mut ms, fasta.as_bytes(), "input_fasta", true);
+                ms
+            }
+            // As the CLI's -align (C++ LoadInput): FASTA, or Mega for .mega.
+            InputSource::File(path) => {
                 let path = path
                     .to_str()
                     .ok_or_else(|| MuscleError::new("input path is not valid UTF-8"))?;
-                multi_sequence_load_mfa_l8(&mut ms, path, true);
-                ms
+                load_input_seqs(path, false)
             }
         };
         let fasta = run_alignment(&mut input_seqs, &self)?;
@@ -295,54 +382,6 @@ fn run_alignment(
     Ok(fasta)
 }
 
-fn multi_sequence_from_fasta_text(fasta: &str) -> Result<MultiSequence, MuscleError> {
-    let mut ms = MultiSequence::default();
-    let mut label: Option<String> = None;
-    let mut seq = Vec::<char>::new();
-
-    for line in fasta.lines() {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
-        if let Some(next_label) = line.strip_prefix('>') {
-            if let Some(prev_label) = label.replace(next_label.to_string()) {
-                ms.seqs.push(Sequence {
-                    label: prev_label,
-                    char_vec: std::mem::take(&mut seq),
-                });
-                ms.owners.push(true);
-            }
-        } else {
-            if label.is_none() {
-                return Err(MuscleError::new("expected FASTA header starting with '>'"));
-            }
-            for mut ch in line.bytes() {
-                if ch.is_ascii_whitespace() || ch == b'-' || ch == b'.' {
-                    continue;
-                }
-                if !ch.is_ascii() {
-                    return Err(MuscleError::new(format!(
-                        "Invalid non-ASCII byte 0x{ch:02x} in sequence >{}",
-                        label.as_deref().unwrap_or("")
-                    )));
-                }
-                ch = ch.to_ascii_uppercase();
-                seq.push(ch as char);
-            }
-        }
-    }
-
-    if let Some(label) = label {
-        ms.seqs.push(Sequence {
-            label,
-            char_vec: seq,
-        });
-        ms.owners.push(true);
-    }
-    Ok(ms)
-}
-
 fn run_mpc_default(
     mpc: &mut MPCFlat,
     input_seqs: &MultiSequence,
@@ -377,6 +416,10 @@ fn run_mpc_default(
 }
 
 fn panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
+    panic_message_of(&*payload)
+}
+
+fn panic_message_of(payload: &(dyn std::any::Any + Send)) -> String {
     if let Some(message) = payload.downcast_ref::<String>() {
         message.clone()
     } else if let Some(message) = payload.downcast_ref::<&'static str>() {

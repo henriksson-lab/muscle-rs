@@ -7,7 +7,19 @@ use crate::*;
 pub fn multi_sequence_load_mfa_l8(ms: &mut MultiSequence, filename: &str, strip_gaps: bool) {
     let data = text_file_read_input(filename)
         .unwrap_or_else(|e| die(&format!("Cannot open {filename}, {}", errno_msg(&e))));
-    let mut infile = text_file_text_file_l63(&data, filename);
+    multi_sequence_load_mfa_bytes(ms, &data, filename, strip_gaps);
+}
+
+/// As [`multi_sequence_load_mfa_l8`], but parses FASTA text already in
+/// memory (`name` stands in for the file name). Same parser, same rules.
+#[track_caller]
+pub fn multi_sequence_load_mfa_bytes(
+    ms: &mut MultiSequence,
+    data: &[u8],
+    name: &str,
+    strip_gaps: bool,
+) {
+    let mut infile = text_file_text_file_l63(data, name);
     multi_sequence_load_mfa_l99(ms, &mut infile, strip_gaps);
     text_file_destructor_text_file(&mut infile);
 }

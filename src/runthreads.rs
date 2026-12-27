@@ -9,11 +9,16 @@ where
     F: Fn(uint) + Sync,
 {
     let thread_count = get_requested_thread_count();
+    // Workers report panics like the calling thread (library API).
+    let panics_quiet = crate::api::panics_quiet();
     std::thread::scope(|scope| {
         let mut handles = Vec::new();
         for thread_index in 0..thread_count {
             let body = &body;
-            handles.push(scope.spawn(move || body(thread_index)));
+            handles.push(scope.spawn(move || {
+                crate::api::set_panics_quiet(panics_quiet);
+                body(thread_index)
+            }));
         }
         for handle in handles {
             // Re-raise a worker's die() with its original message.

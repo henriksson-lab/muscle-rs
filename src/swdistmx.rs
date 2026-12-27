@@ -195,11 +195,16 @@ pub fn calc_guide_tree_sw_blosum62(input: &MultiSequence, t: &mut Tree) -> (Vec<
         thread_body(0, &mut td)
     } else {
         let shared_td = std::sync::Mutex::new(td);
+        // Workers report panics like the calling thread (library API).
+        let panics_quiet = crate::api::panics_quiet();
         std::thread::scope(|scope| {
             let mut handles = Vec::new();
             for thread_index in 0..thread_count {
                 let shared_td_ref = &shared_td;
-                handles.push(scope.spawn(move || thread_body_shared(thread_index, shared_td_ref)));
+                handles.push(scope.spawn(move || {
+                    crate::api::set_panics_quiet(panics_quiet);
+                    thread_body_shared(thread_index, shared_td_ref)
+                }));
             }
             for handle in handles {
                 // Re-raise a worker's die() with its original message.

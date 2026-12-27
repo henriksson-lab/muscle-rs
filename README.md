@@ -84,7 +84,16 @@ let aligned = Muscle::builder()
     .into_fasta();
 ```
 
-This currently exposes the normal `-align` path. Calls are serialized inside the
+This currently exposes the normal `-align` path. `input_fasta` text is parsed
+by the same loader as `input_file` and the CLI (duplicate labels are renamed
+`<label> dupelabel<N>`, same label and line-end rules); `input_file` loads a
+name ending in `.mega` as a Mega profile, as `-align` does. Errors, including
+internal errors, are returned as `MuscleError`; `build()` installs a quiet
+panic hook while it runs (restoring the previous hook afterwards), so nothing
+is printed on stderr for them. Panics on unrelated host threads during a
+`build()` still reach the previous hook.
+
+Calls are serialized inside the
 API because the faithful translation still uses C++-style process-global state
 for options such as thread count, alphabet selection, HMM parameters and progress
 flags.

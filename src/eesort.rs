@@ -86,6 +86,8 @@ where
         }
     } else {
         let progress_counter = std::sync::Mutex::new(0);
+        // Workers report panics like the calling thread (library API).
+        let panics_quiet = crate::api::panics_quiet();
         std::thread::scope(|scope| {
             let mut handles = Vec::new();
             for thread_index in 0..thread_count {
@@ -95,6 +97,7 @@ where
                 let progress_counter = &progress_counter;
                 let align_pair_flat = &align_pair_flat;
                 handles.push(scope.spawn(move || {
+                    crate::api::set_panics_quiet(panics_quiet);
                     let mut thread_eas = Vec::new();
                     for db_seq_index in start..end {
                         {

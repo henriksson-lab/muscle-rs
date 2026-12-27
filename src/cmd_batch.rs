@@ -26,6 +26,8 @@ where
         let counter = std::sync::Mutex::new(0 as uint);
         let output_file_names = std::sync::Mutex::new(vec![String::new(); names.len()]);
 
+        // Workers report panics like the calling thread (library API).
+        let panics_quiet = crate::api::panics_quiet();
         std::thread::scope(|scope| {
             let mut handles = Vec::new();
             for thread_index in 0..thread_count {
@@ -43,6 +45,7 @@ where
                 let ap = ap.clone();
 
                 handles.push(scope.spawn(move || {
+                    crate::api::set_panics_quiet(panics_quiet);
                     let mut m3 = Muscle3::default();
                     for i in start..end {
                         let name = &names[i as usize];

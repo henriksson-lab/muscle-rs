@@ -49,6 +49,8 @@ pub fn mpc_flat_cons_iter_parallel_pairs(mpc: &mut MPCFlat, _iter: uint) {
             posts2.resize(pair_count as usize, None);
         }
         let mpc_ref: &MPCFlat = mpc;
+        // Workers report panics like the calling thread (library API).
+        let panics_quiet = crate::api::panics_quiet();
         std::thread::scope(|scope| {
             let progress_counter = &progress_counter;
             let progress_msg = &progress_msg;
@@ -59,6 +61,7 @@ pub fn mpc_flat_cons_iter_parallel_pairs(mpc: &mut MPCFlat, _iter: uint) {
                 let (chunk, tail) = std::mem::take(&mut rest).split_at_mut((end - start) as usize);
                 rest = tail;
                 handles.push(scope.spawn(move || {
+                    crate::api::set_panics_quiet(panics_quiet);
                     let mut scratch = ConsPairScratch::default();
                     for (offset, slot) in chunk.iter_mut().enumerate() {
                         let pair_index = start + offset as uint;
