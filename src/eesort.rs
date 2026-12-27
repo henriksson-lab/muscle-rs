@@ -89,8 +89,7 @@ where
         std::thread::scope(|scope| {
             let mut handles = Vec::new();
             for thread_index in 0..thread_count {
-                let start = (db_seq_count * thread_index) / thread_count;
-                let end = (db_seq_count * (thread_index + 1)) / thread_count;
+                let (start, end) = chunk_bounds(db_seq_count, thread_index, thread_count);
                 let query = &query;
                 let db = &db;
                 let progress_counter = &progress_counter;

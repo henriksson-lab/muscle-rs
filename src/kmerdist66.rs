@@ -62,7 +62,7 @@ pub fn kmer_dist66_get_common_kmer_count(kmer_to_count1: &[byte], kmer_to_count2
 pub fn kmer_dist66_get_dist_mx(ms: &MultiSequence) -> Vec<Vec<f32>> {
     let seq_count = ms.seqs.len();
     let mut dist_mx = vec![vec![0.0f32; seq_count]; seq_count];
-    let pair_count = (seq_count * seq_count.saturating_sub(1) / 2) as uint;
+    let pair_count = pair_count_of(seq_count);
     let mut pair_index: uint = 0;
     for seq_indexi in 0..seq_count {
         let seqi: Vec<byte> = ms.seqs[seq_indexi]

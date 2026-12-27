@@ -58,3 +58,19 @@ pub fn get_pairs(count1: uint, count2: uint, target_pair_count: uint) -> (Vec<ui
     }
     pair_set.into_iter().unzip()
 }
+
+/// Number of unordered pairs of `seq_count` items, `n * (n - 1) / 2`
+/// (0 for `n < 2`). Computed in `u64`: upstream's `unsigned` product wraps
+/// for more than 65536 sequences. Dies when the count does not fit in
+/// `uint` (more than 92682 sequences), which upstream cannot index (D151).
+#[track_caller]
+#[must_use]
+pub fn pair_count_of(seq_count: usize) -> uint {
+    let n = seq_count as u64;
+    let pair_count = n.saturating_mul(n.saturating_sub(1)) / 2;
+    uint::try_from(pair_count).unwrap_or_else(|_| {
+        die(&format!(
+            "Too many sequences ({seq_count}), pair count {pair_count} exceeds 32 bits"
+        ))
+    })
+}

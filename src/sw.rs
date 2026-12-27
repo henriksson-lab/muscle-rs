@@ -334,7 +334,7 @@ pub fn cmd_sw(input_file_name: &str) -> String {
 
     let open = -5.0_f32;
     let ext = -1.0_f32;
-    let pair_count = (seq_count * (seq_count - 1)) / 2;
+    let pair_count = pair_count_of(seq_count as usize);
     let mut pair_idx = 0;
     let mut mem = XDPMem::default();
     let mut out = String::new();

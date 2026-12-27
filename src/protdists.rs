@@ -7,7 +7,7 @@ fn format_protdists_dist_g4(d: f64) -> String {
 }
 
 fn protdists_pair_indexes(seq_count: uint) -> Vec<(uint, uint)> {
-    let pair_count = (seq_count * seq_count.saturating_sub(1)) / 2;
+    let pair_count = pair_count_of(seq_count as usize);
     let mut seq_indexi = uint::MAX;
     let mut seq_indexj = uint::MAX;
     let mut pairs = Vec::with_capacity(pair_count as usize);
@@ -123,8 +123,7 @@ pub fn cmd_protdists_threaded(
     std::thread::scope(|scope| {
         let mut handles = Vec::new();
         for thread_index in 0..thread_count {
-            let start = (pair_count * thread_index) / thread_count;
-            let end = (pair_count * (thread_index + 1)) / thread_count;
+            let (start, end) = chunk_bounds(pair_count, thread_index, thread_count);
             let input_seqs = &input_seqs;
             let pairs = &pairs;
             let progress_counter = &progress_counter;

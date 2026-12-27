@@ -17,7 +17,9 @@ pub fn viterbi_fast_mem(
     const TRACEBITS_MD: byte = 0x04;
     const TRACEBITS_MI: byte = 0x08;
 
-    if la * lb > 100 * 1000 * 1000 {
+    // In u64: upstream's unsigned LA*LB wraps for very long inputs and
+    // then skips this check (D150).
+    if u64::from(la) * u64::from(lb) > 100 * 1000 * 1000 {
         die(&format!("ViterbiFastMem, seqs too long LA={la}, LB={lb}"));
     }
     assert!(a.len() >= la as usize);

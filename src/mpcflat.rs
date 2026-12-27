@@ -131,7 +131,11 @@ pub fn mpc_flat_get_pair_index(mpc: &MPCFlat, smi1: uint, smi2: uint) -> uint {
     let seq_count = mpc.labels.len() as uint;
     assert!(smi2 < seq_count);
 
-    let pair_index = smi1 * seq_count - (smi1 * (smi1 + 1)) / 2 + (smi2 - smi1 - 1);
+    // Rust-only closed form (upstream looks the pair up in a map); in u64
+    // so the products cannot wrap for more than 65536 sequences. The result
+    // is < pair_count, which fits in uint (pair_count_of).
+    let (s1, s2, n) = (u64::from(smi1), u64::from(smi2), u64::from(seq_count));
+    let pair_index = (s1 * n - (s1 * (s1 + 1)) / 2 + (s2 - s1 - 1)) as uint;
 
     debug_assert_eq!(
         mpc.pair_to_index.get(&(smi1, smi2)).copied(),
@@ -227,7 +231,7 @@ pub fn mpc_flat_init_pairs(mpc: &mut MPCFlat) {
             pair_index += 1;
         }
     }
-    let pair_count = (seq_count * (seq_count - 1)) / 2;
+    let pair_count = pair_count_of(seq_count as usize);
     assert!(pair_count == mpc.pairs.len() as uint);
 }
 
@@ -327,8 +331,7 @@ pub fn mpc_flat_calc_posteriors(mpc: &mut MPCFlat) {
     std::thread::scope(|scope| {
         let mut handles = Vec::with_capacity(thread_count as usize);
         for thread_index in 0..thread_count {
-            let start = (pair_count * thread_index) / thread_count;
-            let end = (pair_count * (thread_index + 1)) / thread_count;
+            let (start, end) = chunk_bounds(pair_count, thread_index, thread_count);
             let tx = tx.clone();
             let pairs = &mpc.pairs;
             handles.push(scope.spawn(move || {
@@ -405,7 +408,7 @@ pub fn mpc_flat_run_super4<FCalcPosteriors, FConsistency, FCalcGuideTree>(
     let seq_count = consensus_seqs.seqs.len() as uint;
     assert!(seq_count > 1);
 
-    let pair_count = (seq_count * (seq_count - 1)) / 2;
+    let pair_count = pair_count_of(seq_count as usize);
     mpc_flat_alloc_pair_count(mpc, pair_count);
     mpc_flat_init_seqs(mpc, consensus_seqs);
     mpc_flat_init_pairs(mpc);
@@ -450,7 +453,7 @@ pub fn mpc_flat_run<FCalcPosteriors, FCalcGuideTree, FConsistency, FProgressiveA
     let rep_seq_label_to_dupe_labels = derep_get_rep_label_to_dupe_labels(&mpc.d);
     let dupe_count = rep_seq_label_to_dupe_labels.len();
 
-    let pair_count = (seq_count * (seq_count - 1)) / 2;
+    let pair_count = pair_count_of(seq_count as usize);
     mpc_flat_alloc_pair_count(mpc, pair_count);
     mpc_flat_init_seqs(mpc, &unique_seqs);
     mpc_flat_init_pairs(mpc);

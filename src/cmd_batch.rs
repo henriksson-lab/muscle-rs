@@ -29,8 +29,7 @@ where
         std::thread::scope(|scope| {
             let mut handles = Vec::new();
             for thread_index in 0..thread_count {
-                let start = (n * thread_index) / thread_count;
-                let end = (n * (thread_index + 1)) / thread_count;
+                let (start, end) = chunk_bounds(n, thread_index, thread_count);
                 let names = &names;
                 let input_dir = &input_dir;
                 let output_dir = &output_dir;

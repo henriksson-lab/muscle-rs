@@ -2407,7 +2407,10 @@ fn progress_step_throttle(state: &mut ProgressState, is_last_step: bool) -> bool
     if state.time_last_output_step > 0 {
         let secs = now.saturating_sub(state.time_last_output_step);
         if secs > 1 {
-            state.counts_interval /= (secs * 8) as uint;
+            // In u64: `(secs * 8) as uint` could truncate to 0 after a
+            // large clock jump.
+            state.counts_interval =
+                (u64::from(state.counts_interval) / secs.saturating_mul(8)) as uint;
         }
     }
     if state.counts_interval < 1 {

@@ -38,7 +38,7 @@ pub fn thread_body(thread_index: uint, td: &mut ThreadData) -> String {
     let _ = thread_index;
     let input = td.input.as_ref().expect("ThreadData Input != 0");
     let seq_count = input.seqs.len() as uint;
-    let pair_count = (seq_count * (seq_count - 1)) / 2;
+    let pair_count = pair_count_of(seq_count as usize);
     let open = td.open;
     let ext = td.ext;
     let mut mem = XDPMem::default();
@@ -102,7 +102,7 @@ fn thread_body_shared(_thread_index: uint, shared_td: &std::sync::Mutex<ThreadDa
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let input = td.input.as_ref().expect("ThreadData Input != 0").clone();
         let seq_count = input.seqs.len() as uint;
-        let pair_count = (seq_count * (seq_count - 1)) / 2;
+        let pair_count = pair_count_of(seq_count as usize);
         (input, seq_count, pair_count, td.open, td.ext)
     };
 

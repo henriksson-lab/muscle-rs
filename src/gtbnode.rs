@@ -118,7 +118,7 @@ pub fn gtb_node_do_all<FDist, FRunUPGMA>(
         node.upgma.dist_mx[i as usize][i as usize] = 0.0;
     }
 
-    let pair_count = (seq_count * (seq_count - 1)) / 2;
+    let pair_count = pair_count_of(seq_count as usize);
     let mut i = 1usize;
     let mut j = 0usize;
     for _pair_index in 0..pair_count {

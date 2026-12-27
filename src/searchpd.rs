@@ -136,8 +136,7 @@ pub fn cmd_searchpd_threaded(
     std::thread::scope(|scope| {
         let mut handles = Vec::new();
         for thread_index in 0..thread_count {
-            let start = (query_seq_count * thread_index) / thread_count;
-            let end = (query_seq_count * (thread_index + 1)) / thread_count;
+            let (start, end) = chunk_bounds(query_seq_count, thread_index, thread_count);
             let query = &query;
             let db = &db;
             let progress_counter = &progress_counter;
@@ -227,7 +226,7 @@ where
     let (query, db) = searchpd_setup(input_file_name, db_file_name, max_pd);
     let query_seq_count = query.seqs.len() as uint;
     let db_seq_count = db.seqs.len() as uint;
-    let mut pair_done = vec![false; (query_seq_count * db_seq_count) as usize];
+    let mut pair_done = vec![false; query_seq_count as usize * db_seq_count as usize];
     let mut query_started = vec![false; query_seq_count as usize];
     let mut counter = 0_u32;
     let mut out = String::new();
@@ -241,7 +240,7 @@ where
         if query_seq_index >= query_seq_count || db_seq_index >= db_seq_count {
             return;
         }
-        let pair_slot = (query_seq_index * db_seq_count + db_seq_index) as usize;
+        let pair_slot = query_seq_index as usize * db_seq_count as usize + db_seq_index as usize;
         if pair_done[pair_slot] {
             return;
         }
