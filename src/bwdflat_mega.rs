@@ -14,6 +14,8 @@ pub fn mega_calc_bwd_flat_mega(profile_x: &[Vec<byte>], profile_y: &[Vec<byte>],
         ));
     }
     assert!(flat.len() >= get_fb_size(lx, ly) as usize);
+    // C++ aborts in LOGEXP1 on NaN scores from a bad Mega file (U170).
+    mega_check_pair_hmm_values();
 
     let start_score = *PAIR_HMM_START_SCORE
         .lock()

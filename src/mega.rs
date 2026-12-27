@@ -57,6 +57,10 @@ pub(crate) fn mega_reset_process_state() {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = new_mega_state();
     MEGA_LOADED.store(false, std::sync::atomic::Ordering::Relaxed);
+    MEGA_HAS_BAD_VALUE.store(false, std::sync::atomic::Ordering::Relaxed);
+    *MEGA_BAD_VALUE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
     MEGA_DUPLICATE_SEQUENCE_WARNING_DONE.store(false, std::sync::atomic::Ordering::Relaxed);
 }
 
@@ -324,6 +328,7 @@ pub fn mega_from_file(file_name: &str) {
         }
     };
 
+    let mut bad_value: Option<String> = None;
     let flds = get_next_fields(&mut local, 5);
     check(flds[0] == "mega", "expected 'mega' header");
     let feature_count = str_to_uint_l1278(&flds[1], false);
@@ -355,6 +360,11 @@ pub fn mega_from_file(file_name: &str) {
             "alphabet size too large",
         );
         let weight = str_to_float_l1204(&flds[3], false) as f32;
+        // Upstream turns an infinite or NaN weight into NaN pair-HMM scores
+        // and aborts in LOGEXP1 (U170).
+        if !weight.is_finite() && bad_value.is_none() {
+            bad_value = Some(format!("feature weight '{}'", flds[3]));
+        }
         local.feature_names.push(feature_name);
         local.alpha_sizes.push(alpha_size);
         local.weights.push(weight);
@@ -364,6 +374,11 @@ pub fn mega_from_file(file_name: &str) {
         let mut log_probs = Vec::new();
         for letter in 0..alpha_size as usize {
             let mut prob = str_to_float_l1204(&flds[letter + 1], false) as f32;
+            // NaN and +inf pass the clamp below; upstream then aborts in
+            // LOGEXP1 (U170). Negative values and -inf are clamped.
+            if (prob.is_nan() || prob == f32::INFINITY) && bad_value.is_none() {
+                bad_value = Some(format!("frequency '{}'", flds[letter + 1]));
+            }
             if prob < 1e-6 {
                 prob = 1e-6;
             }
@@ -380,6 +395,9 @@ pub fn mega_from_file(file_name: &str) {
             );
             for letter2 in 0..=letter1 {
                 let mut prob = str_to_float_l1204(&flds[letter2 as usize + 1], false) as f32;
+                if (prob.is_nan() || prob == f32::INFINITY) && bad_value.is_none() {
+                    bad_value = Some(format!("frequency '{}'", flds[letter2 as usize + 1]));
+                }
                 if prob < 1e-6 {
                     prob = 1e-6;
                 }
@@ -516,6 +534,36 @@ pub fn mega_from_file(file_name: &str) {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = local;
     MEGA_LOADED.store(true, std::sync::atomic::Ordering::Relaxed);
+    if let Some(what) = bad_value {
+        *MEGA_BAD_VALUE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) =
+            Some(format!("Invalid mega file {file_name}, {what}"));
+        MEGA_HAS_BAD_VALUE.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// Set when the loaded Mega file has a NaN or infinite feature weight, or a
+/// NaN or +inf frequency. Commands that only read the profiles or log-odds
+/// (`-masm_train`, `-swmasm`, ...) work with such a file upstream; the
+/// pair-HMM forward/backward aborts in `LOGEXP1` (U170), so muscle-rs dies
+/// there instead ([`mega_check_pair_hmm_values`]).
+static MEGA_HAS_BAD_VALUE: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+static MEGA_BAD_VALUE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Dies if the loaded Mega file has values that make the pair-HMM scores
+/// NaN (see `MEGA_HAS_BAD_VALUE`).
+#[track_caller]
+pub fn mega_check_pair_hmm_values() {
+    if MEGA_HAS_BAD_VALUE.load(std::sync::atomic::Ordering::Relaxed) {
+        let msg = MEGA_BAD_VALUE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+            .unwrap_or_default();
+        die(&msg);
+    }
 }
 
 /// Return the weighted log-probability insertion score at one profile position.
