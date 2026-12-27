@@ -672,3 +672,10 @@ replicate upstream bugs; expensive checks go behind the opt-in
   dies with "Too many sequences (N), pair count P exceeds 32 bits" instead
   of wrapping. Inputs this large need far more memory than these
   all-pairs commands could use anyway; smaller inputs are unchanged.
+
+- **D152 (round 10). `-m3select` ties go to the lowest replicate.** Exact
+  self-score ties between replicates are broken by the lowest replicate
+  index. Upstream keeps whichever tied replicate its OpenMP schedule finishes
+  first; with one thread that is the lowest index, so single-threaded output
+  is unchanged and multi-threaded output no longer depends on scheduling.
+  Revisit if upstream changes its selection rule.

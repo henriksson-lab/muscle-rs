@@ -64,7 +64,10 @@ fn cmd_m3select_quiet(
     let thread_count = threads.unwrap_or_else(get_requested_thread_count).max(1);
 
     let next_replicate = std::sync::atomic::AtomicU32::new(0);
-    let best = std::sync::Mutex::new((0.0_f32, None::<MultiSequence>));
+    // (score, replicate index, MSA). Ties go to the lowest replicate index, so
+    // the result does not depend on thread scheduling and equals the
+    // single-threaded upstream order (D152).
+    let best = std::sync::Mutex::new((0.0_f32, uint::MAX, None::<MultiSequence>));
     std::thread::scope(|scope| {
         let mut handles = Vec::new();
         for _thread_index in 0..thread_count {
@@ -88,8 +91,10 @@ fn cmd_m3select_quiet(
                     let mut best = best
                         .lock()
                         .unwrap_or_else(std::sync::PoisonError::into_inner);
-                    if self_score > best.0 {
-                        *best = (self_score, Some(final_msa));
+                    if self_score > best.0
+                        || (best.2.is_some() && self_score == best.0 && ii < best.1)
+                    {
+                        *best = (self_score, ii, Some(final_msa));
                     }
                 }
             }));
@@ -101,7 +106,7 @@ fn cmd_m3select_quiet(
                 .unwrap_or_else(|payload| std::panic::resume_unwind(payload));
         }
     });
-    let (_best_self_score, best_msa) = best.into_inner().unwrap();
+    let (_best_self_score, _best_index, best_msa) = best.into_inner().unwrap();
     let best_msa = best_msa.unwrap_or_else(|| myassertfail("BestMSA != 0", "m3select.cpp", 83));
     let out = msa_to_fasta_file_l112(&best_msa);
     if !output_file_name.is_empty() {
