@@ -42,6 +42,55 @@ fn upgma5_joins_the_closest_clusters() {
     }
 }
 
+#[test]
+fn upgma5_with_missing_or_huge_distances() {
+    let missing = "A\tB\t.1\nA\tC\t.2\nB\tC\t.4\nC\tD\t.5\n";
+    let huge = "A\tB\t1\nA\tC\t3e38\nB\tC\t2\nA\tD\t3e38\nB\tD\t3e38\nC\tD\t3e38\n";
+    let d = case("inf", &[("missing", missing), ("huge", huge)]);
+    assert!(run(&d, "-upgma5 missing -output t").status.success());
+    assert_eq!(
+        text(&d, "t").replace('\n', ""),
+        "(D:inf,(C:0.15,(A:0.05,B:0.05):0.1):inf);"
+    );
+    for linkage in ["avg", "max", "min", "biased"] {
+        let o = run(&d, &format!("-upgma5 huge -linkage {linkage} -output t"));
+        assert!(!String::from_utf8_lossy(&o.stderr).contains("Internal error"));
+    }
+}
+
+/// `-super7` keeps upstream's guide tree (D230): Q 0.798, not 0.701.
+#[test]
+fn super7_guide_tree_is_upstreams() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/muscle/test_data");
+    if !Path::new(root).exists() {
+        eprintln!("skipping: upstream test data unavailable");
+        return;
+    }
+    let d = case("super7", &[]);
+    let o = run(
+        &d,
+        &format!("-super7 {root}/fa/BB11007 -shrub_size 3 -output o"),
+    );
+    assert!(o.status.success());
+    let o = run(&d, &format!("-qscore o -ref {root}/ref_alns/BB11007"));
+    let out = [o.stdout, o.stderr].concat();
+    let out = String::from_utf8_lossy(&out);
+    assert!(out.contains("Q=0.798"), "{out}");
+}
+
+#[test]
+fn build_restores_the_quiet_flag() {
+    use muscle_rs::*;
+    set_quiet(true);
+    let result = Muscle::builder()
+        .input_fasta(">a\nMKV\n>b\nMKV\n")
+        .quiet(false)
+        .build();
+    assert!(result.is_ok());
+    assert!(get_quiet());
+    set_quiet(false);
+}
+
 /// Every join of `upgma5_run_closest` must be of a closest pair.
 #[test]
 fn upgma5_heights_equal_a_plain_implementation() {

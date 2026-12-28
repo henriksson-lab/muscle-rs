@@ -169,9 +169,19 @@ fn thread_body_shared(_thread_index: uint, shared_td: &std::sync::Mutex<ThreadDa
 }
 
 /// Build a guide tree from `input` by running all-pairs Smith-Waterman with
-/// BLOSUM62 and clustering the resulting distances with UPGMA.
+/// BLOSUM62 and clustering the resulting distances with UPGMA. The tree is
+/// upstream's, for `-super7` (D230).
 #[track_caller]
 pub fn calc_guide_tree_sw_blosum62(input: &MultiSequence, t: &mut Tree) -> (Vec<Vec<f32>>, String) {
+    sw_blosum62_tree(input, t, upgma5_run_l75)
+}
+
+#[track_caller]
+fn sw_blosum62_tree(
+    input: &MultiSequence,
+    t: &mut Tree,
+    upgma5_run: fn(&mut UPGMA5, &str, &mut Tree),
+) -> (Vec<Vec<f32>>, String) {
     let seq_count = input.seqs.len() as uint;
     let mut labels = Vec::<String>::new();
     for i in 0..seq_count {
@@ -226,7 +236,7 @@ pub fn calc_guide_tree_sw_blosum62(input: &MultiSequence, t: &mut Tree) -> (Vec<
     // default `InputIsSimilarity = true`. SW distances are similarity-like
     // (higher = more similar after length normalisation), so this must match.
     upgma5_scale_dist_mx(&mut u, true);
-    upgma5_run_closest(&mut u, "avg", t);
+    upgma5_run(&mut u, "avg", t);
     (td.dist_mx, log)
 }
 
@@ -248,7 +258,7 @@ pub fn cmd_swdistmx(
         rna_to_dna(&mut input);
     }
     let mut t = Tree::default();
-    let (dist_mx, _log) = calc_guide_tree_sw_blosum62(&input, &mut t);
+    let (dist_mx, _log) = sw_blosum62_tree(&input, &mut t, upgma5_run_closest);
     if !guide_tree_out_file_name.is_empty() {
         tree_to_file_l13(&t, guide_tree_out_file_name);
     }

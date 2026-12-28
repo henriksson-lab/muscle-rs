@@ -279,6 +279,9 @@ impl MuscleBuilder {
         let _guard = API_LOCK
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // The builder's quiet flag applies to this run only; restore the
+        // host's afterwards.
+        let quiet = get_quiet();
         // Before anything can die() (including loading `input_file`): fresh
         // process state, and die() must unwind rather than exit the host.
         reset_process_globals();
@@ -286,6 +289,7 @@ impl MuscleBuilder {
         let quiet_hook = QuietPanicHookGuard::install();
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.build_inner()));
         drop(quiet_hook);
+        set_quiet(quiet);
         match result {
             Ok(result) => result,
             Err(payload) => Err(MuscleError::new(panic_message(payload))),
@@ -346,15 +350,7 @@ fn run_alignment(
     input_seqs: &mut MultiSequence,
     builder: &MuscleBuilder,
 ) -> Result<String, MuscleError> {
-    // The builder's quiet flag applies to this run only; restore the
-    // process default afterwards (also on unwind).
-    struct QuietGuard(bool);
-    impl Drop for QuietGuard {
-        fn drop(&mut self) {
-            set_quiet(self.0);
-        }
-    }
-    let _quiet_guard = QuietGuard(set_quiet(builder.quiet));
+    set_quiet(builder.quiet);
     set_perturb_seed(builder.perturb_seed);
     {
         let mut argv = G_ARGV

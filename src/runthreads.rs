@@ -51,7 +51,7 @@ pub fn chunk_bounds(count: uint, thread_index: uint, thread_count: uint) -> (uin
 /// The results do not depend on the number of threads as long as `f` depends
 /// only on its argument. `on_done(k)` runs on the calling thread when the
 /// `k`-th result (in any order) is there, for progress messages. If `f` panics
-/// panics, the panic with the lowest index is raised again, as in a loop. (In
+/// or dies, the panic with the lowest index is raised again, as in a loop. (In
 /// the CLI `die()` ends the process, so there the first failure in time counts.)
 pub fn par_map<T, F>(count: usize, threads: usize, mut on_done: impl FnMut(usize), f: F) -> Vec<T>
 where

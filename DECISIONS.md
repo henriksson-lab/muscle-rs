@@ -1010,8 +1010,9 @@ replicate upstream bugs; expensive checks go behind the opt-in
   the global input, so that several runs can work at once.
 - **D230 (round 20). Only the tree commands join the closest clusters**
   (U238): `-upgma5`, `-upgma5_msa`, `-swdistmx`. Up to the first wrong join the
-  tree, with the order of its children, is upstream's. The aligners keep
-  upstream's guide trees, because changing them changes the output of `-align`
+  tree, with the order of its children, is upstream's. The aligners
+  (`-super7` too, which builds its tree like `-swdistmx`) keep upstream's
+  guide trees, because changing them changes the output of `-align`
   on all bundled files without a clear gain (Q against the references:
   BB11005 0.568 to 0.547, BB11006 0.562 to 0.576, others equal). Revisit with
   a larger benchmark, together with D80.
