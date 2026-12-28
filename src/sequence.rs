@@ -151,11 +151,17 @@ pub fn sequence_add_gaps_path(seq: &Sequence, path: &str, id: char) -> Sequence 
     ret
 }
 
+/// True for both gap characters. Upstream tests only '-' in the functions below
+/// and so aligns the '.' of A2M files and reference alignments as a residue.
+fn is_gap_byte(c: byte) -> bool {
+    c == b'-' || c == b'.'
+}
+
 /// Map each ungapped position to its column in `seq` (e.g. "ATGCC---GT" -> [0,1,2,3,4,8,9]).
 pub fn sequence_get_pos_to_col(seq: &str) -> Vec<uint> {
     let mut pos_to_col = Vec::new();
     for (col, c) in seq.bytes().enumerate() {
-        if c != b'-' {
+        if !is_gap_byte(c) {
             pos_to_col.push(col as uint);
         }
     }
@@ -176,7 +182,7 @@ pub fn sequence_get_col_to_pos(seq: &str) -> Vec<uint> {
     let mut col_to_pos = Vec::new();
     let mut pos = 0;
     for c in seq.bytes() {
-        if c == b'-' {
+        if is_gap_byte(c) {
             col_to_pos.push(uint::MAX);
         } else {
             col_to_pos.push(pos);
@@ -186,11 +192,11 @@ pub fn sequence_get_col_to_pos(seq: &str) -> Vec<uint> {
     col_to_pos
 }
 
-/// Return a copy of `seq` with all '-' gap characters removed.
+/// Return a copy of `seq` with all gap characters ('-' and '.') removed.
 pub fn sequence_copy_delete_gaps(seq: &str) -> String {
     let mut out = String::new();
     for c in seq.bytes() {
-        if c != b'-' {
+        if !is_gap_byte(c) {
             out.push(char::from(c));
         }
     }

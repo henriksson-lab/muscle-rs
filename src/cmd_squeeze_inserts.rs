@@ -208,7 +208,9 @@ where
     let from = if prev_hi == uint::MAX { 0 } else { prev_hi + 1 };
     for col in from..col_count {
         for seq_index in 0..seq_count {
-            new_rows[seq_index].push(aln.seqs[seq_index].char_vec[col as usize]);
+            // These columns are aligned; upstream leaves their case as it is.
+            let c = aln.seqs[seq_index].char_vec[col as usize];
+            new_rows[seq_index].push(c.to_ascii_uppercase());
         }
     }
     for seq_index in 0..seq_count {

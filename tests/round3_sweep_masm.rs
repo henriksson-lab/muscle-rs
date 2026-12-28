@@ -195,9 +195,9 @@ fn empty_sequences_die_in_protein_distance_commands() {
         let u2 = ["-uclustpd2", f, "-maxpd", "0.5", "-output1", "o1.tsv"];
         assert_dies_with(&run(&d, &u2), msg);
     }
-    // -protdists keeps gaps, so an all-gap record still works (as upstream).
+    // -protdists removes gaps like the others (U228).
     let o = run(&d, &["-protdists", "g.fa", "-output", "o.tsv"]);
-    assert!(o.status.success(), "{}", stderr(&o));
+    assert_dies_with(&o, "Empty sequence >");
 }
 
 #[test]

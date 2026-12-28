@@ -69,7 +69,8 @@ are column confidence (CC) values, e.g. "73" means CC=0.73, "++" is CC=1.0:
 
 Calculate letter confidence (LC) values, -ref specifies the alignment to
 compare against the ensemble (e.g. from -maxcc), output is in aligned
-FASTA format with LC values 0, 1 ... 9 instead of letters:
+FASTA format with LC symbols instead of letters, from low to high
+_ (below 0.3) . , / : = @ * ^ (1.0):
     muscle -letterconf ensemble.efa -ref aln.afa -output letterconf.afa
 
     -html aln.html

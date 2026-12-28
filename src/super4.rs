@@ -301,7 +301,7 @@ pub fn super4_get_consensus_seqs(s4: &mut Super4) {
     // Consensus sequences have no Mega profile. Upstream looks one up by the
     // name "ClusterN", which fails, or finds an input chain of that name.
     if cluster_count > 1 && MEGA_LOADED.load(std::sync::atomic::Ordering::Relaxed) {
-        die("-super4 does not support -mega, use -super7");
+        die("-super4 and -super5 do not support Mega files, use -super7");
     }
     for cluster_index in 0..cluster_count {
         let _ = progress_step(

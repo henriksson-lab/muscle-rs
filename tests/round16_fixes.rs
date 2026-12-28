@@ -102,7 +102,7 @@ fn super4_refuses_mega_input_with_several_clusters() {
     let c = Case::new("super4mega", &[("m.mega", &mega)]);
     c.dies(
         "-super4 m.mega -super4_minea1 0.95 -output o",
-        "-super4 does not support -mega, use -super7",
+        "-super4 and -super5 do not support Mega files, use -super7",
     );
 }
 

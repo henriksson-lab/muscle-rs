@@ -1883,7 +1883,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
         let (_ec, _files) = cmd_eacluster(
             input_file_name,
             cli.minea.unwrap_or(0.9),
-            cli.output.as_deref().unwrap_or("cluster%.afa"),
+            cli.output.as_deref().unwrap_or("cluster@.afa"),
             force_nucleo,
             |label1, label2| ea_cluster_align_seq_pair(label1, label2),
         );

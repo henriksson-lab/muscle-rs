@@ -2,6 +2,32 @@
 #[allow(unused_imports)]
 use crate::*;
 
+/// The confidence of each column of a row as a digit, or `-` for a gap.
+///
+/// Upstream accepts only digits, but `-letterconf` writes the symbols
+/// "___.,/:=@*^" (tenths 0..10): `-letterconf -html` always died with
+/// "Bad conf", and `-jalview` took `.` (0.3) for a gap and wrote feature types
+/// it does not define. The three '_' tenths become 0, '^' = 1.0 becomes 9.
+/// Whether a `.` is a gap is decided by the reference row.
+#[track_caller]
+pub fn conf_digits(ref_seq: &Sequence, conf_seq: &Sequence) -> Vec<byte> {
+    let digit = |(&letter, &conf): (&char, &char)| match conf {
+        '0'..='9' => conf as byte,
+        '-' => b'-',
+        _ if letter == '-' || letter == '.' => b'-',
+        '_' => b'0',
+        '.' => b'3',
+        ',' => b'4',
+        '/' => b'5',
+        ':' => b'6',
+        '=' => b'7',
+        '@' => b'8',
+        '*' | '^' => b'9',
+        _ => die(&format!("Bad conf={conf}")),
+    };
+    ref_seq.char_vec.iter().zip(&conf_seq.char_vec).map(digit).collect()
+}
+
 /// Returns the length of the intersection between two inclusive integer ranges.
 pub fn get_overlap(lo1: uint, hi1: uint, lo2: uint, hi2: uint) -> uint {
     let max_lo = lo1.max(lo2);
@@ -152,8 +178,8 @@ pub fn write_letter_conf_html(file_name: &str, ref_msa: &MultiSequence, conf_aln
             }
             out.push_str(label);
             out.push_str("</span>&nbsp;&nbsp;");
-            let conf_seq = sequence_get_seq_as_string(&conf_aln.seqs[seq_index]);
-            let (confs, los, his) = get_conf_ranges_gapped(conf_seq.as_bytes(), col_count);
+            let conf_seq = conf_digits(&ref_msa.seqs[seq_index], &conf_aln.seqs[seq_index]);
+            let (confs, los, his) = get_conf_ranges_gapped(&conf_seq, col_count);
 
             let range_count = confs.len();
             assert!(his.len() == range_count);
@@ -171,29 +197,10 @@ pub fn write_letter_conf_html(file_name: &str, ref_msa: &MultiSequence, conf_aln
                 if i > 0 {
                     assert!(lo == his[i - 1] + 1);
                 }
-                // Upstream accepts only digits here, but `-letterconf` builds
-                // the conf alignment with ConfToChar_1 symbols "___.,/:=@*^"
-                // (tenths 0..10), so `-letterconf -html` always died with
-                // "Bad conf". Map each symbol to the style of its tenth (the
-                // three '_' tenths to Style0, '^' = 1.0 to Style9).
-                let style = match conf {
-                    b'0'..=b'9' => Some(conf),
-                    b'_' => Some(b'0'),
-                    b'.' => Some(b'3'),
-                    b',' => Some(b'4'),
-                    b'/' => Some(b'5'),
-                    b':' => Some(b'6'),
-                    b'=' => Some(b'7'),
-                    b'@' => Some(b'8'),
-                    b'*' | b'^' => Some(b'9'),
-                    _ => None,
-                };
-                if let Some(style) = style {
-                    out.push_str(&format!("<span class=\"Style{}\">", style as char));
-                } else if conf == b'-' {
+                if conf == b'-' {
                     out.push_str("<span class=\"StyleG\">");
                 } else {
-                    die(&format!("Bad conf={}", conf as char));
+                    out.push_str(&format!("<span class=\"Style{}\">", conf as char));
                 }
 
                 for pos in lo..=hi {

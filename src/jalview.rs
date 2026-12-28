@@ -83,9 +83,9 @@ pub fn write_letter_conf_jal_view(
     out.push_str("STARTGROUP\tMuscle5_LetterConfs\n");
     for seq_index in 0..seq_count {
         let label = &labels[seq_index];
-        let seq = sequence_get_seq_as_string(&conf_aln.seqs[seq_index]);
+        let seq = conf_digits(&ref_msa.seqs[seq_index], &conf_aln.seqs[seq_index]);
 
-        let (confs, los, his) = get_conf_ranges_ungapped(seq.as_bytes(), col_count);
+        let (confs, los, his) = get_conf_ranges_ungapped(&seq, col_count);
 
         let range_count = confs.len();
         assert_eq!(his.len(), range_count);

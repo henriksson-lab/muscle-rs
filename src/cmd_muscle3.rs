@@ -19,7 +19,8 @@ where
     FRunRo: FnMut(&mut Muscle3, &M3AlnParams, &MultiSequence) -> MultiSequence,
 {
     let mut input_seqs = MultiSequence::default();
-    multi_sequence_load_mfa_l8(&mut input_seqs, input_file_name, false);
+    // Upstream keeps gaps in the input and aligns them as letters.
+    multi_sequence_load_mfa_l8(&mut input_seqs, input_file_name, true);
     // Upstream asserts (Sequence::GetChar) on a sequence with no letters,
     // e.g. a header-only record; die like -align.
     die_on_empty_seq(&input_seqs);

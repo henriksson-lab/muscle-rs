@@ -55,7 +55,8 @@ pub fn multi_sequence_project_l16(
             let c = old_seq.char_vec[old_col_index as usize];
             new_col[new_seq_index as usize] = c;
             new_seq_index += 1;
-            if c != '-' {
+            // Upstream keeps a column of '.' only.
+            if c != '-' && c != '.' {
                 all_gaps = false;
             }
         }

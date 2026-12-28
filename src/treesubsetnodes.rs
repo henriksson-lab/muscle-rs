@@ -203,7 +203,11 @@ pub fn cmd_tree_subset_nodes(
     let mut t = Tree::default();
     tree_from_file_l143(&mut t, input_file_name);
 
-    let subtree = make_subset_nodes(&t, &nodes, &new_labels);
-    tree_ladderize(&mut t, right);
+    let mut subtree = make_subset_nodes(&t, &nodes, &new_labels);
+    // Upstream ladderizes the input tree, after the subset was made, so -right
+    // has no effect there. Without it the output stays as upstream's.
+    if right {
+        tree_ladderize(&mut subtree, right);
+    }
     tree_to_file_l13(&subtree, output_file_name);
 }

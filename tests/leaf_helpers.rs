@@ -4967,9 +4967,16 @@ fn original_cpp_binary_matches_rust_on_stable_real_data_commands() {
         std::fs::read_to_string(&rust_letterconf).unwrap(),
         std::fs::read_to_string(&cpp_letterconf).unwrap()
     );
+    // Upstream takes the gaps of the reference, written '.', for features and
+    // names the type of confidence 1.0 `LC^`, which it does not define (U224).
+    let cpp_features = std::fs::read_to_string(&cpp_letterconf_jalview).unwrap();
     assert_eq!(
         std::fs::read_to_string(&rust_letterconf_jalview).unwrap(),
-        std::fs::read_to_string(&cpp_letterconf_jalview).unwrap()
+        cpp_features
+            .lines()
+            .filter(|line| !line.ends_with("LC."))
+            .map(|line| line.replace("LC^", "LC9") + "\n")
+            .collect::<String>()
     );
 
     let letterconf_html_input = root.join("letterconf_input.fa");
@@ -6793,8 +6800,8 @@ fn sequence_mapping_and_msa_format_helpers_match_cpp_logic() {
         sequence_get_pos_to_col("ATGCC---GT--CA"),
         vec![0, 1, 2, 3, 4, 8, 9, 12, 13]
     );
-    assert_eq!(sequence_get_col_to_pos("A-C."), vec![0, uint::MAX, 1, 2]);
-    assert_eq!(sequence_copy_delete_gaps("A-C.G-"), "AC.G");
+    assert_eq!(sequence_get_col_to_pos("A-C."), vec![0, uint::MAX, 1, uint::MAX]);
+    assert_eq!(sequence_copy_delete_gaps("A-C.G-"), "ACG");
     let mut seq_obj = Sequence::default();
     sequence_from_string(&mut seq_obj, "seq1", "ACGT");
     assert_eq!(seq_obj.label, "seq1");
@@ -8222,18 +8229,18 @@ fn multi_sequence_string_and_length_helpers_match_cpp_logic() {
     assert_eq!(projected.seqs.len(), 2);
     assert_eq!(projected.owners, vec![true, true]);
     assert_eq!(projected.seqs[0].label, "s1");
-    assert_eq!(sequence_get_seq_as_string(&projected.seqs[0]), "A-C.");
+    assert_eq!(sequence_get_seq_as_string(&projected.seqs[0]), "A-C");
     assert_eq!(projected.seqs[1].label, "s3");
-    assert_eq!(sequence_get_seq_as_string(&projected.seqs[1]), "ACG.");
+    assert_eq!(sequence_get_seq_as_string(&projected.seqs[1]), "ACG");
 
     let mut index_set = std::collections::BTreeSet::new();
     index_set.insert(1);
     index_set.insert(2);
     let projected = multi_sequence_project_l16(&ms, &index_set);
     assert_eq!(projected.seqs[0].label, "s2");
-    assert_eq!(sequence_get_seq_as_string(&projected.seqs[0]), "....");
+    assert_eq!(sequence_get_seq_as_string(&projected.seqs[0]), "...");
     assert_eq!(projected.seqs[1].label, "s3");
-    assert_eq!(sequence_get_seq_as_string(&projected.seqs[1]), "ACG.");
+    assert_eq!(sequence_get_seq_as_string(&projected.seqs[1]), "ACG");
 
     let uneven_seqs = vec!["AC".to_string(), "ACGT".to_string(), "A".to_string()];
     multi_sequence_from_strings(&mut ms, &labels, &uneven_seqs);
@@ -15120,7 +15127,7 @@ fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
 
     let muscle3_in = bench_dir.join("muscle3.fa");
     let muscle3_out = bench_dir.join("muscle3_out.fa");
-    std::fs::write(&muscle3_in, b">m1\nACGT\n>m2\nA-GT\n").unwrap();
+    std::fs::write(&muscle3_in, b">m1\nACGT\n>m2\nAGGT\n").unwrap();
     let mut muscle3_calls = Vec::new();
     let (muscle3_msa, muscle3_tree) = cmd_muscle3(
         muscle3_in.to_str().unwrap(),
@@ -15149,7 +15156,7 @@ fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
     );
     assert_eq!(
         muscle3_calls,
-        vec![("ACGT".to_string(), "A-GT".to_string())]
+        vec![("ACGT".to_string(), "AGGT".to_string())]
     );
     assert!(muscle3_tree.is_some());
     assert_eq!(get_gsi_by_label("m2"), 1);
@@ -15160,7 +15167,7 @@ fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
     assert_eq!(multi_sequence_get_col_count(&muscle3_msa), 4);
     assert_eq!(
         std::fs::read_to_string(&muscle3_out).unwrap(),
-        ">m1\nACGT\n>m2\nA-GT\n"
+        ">m1\nACGT\n>m2\nAGGT\n"
     );
 
     let muscle3_ro_out = bench_dir.join("muscle3_ro_out.fa");
@@ -15186,7 +15193,7 @@ fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
     assert_eq!(multi_sequence_get_col_count(&muscle3_ro_msa), 4);
     assert_eq!(
         std::fs::read_to_string(&muscle3_ro_out).unwrap(),
-        ">m1\nACGT\n>m2\nA-GT\n"
+        ">m1\nACGT\n>m2\nAGGT\n"
     );
 
     let hmmdump_dir = bench_dir.join("hmmdump");

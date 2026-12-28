@@ -53,8 +53,8 @@ The binary is named `muscle_rs`, but the Clap command is configured as
 Examples:
 
 ```sh
-target/release/muscle_rs -msastats muscle/test_data/fa/BB11001
-target/release/muscle_rs -make_a2m muscle/test_data/fa/BB11001 -output out.a2m
+target/release/muscle_rs -msastats muscle/test_data/ref_alns/BB11001
+target/release/muscle_rs -make_a2m muscle/test_data/ref_alns/BB11001 -output out.a2m
 target/release/muscle_rs -trimtoref input.fa -output trimmed.fa
 target/release/muscle_rs -tree_subset_nodes tree.nwk -nodes nodes.tsv -output subset.nwk
 target/release/muscle_rs -divide_tree tree.nwk -label1 A -label2 B -subtreeout sub.nwk -supertreeout super.nwk
@@ -244,8 +244,8 @@ intent is clear. The verified upstream bugs, with reproducers, are listed in
   files in output labels).
 - A NUL byte inside a label is kept and written out (upstream's C strings
   cut the label at the NUL).
-- Labels are stored as UTF-8: bytes that are not valid UTF-8 in labels
-  become U+FFFD.
+- Bytes in labels that are not valid UTF-8 are kept and written out as they
+  are. In the library API they appear as U+10FF80 to U+10FFFF.
 - `-calnout` writes the consensus alignment (upstream always dies).
 - `-q2` is accepted but reported as not used.
 - `-newbench_selectpfams FILE` reads `FILE` as the PFAM regions TSV and

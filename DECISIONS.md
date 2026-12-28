@@ -979,3 +979,13 @@ replicate upstream bugs; expensive checks go behind the opt-in
 - **D222 (round 18). `%g` follows the C standard.** The macOS C library prints
   an exact tie such as 1005 with `%.3g` as `1.00e+03`; muscle-rs prints
   `1e+03`, as glibc does. Seen only in progress and log text.
+- **D223 (round 18). `.` is a gap everywhere** (U223, U225), and `-muscle3` and
+  `-protdists` remove gaps from their input (U228). Output differs from
+  upstream only for input with such gaps.
+- **D224 (round 18). `-tree_subset_nodes` ladderizes only with `-right`**
+  (U226). Upstream means to ladderize always, but doing so would change its
+  default output, which is a correct tree.
+- **D225 (round 18). `-letterconf` keeps upstream's symbols** in its FASTA
+  output although upstream's help promises digits; our help lists the symbols.
+  `.` means 0.3 there and cannot be told from a `.` gap of the reference.
+  `-html` and `-jalview` decide by the reference row (U224).

@@ -1027,3 +1027,38 @@ first.
 - The gap percentage is truncated to an integer before the comparison: 50.5%
   counts as "Cols with <50.0% gaps", but `-strip_gappy_cols` removes it.
 - muscle-rs compares the fraction.
+
+### U223 — `.` gaps are aligned as residues by the profile commands
+- `Sequence::GetPosToCol`, `GetColToPos`, `CopyDeleteGaps` (`sequence.cpp:151`,
+  `173`, `191`) and `MultiSequence::Project` (`project.cpp:53`) test only `-`.
+- `-profalign`, `-pprog`, `-pprog2` and `-eadistmx_msas` give another alignment
+  or distance when the same input is written with `.`, as A2M files and
+  MUSCLE's own reference alignments are. muscle-rs treats both as gaps.
+
+### U224 — `-letterconf -jalview` writes shifted positions and undefined types
+- `jalview.cpp` expects digits, but gets the symbols `___.,/:=@*^`. `.` (0.3)
+  is taken for a gap, which shifts all later features of the sequence and gives
+  ranges such as 1 to 0; the types are `LC^`, `LC=` etc., while the file
+  defines colours for `LC0` to `LC9`.
+- muscle-rs takes gaps from the reference and writes `LC0` to `LC9`.
+
+### U225 — `-strip_gappy -max_gap_fract_row` does not count `.` as a gap
+- `stripgappy.cpp:59`. The column filter and `-strip_gappy_rows` do count it.
+
+### U226 — `-tree_subset_nodes -right` has no effect
+- The input tree is ladderized after the subset tree has been made from it.
+  muscle-rs ladderizes the subset tree when `-right` is given.
+
+### U227 — `-squeeze_inserts` leaves the case of the last aligned columns
+- Aligned columns become upper case, except those after the last insert. With
+  `-max_gap_fract` they can stay lower case and count as inserts when read.
+
+### U228 — `-muscle3` and `-protdists` align the gaps of gapped input
+- Both load the file without removing gaps, unlike `-align`, `-m3ensemble`,
+  `-m3select` and `-batch`. muscle-rs removes them.
+
+### U229 — `-eacluster` is not deterministic with more than one thread
+- One input gave 105 centroids at `-threads 1` and 131 to 135 at `-threads 8`.
+  `-super4` and `-super5`, which use the same search, also vary. Probably the
+  early exit in `EACluster::GetBestCentroid`, which depends on the order in
+  which threads finish. muscle-rs gives the `-threads 1` result.

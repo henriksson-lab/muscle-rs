@@ -315,5 +315,27 @@ want U222 && { python3 -c "
 for i in range(200): print('>s%d\n%s' % (i, 'M' + ('-' if i < 101 else 'K')))" > u222.afa
                run U222 "$MUSCLE" -msastats u222.afa
                grep -a 'Cols with <' U222.plain.err | tail -1 | sed 's/^/    /'; }
+want U223 && { awk '/^>/{n++} n<=2' "$DATA/ref_alns/BB11009" > u223a.dot; awk '/^>/{n++} n>2' "$DATA/ref_alns/BB11009" > u223b.dot
+               for x in a b; do sed '/^>/!s/\./-/g' u223$x.dot > u223$x.afa; done
+               run U223 "$MUSCLE" -profalign u223a.afa -input2 u223b.afa -output u223_1.afa
+               run U223b "$MUSCLE" -profalign u223a.dot -input2 u223b.dot -output u223_2.afa
+               sed '/^>/!s/\./-/g' u223_2.afa | cmp -s - u223_1.afa || echo "    . and - give different alignments"; }
+want U224 && { printf '<x.0\n>a\nMKLVW\n>b\nMKLVW\n<x.1\n>a\nM-KLVW\n>b\n-MKLVW\n<x.2\n>a\nM-KLVW\n>b\n-MKLVW\n' > u224.efa
+               printf '>a\nMKLVW\n>b\nMKLVW\n' > u224.ref
+               run U224 "$MUSCLE" -letterconf u224.efa -ref u224.ref -output u224.afa -jalview u224.jv
+               grep '^-' u224.jv | sed 's/^/    /'; }
+want U225 && { printf '>a\nMK..\n>b\nMKVL\n>c\nMKVL\n' > u225.afa; run U225 "$MUSCLE" -strip_gappy u225.afa -max_gap_fract_row .3 -output u225.out
+               echo "    rows kept: $(grep -c '>' u225.out) (2 with -)"; }
+want U226 && { echo '((a:1,(b:1,c:1):1):1,d:1);' > u226.nwk; for i in 0 1 2 3 4 5 6; do printf '%d\tn%d\n' $i $i; done > u226.txt
+               for r in "" -right; do run U226$r "$MUSCLE" -tree_subset_nodes u226.nwk -nodes u226.txt $r -output u226$r.out; done
+               cmp -s u226.out u226-right.out && echo "    same tree with and without -right"; }
+want U227 && { printf '>a\nmkWWacWWkl\n>b\nmkWW--WWkl\n>c\nmkWW--WWkl\n' > u227.afa
+               run U227 "$MUSCLE" -squeeze_inserts u227.afa -max_gap_fract .5 -output u227.out; sed -n 2p u227.out | sed 's/^/    /'; }
+want U228 && { printf '>a\nMK---VLAGHKRIVWLDEF\n>b\nMK-----AGIVWWLDSPEF\n>c\nMKVL--NAGWIVRLDEFKK\n' > u228g.fa
+               sed '/^>/!s/-//g' u228g.fa > u228u.fa   # -muscle3 fails earlier, see U24
+               for x in g u; do run U228$x "$MUSCLE" -protdists u228$x.fa -output u228$x.tsv; sort u228$x.tsv | sed 's/^/    /'; done; }
+want U229 && { awk '/^>/{n++; if(n%4==1) print; k=0; next} n%4==1 && !k {print substr($0,1,50); k=1}' "$DATA/rdrp/rdrp.fa" | head -3000 > u229.fa
+               for i in 1 2 3; do mkdir -p u229_$i; run U229_$i "$MUSCLE" -eacluster u229.fa -minea .9 -threads 8 -output u229_$i/c@
+                 echo "    centroids: $(ls u229_$i | wc -l)"; done; }
 echo
 echo "outputs kept in $T"

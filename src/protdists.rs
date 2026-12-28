@@ -29,7 +29,8 @@ fn protdists_pair_indexes(seq_count: uint) -> Vec<(uint, uint)> {
 
 fn protdists_setup(input_file_name: &str) -> MultiSequence {
     let mut input_seqs = MultiSequence::default();
-    multi_sequence_load_mfa_l8(&mut input_seqs, input_file_name, false);
+    // Upstream keeps gaps in the input and aligns them as letters.
+    multi_sequence_load_mfa_l8(&mut input_seqs, input_file_name, true);
     // Upstream crashes on an empty input file.
     if input_seqs.seqs.is_empty() {
         die("No sequences in input file");

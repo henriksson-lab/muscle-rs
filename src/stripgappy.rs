@@ -46,7 +46,8 @@ pub fn cmd_strip_gappy(
         for &col in &keep_cols {
             let c = msa_get_char(&aln, seq_index, col);
             new_seq.push(c);
-            if c == '-' {
+            // Upstream counts only '-' here, but both in columns.
+            if c == '-' || c == '.' {
                 row_gap_count += 1;
             }
         }
