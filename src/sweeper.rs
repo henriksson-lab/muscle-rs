@@ -492,7 +492,7 @@ pub fn sweeper_get_distinct_top_indexes(
         let score_diff = sweeper_get_score_diff(s, top_index, index);
         assert!(score_diff >= 0.0);
         if score_diff > max_score_drop {
-            order.truncate(k + 1);
+            order.truncate(k);
             break;
         }
     }
@@ -626,7 +626,7 @@ where
         if s.max_distinct_score_drop * 0.9 >= s.end_max_distinct_score_drop {
             s.max_distinct_score_drop *= 0.9;
         }
-        if s.min_distinct_param_dist * 0.9 >= s.end_min_distinct_param_dist {
+        if s.min_distinct_param_dist * 0.8 >= s.end_min_distinct_param_dist {
             s.min_distinct_param_dist *= 0.8;
         }
         s.spatter_iter += 1;
@@ -704,7 +704,7 @@ where
         assert!(k < k_count);
         let index = s.spatter_seed_indexes[k];
         let values = s.param_values_vec[index as usize].clone();
-        k %= k_count;
+        k = (k + 1) % k_count;
 
         let spattered_values = sweeper_get_spattered_values(s, &values, &s.spatter_deltas);
         let (q, tc) = get_score(s, &spattered_values);

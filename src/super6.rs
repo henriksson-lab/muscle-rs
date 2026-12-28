@@ -257,6 +257,7 @@ where
             cluster_index2 = 0;
         }
     }
+    replace_unknown_prot_dists(&mut s6.cluster_dist_mx);
 }
 
 /// Build the guide tree over clusters; trivial for a single cluster,

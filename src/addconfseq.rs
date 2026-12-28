@@ -8,7 +8,7 @@ pub fn conf_to_char1(conf: f64) -> char {
     if !(0.0..=1.0).contains(&conf) {
         myassertfail("Conf >= 0 && Conf <= 1", "addconfseq.cpp", 7);
     }
-    let tenth = (conf * 10.0) as uint;
+    let tenth = (conf * 10.0 + 1e-7) as uint;
     assert!(tenth <= 10);
     if tenth == 10 {
         '+'
@@ -23,7 +23,7 @@ pub fn conf_to_char2(conf: f64) -> char {
     if !(0.0..=1.0).contains(&conf) {
         myassertfail("Conf >= 0 && Conf <= 1", "addconfseq.cpp", 17);
     }
-    let h = (conf * 100.0) as uint;
+    let h = (conf * 100.0 + 1e-6) as uint;
     assert!(h <= 100);
     if h == 100 {
         '+'
@@ -38,7 +38,7 @@ pub fn conf_to_char_1(conf: f64) -> char {
     if !(0.0..=1.0).contains(&conf) {
         myassertfail("Conf >= 0 && Conf <= 1", "addconfseq.cpp", 27);
     }
-    let tenth = (conf * 10.0) as usize;
+    let tenth = (conf * 10.0 + 1e-7) as usize;
     assert!(tenth <= 10);
     char::from(b"___.,/:=@*^"[tenth])
 }

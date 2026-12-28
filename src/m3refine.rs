@@ -134,10 +134,10 @@ where
         );
 
         let path01 = nw_small3(&mut cm, &prof0, &prof1);
-        let _path02 = nw_small3(&mut cm, &prof0, &prof2);
-        let _path12 = nw_small3(&mut cm, &prof1, &prof2);
+        let path02 = nw_small3(&mut cm, &prof0, &prof2);
+        let path12 = nw_small3(&mut cm, &prof1, &prof2);
 
-        let iter_log = format!("\nPath01={path01}\nPath02={path01}\nPath12={path01}\n");
+        let iter_log = format!("\nPath01={path01}\nPath02={path02}\nPath12={path12}\n");
         log(&iter_log);
         out.push_str(&iter_log);
     }

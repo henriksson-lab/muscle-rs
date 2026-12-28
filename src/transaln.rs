@@ -464,7 +464,9 @@ pub fn trans_aln_make_t_path2(ta: &TransAln, fresh_index: uint) -> String {
     let mut path2 = String::new();
     let mut msa_col = 0usize;
     for c in t_path1 {
-        path2.push(*c as char);
+        // Padding for the other sequences' longer inserts goes before the
+        // column, after this sequence's own inserts, where MakeMPath puts
+        // the insert columns. Upstream MakeTPath2 puts it after the column.
         if *c != b'I' {
             assert!(msa_col < ta.msa_col_count as usize);
             let insert_count = msa_col_to_inserts[msa_col];
@@ -474,6 +476,7 @@ pub fn trans_aln_make_t_path2(ta: &TransAln, fresh_index: uint) -> String {
                 path2.push('i');
             }
         }
+        path2.push(*c as char);
 
         match *c {
             b'F' | b'G' | b'g' => {

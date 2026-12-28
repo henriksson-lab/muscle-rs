@@ -99,7 +99,7 @@ where
             continue;
         }
         let d = get_prot_dist_pair(seq_index, seq_index2);
-        if d < uc.max_pd {
+        if d < uc.max_pd && d >= 0.0 {
             hit_count += 1;
         }
     }
@@ -125,7 +125,7 @@ where
         assert!((centroid_index as usize) < uc.centroid_seq_indexes.len());
         let centroid_seq_index = uc.centroid_seq_indexes[centroid_index as usize];
         let d = get_prot_dist_pair(seq_index, centroid_seq_index);
-        if d > uc.max_pd {
+        if !prot_dist_is_hit(d, uc.max_pd) {
             continue;
         }
         if d < best_dist {
@@ -411,7 +411,7 @@ pub fn u_clust_pd_get_cluster_sizes(uc: &UClustPD) -> Vec<uint> {
 pub fn u_clust_pd_log_stats(uc: &UClustPD) -> String {
     let cluster_count = uc.centroid_seq_indexes.len() as uint;
     let subset_size = uc.subset_seq_indexes.len() as uint;
-    let avg_size = (subset_size / cluster_count) as f64;
+    let avg_size = f64::from(subset_size) / f64::from(cluster_count);
     let cluster_sizes = u_clust_pd_get_cluster_sizes(uc);
     let mut singleton_count = 0;
     for i in 0..cluster_count {

@@ -88,7 +88,7 @@ where
                 |seqi, li, seqj, lj| viterbi_fast_mem(seqi, li, seqj, lj),
                 |row_x, row_y, col_count| get_prot_dist(row_x, row_y, col_count),
             );
-            if d <= max_pd {
+            if prot_dist_is_hit(d, max_pd) {
                 out.push_str(&format!(
                     "{}\t{}\t{}\n",
                     q.label,
@@ -177,7 +177,7 @@ pub fn cmd_searchpd_threaded(
                                 get_prot_dist_l42(row_x.as_bytes(), row_y.as_bytes(), col_count)
                             },
                         );
-                        if d <= max_pd {
+                        if prot_dist_is_hit(d, max_pd) {
                             query_out.push_str(&format!(
                                 "{}\t{}\t{}\n",
                                 q.label,
@@ -268,7 +268,7 @@ where
             |seqi, li, seqj, lj| viterbi_fast_mem(seqi, li, seqj, lj),
             |row_x, row_y, col_count| get_prot_dist(row_x, row_y, col_count),
         );
-        if d <= max_pd {
+        if prot_dist_is_hit(d, max_pd) {
             out.push_str(&format!(
                 "{}\t{}\t{}\n",
                 q.label,

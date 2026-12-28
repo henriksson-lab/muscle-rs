@@ -69,6 +69,7 @@ where
 }
 
 /// Average pairwise protein distance between sampled cross-pairs from two MFAs.
+/// Pairs without a distance (-1) are left out; -1 if no pair has one.
 #[track_caller]
 pub fn get_prot_dist_mfa_pair<FSeqPair>(
     mfa1: &MultiSequence,
@@ -87,6 +88,7 @@ where
     assert_eq!(seq_indexes2.len() as uint, pair_count);
 
     let mut sum = 0.0;
+    let mut known_count: uint = 0;
     for i in 0..pair_count {
         let seq_index1 = seq_indexes1[i as usize];
         let seq_index2 = seq_indexes2[i as usize];
@@ -103,7 +105,13 @@ where
             .collect::<Vec<_>>();
         let l2 = seq2.len() as uint;
         let d = get_prot_dist_seq_pair_fn(&seq1, l1, &seq2, l2);
-        sum += d;
+        if d >= 0.0 {
+            sum += d;
+            known_count += 1;
+        }
     }
-    sum / f64::from(pair_count)
+    if known_count == 0 {
+        return -1.0;
+    }
+    sum / f64::from(known_count)
 }

@@ -3401,7 +3401,7 @@ fn trans_aln_paths_and_extensions_match_cpp_state_machine() {
     assert_eq!(ta.msa_col_to_max_inserts, vec![0, 1, 0, 0]);
     assert_eq!(ta.extended_msa_col_count, 4);
     assert_eq!(trans_aln_get_t_path2(&ta, 0), "FIgF");
-    assert_eq!(trans_aln_get_t_path2(&ta, 1), "GFiF");
+    assert_eq!(trans_aln_get_t_path2(&ta, 1), "GiFF");
     assert_eq!(ta.m_path, "MiMM");
     assert_eq!(
         sequence_get_seq_as_string(&trans_aln_extend_msa_seq(&ta, 0)),
@@ -3417,7 +3417,7 @@ fn trans_aln_paths_and_extensions_match_cpp_state_machine() {
     );
     assert_eq!(
         sequence_get_seq_as_string(&trans_aln_extend_fresh_seq(&ta, 1)),
-        "-G-C"
+        "--GC"
     );
 
     trans_aln_make_extended_msa(&mut ta);
@@ -3428,7 +3428,7 @@ fn trans_aln_paths_and_extensions_match_cpp_state_machine() {
             .iter()
             .map(sequence_get_seq_as_string)
             .collect::<Vec<_>>(),
-        vec!["A--C", "A-GC", "AT-C", "-G-C"]
+        vec!["A--C", "A-GC", "AT-C", "--GC"]
     );
     assert_eq!(
         trans_aln_log_t_path1_aln(&ta, 0),
@@ -3498,11 +3498,11 @@ fn trans_aln_paths_and_extensions_match_cpp_state_machine() {
             .iter()
             .map(sequence_get_seq_as_string)
             .collect::<Vec<_>>(),
-        vec!["A--C", "A-GC", "AT-C", "-G-C"]
+        vec!["A--C", "A-GC", "AT-C", "--GC"]
     );
     assert_eq!(
         std::fs::read_to_string(&trans_out).unwrap(),
-        ">m1\nA--C\n>m2\nA-GC\n>f1\nAT-C\n>f2\n-G-C\n"
+        ">m1\nA--C\n>m2\nA-GC\n>f1\nAT-C\n>f2\n--GC\n"
     );
     std::fs::remove_file(&trans_input).unwrap();
     std::fs::remove_file(&trans_out).unwrap();
@@ -7816,7 +7816,7 @@ fn sequence_mapping_and_msa_format_helpers_match_cpp_logic() {
         Some(100),
     );
     set_log_file_name("");
-    assert!(subst_log.contains("A  0.050000  4\n"));
+    assert!(subst_log.contains("A  0.050000  2\n"));
     assert!(subst_log.contains("Sum = 1.000000"));
     assert!(subst_log.contains("100\t1\t1\n"));
     assert!(subst_log.contains("99\t0\t0\n"));
@@ -7858,9 +7858,9 @@ fn sequence_mapping_and_msa_format_helpers_match_cpp_logic() {
         Some(50),
         Some(50),
     );
-    assert!(subst_case_log.contains("A  0.500000  4\n"));
-    assert!(subst_case_log.contains("C  0.250000  2\n"));
-    assert!(subst_case_log.contains("D  0.250000  2\n"));
+    assert!(subst_case_log.contains("A  0.500000  2\n"));
+    assert!(subst_case_log.contains("C  0.250000  1\n"));
+    assert!(subst_case_log.contains("D  0.250000  1\n"));
     assert!(subst_case_log.contains("50\t1\t1\n"));
     let subst_max_only_log = cmd_make_substmx(
         subst_case_list.to_str().unwrap(),
@@ -8054,15 +8054,15 @@ fn sequence_mapping_and_msa_format_helpers_match_cpp_logic() {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         assert_eq!(state.aln_count, 1);
         assert_eq!(state.pct_id_counts[50], 1);
-        assert_eq!(state.total_letters, 12);
-        assert_eq!(state.total_pairs, 12);
-        assert_eq!(state.letter_counts[0], 4);
-        assert_eq!(state.letter_counts[1], 2);
-        assert_eq!(state.letter_counts[2], 6);
-        assert_eq!(state.letter_pair_counts[0][0], 4);
-        assert_eq!(state.letter_pair_counts[1][2], 2);
-        assert_eq!(state.letter_pair_counts[2][1], 2);
-        assert_eq!(state.letter_pair_counts[2][2], 4);
+        assert_eq!(state.total_letters, 6);
+        assert_eq!(state.total_pairs, 6);
+        assert_eq!(state.letter_counts[0], 2);
+        assert_eq!(state.letter_counts[1], 1);
+        assert_eq!(state.letter_counts[2], 3);
+        assert_eq!(state.letter_pair_counts[0][0], 2);
+        assert_eq!(state.letter_pair_counts[1][2], 1);
+        assert_eq!(state.letter_pair_counts[2][1], 1);
+        assert_eq!(state.letter_pair_counts[2][2], 2);
     }
 
     {
@@ -8087,8 +8087,8 @@ fn sequence_mapping_and_msa_format_helpers_match_cpp_logic() {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         assert_eq!(state.aln_count, 1);
         assert_eq!(state.pct_id_counts.iter().sum::<uint>(), 0);
-        assert_eq!(state.total_letters, 6);
-        assert_eq!(state.total_pairs, 6);
+        assert_eq!(state.total_letters, 0);
+        assert_eq!(state.total_pairs, 0);
     }
 
     assert_eq!(logize_str("1"), "           .");
@@ -8622,7 +8622,7 @@ fn multi_sequence_string_and_length_helpers_match_cpp_logic() {
     assert_eq!(u_clust_pd_get_cluster_sizes(&uclust), vec![2, 1]);
     assert_eq!(
         u_clust_pd_log_stats(&uclust),
-        "\n3 seqs, 2 clusters, avg size 1.0, median 1, singletons 1\n    Cluster  [    0]   size 2\n    Cluster  [    1]   size 1\n"
+        "\n3 seqs, 2 clusters, avg size 1.5, median 1, singletons 1\n    Cluster  [    0]   size 2\n    Cluster  [    1]   size 1\n"
     );
     let candidate_uc = UClustPD {
         input_seqs: uclust.input_seqs.clone(),
@@ -9597,18 +9597,19 @@ fn sweeper_and_tree_label_helpers_match_cpp_logic() {
     assert_eq!(sweeper_get_sort_order(&s), vec![0, 3, 1, 2]);
     assert_eq!(
         sweeper_get_distinct_top_indexes(&s, 3, 0.08, 2.0),
-        vec![0, 3, 2]
+        vec![0, 3]
     );
     assert_eq!(sweeper_get_cloud(&s, 0, 2, 0.08, 5.0), vec![3, 1]);
     s.max_distinct_score_drop = 0.08;
     s.min_distinct_param_dist = 2.0;
     let distinct_log = sweeper_log_distinct_top(&s, &[0.5, 0.5, 0.5], 2, 0.08, 5.0, 3);
-    assert!(distinct_log.starts_with("Distinct top (3 of 3)\n"));
+    assert!(distinct_log.starts_with("Distinct top (2 of 2)\n"));
     assert!(distinct_log.contains(" n  Cloud         Q        TC  ParamDst  ScoreDff"));
     assert!(distinct_log.contains(" 0          0.10000   1.00000"));
     assert!(distinct_log.contains(" 0      0   0.40000   0.97000   5.00000   0.03000"));
     assert!(distinct_log.contains(" 1          0.40000   0.97000"));
-    assert!(distinct_log.contains(" 2          0.30000   0.90000"));
+    // Score drop 0.1 is over the 0.08 limit.
+    assert!(!distinct_log.contains("0.30000   0.90000"));
 
     s.spatter_deltas = vec![1.0, 0.04, 2.0];
     s.min_delta = 0.05;
@@ -9649,7 +9650,7 @@ fn sweeper_and_tree_label_helpers_match_cpp_logic() {
     assert_eq!(spatter_iter_s.spatter_try, 2);
     assert_eq!(
         spatter_iter_s.param_values_vec[2..],
-        [vec![10.0], vec![10.0]]
+        [vec![10.0], vec![20.0]]
     );
     assert!(spatter_iter_fev.contains("\tp=10"));
 
@@ -13790,7 +13791,7 @@ fn pprog_state_helpers_match_cpp_indexing() {
     assert_eq!(
         new_pending_calls,
         vec![(
-            "Join1+msa1".to_string(),
+            "Join1+msa3".to_string(),
             "a".to_string(),
             "c".to_string(),
             7
@@ -13812,7 +13813,7 @@ fn pprog_state_helpers_match_cpp_indexing() {
             "msa1+msa2" => 10.0,
             "msa1+msa3" => 2.0,
             "msa2+msa3" => 3.0,
-            "Join1+msa1" => 5.0,
+            "Join1+msa3" => 5.0,
             _ => 1.0,
         }
     });
@@ -13822,7 +13823,7 @@ fn pprog_state_helpers_match_cpp_indexing() {
             ("msa1+msa2".to_string(), 9),
             ("msa1+msa3".to_string(), 9),
             ("msa2+msa3".to_string(), 9),
-            ("Join1+msa1".to_string(), 9),
+            ("Join1+msa3".to_string(), 9),
         ]
     );
     assert_eq!(pp_run.join_msa_indexes1, vec![0, 2]);

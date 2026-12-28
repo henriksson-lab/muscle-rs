@@ -100,7 +100,8 @@ pub fn add_rows(a: &str, b: &str) {
     for col in 0..col_count {
         let ac = char::from(a_bytes[col]);
         let bc = char::from(b_bytes[col]);
-        add_pair(ac, bc);
+        // Upstream also calls AddPair here, before the identity filter, so
+        // excluded pairs are counted too.
         if ac.is_ascii_uppercase() || bc.is_ascii_uppercase() {
             big_n += 1;
             if ac == bc {
@@ -234,6 +235,11 @@ pub fn cmd_make_substmx(
     let state = MAKE_SUBST_MX_STATE
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if state.total_letters == 0 && (min_pct_id, max_pct_id) != (0, 100) {
+        die(&format!(
+            "No sequence pairs with identity {min_pct_id}% to {max_pct_id}%"
+        ));
+    }
     let mut log = String::new();
     let mut freqs = vec![0.0_f64; 20];
     let mut sum = 0.0_f64;

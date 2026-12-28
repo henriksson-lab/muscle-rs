@@ -9,8 +9,10 @@ pub fn ensemble_get_letter_confs_vec(
     ref_msa: &MultiSequence,
     max_gap_fract: f64,
 ) -> Vec<Vec<f64>> {
-    let _ = max_gap_fract;
-    let mut qs = QScorer::default();
+    let mut qs = QScorer {
+        max_gap_fract,
+        ..QScorer::default()
+    };
 
     let mut letter_counts_vec = Vec::<Vec<uint>>::new();
     let test_msa_count = e.msas.len() as uint;

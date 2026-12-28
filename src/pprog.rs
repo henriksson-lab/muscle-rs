@@ -563,7 +563,7 @@ pub fn p_prog_align_new_to_pending<FAlignMSAsFlat>(
         ));
         let index = pp.pending[i];
         let msa = p_prog_get_msa(pp, index).clone();
-        let msa_labeli = pp.msa_labels[i].clone();
+        let msa_labeli = pp.msa_labels[index as usize].clone();
         let mut path = String::new();
         let score = align_msas_flat(
             &format!("{new_msa_label}+{msa_labeli}"),

@@ -35,6 +35,10 @@ pub fn get_cons_char(msa: &MultiSequence, col_index: uint) -> char {
             max_letter = letter;
         }
     }
+    if max_count == 0 {
+        // Only wildcards: no letter to choose.
+        return if alpha_size == 4 { 'N' } else { 'X' };
+    }
     if max_letter == alpha_size {
         return '-';
     }

@@ -410,7 +410,7 @@ pub fn q_scorer_do_ref_col(qs: &mut QScorer, k: uint) {
 
     assert!((k as usize) < qs.ref_ungapped_counts.len());
     let ungapped_count = qs.ref_ungapped_counts[k as usize] as u64;
-    let ungapped_pair_count = (ungapped_count * (ungapped_count - 1)) / 2;
+    let ungapped_pair_count = (ungapped_count * ungapped_count.saturating_sub(1)) / 2;
     qs.total_pairs += ungapped_pair_count;
 
     assert!(ungapped_pair_count >= correct_pairs_col);

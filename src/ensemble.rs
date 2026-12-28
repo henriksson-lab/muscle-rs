@@ -61,6 +61,13 @@ pub fn ensemble_map_labels(e: &mut Ensemble) {
 pub fn ensemble_sort_msa(e: &Ensemble, m: &mut MultiSequence) {
     assert!(!e.msas.is_empty());
     let seq_count = ensemble_get_seq_count(e);
+    if m.seqs.len() != seq_count as usize {
+        die(&format!(
+            "SortMSA, different nr seqs ({} in ensemble, {} in MSA)",
+            seq_count,
+            m.seqs.len()
+        ));
+    }
     let (labels2, _label_to_seq_index2) = msa_get_label_to_seq_index(m);
 
     let mut seqs_sorted: Vec<Option<Sequence>> = vec![None; seq_count as usize];
@@ -856,7 +863,7 @@ pub fn ensemble_get_dispersion(e: &Ensemble, max_gap_fract: f64) -> (f64, f64) {
 /// Asserts that `ref_msa` shares the same sequences in the same order as the ensemble.
 #[track_caller]
 pub fn ensemble_check_ref_msa(e: &Ensemble, ref_msa: &MultiSequence) {
-    let seq_count = ref_msa.seqs.len() as uint;
+    let seq_count = ensemble_get_seq_count(e);
     let ref_seq_count = ref_msa.seqs.len() as uint;
 
     if ref_seq_count != seq_count {

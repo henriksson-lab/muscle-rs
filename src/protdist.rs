@@ -122,6 +122,31 @@ pub fn get_prot_dist_l42(q_seq: &[byte], t_seq: &[byte], col_count: uint) -> f64
     tt
 }
 
+/// True if `dist` is within `max_pd`. `get_prot_dist_l42` returns -1 when two
+/// sequences share no aligned letters or are infinitely far apart; upstream
+/// compares it like a distance, so such pairs count as the closest of all.
+pub fn prot_dist_is_hit(dist: f64, max_pd: f64) -> bool {
+    dist >= 0.0 && dist <= max_pd
+}
+
+/// Replaces the -1 ("no overlap" / infinite) entries of a protein distance
+/// matrix by twice its largest known distance (1 if none is known), so that
+/// clustering joins those pairs last instead of first.
+pub fn replace_unknown_prot_dists(dist_mx: &mut [Vec<f32>]) {
+    let far = dist_mx
+        .iter()
+        .flatten()
+        .copied()
+        .filter(|&d| d > 0.0 && d < f32::MAX)
+        .fold(0.0_f32, f32::max);
+    let far = if far > 0.0 { 2.0 * far } else { 1.0 };
+    for d in dist_mx.iter_mut().flatten() {
+        if *d < 0.0 {
+            *d = far;
+        }
+    }
+}
+
 /// String wrapper around `get_prot_dist_l42`. Both sequences must have equal length.
 #[track_caller]
 pub fn get_prot_dist_l111(q_seq: &str, t_seq: &str) -> f64 {

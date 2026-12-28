@@ -135,6 +135,13 @@ pub fn super7_map_labels(s7: &mut Super7) {
         s7.node_to_seq_index[i] = seq_index;
         s7.seq_index_to_node[seq_index as usize] = node;
     }
+    // Upstream leaves such a sequence out of the alignment without a word.
+    if let Some(seq_index) = s7.seq_index_to_node.iter().position(|&n| n == uint::MAX) {
+        die(&format!(
+            "Sequence not found in guide tree >{}",
+            seqs.seqs[seq_index].label
+        ));
+    }
 }
 
 /// Gather the input sequences for the shrub rooted at `lca` into
@@ -227,7 +234,6 @@ where
     let mega_loaded = mega_loaded || MEGA_LOADED.load(std::sync::atomic::Ordering::Relaxed);
 
     let nucleo = multi_sequence_guess_is_nucleo(&input_seqs);
-    let _ = nucleo;
     let input_seq_count = get_global_ms_seq_count();
     let _ = input_seq_count;
 
@@ -247,7 +253,13 @@ where
         calc_guide_tree_sw_blosum62(&input_seqs, &mut guide_tree);
     }
 
-    set_alpha_l209(ALPHA::ALPHA_Amino);
+    // Upstream computes Nucleo and then uses the amino alphabet regardless.
+    // Mega profiles are amino only.
+    set_alpha_l209(if nucleo && !mega_loaded {
+        ALPHA::ALPHA_Nucleo
+    } else {
+        ALPHA::ALPHA_Amino
+    });
     init_probcons();
 
     let mut s7 = Super7 {

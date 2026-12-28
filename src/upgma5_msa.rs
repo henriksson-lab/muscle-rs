@@ -75,9 +75,10 @@ where
         ALPHA::ALPHA_Amino
     });
 
-    let (dist_mx, labels) = make_dist_mx(&aln, |seqi, seqj, col_count| {
+    let (mut dist_mx, labels) = make_dist_mx(&aln, |seqi, seqj, col_count| {
         get_prot_dist(seqi, seqj, col_count)
     });
+    replace_unknown_prot_dists(&mut dist_mx);
     let mut u = UPGMA5::default();
     upgma5_init(&mut u, &labels, &dist_mx);
 
