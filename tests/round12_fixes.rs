@@ -169,14 +169,14 @@ fn permute_tree_two_leaf_unrooted_dies() {
 }
 
 #[test]
-fn addconfseq_one_row_msa_dies_with_upstream_assert() {
+fn addconfseq_accepts_all_gap_columns() {
+    // Two of them in one MSA: upstream dies, "Conf >= 0 && Conf <= 1" (U230).
     let d = tmp_dir("addconf");
     std::fs::write(d.join("s3.efa"), "<m\n>a\nMK--A\n").unwrap();
-    assert_rejected(
-        &d,
-        &["-addconfseq", "s3.efa", "-output", "o.txt"],
-        "addconfseq.cpp(7) assert failed: Conf >= 0 && Conf <= 1",
-    );
+    let o = run(&d, &["-addconfseq", "s3.efa", "-output", "o.txt"]);
+    assert!(o.status.success());
+    let out = std::fs::read_to_string(d.join("o.txt")).unwrap();
+    assert!(out.contains("\n++00+\n") && out.contains("\nMK--A\n"), "{out}");
 }
 
 #[test]

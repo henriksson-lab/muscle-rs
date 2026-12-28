@@ -7793,7 +7793,14 @@ fn sequence_mapping_and_msa_format_helpers_match_cpp_logic() {
     assert_eq!(get_q_char(0.5), '.');
     assert_eq!(get_q_char(0.01), '@');
     assert_eq!(get_q_char(0.0), '*');
-    assert_eq!(delete_not_upper("AbC-dE.F"), "AC-EF");
+    // Column 1 is an insert; a lone lower-case letter is not counted.
+    let mut upper_case_msa = MultiSequence::default();
+    multi_sequence_from_strings(
+        &mut upper_case_msa,
+        &["u1".to_string(), "u2".to_string()],
+        &["Ab.C-d".to_string(), "A.GCEF".to_string()],
+    );
+    assert_eq!(upper_case_rows(&upper_case_msa), ["A-C--", "AGCEF"]);
     let subst_dir =
         std::env::temp_dir().join(format!("muscle_rs_make_substmx_{}", std::process::id()));
     std::fs::create_dir_all(&subst_dir).unwrap();

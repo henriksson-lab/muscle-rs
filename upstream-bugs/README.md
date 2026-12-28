@@ -1062,3 +1062,19 @@ first.
   `-super4` and `-super5`, which use the same search, also vary. Probably the
   early exit in `EACluster::GetBestCentroid`, which depends on the order in
   which threads finish. muscle-rs gives the `-threads 1` result.
+
+### U230 — Columns without letters count as confident columns of an ensemble
+- `Ensemble::SetUniqueColMap` gives all columns that contain only gaps the same
+  key, also those of one alignment, so their confidence is their number divided
+  by the number of alignments and can exceed 1.
+- An alignment with trailing all-gap columns can win `-maxcc` and
+  `-efa_bestconf` although it is the worst; `-efastats` reports the same
+  numbers, and `-addconfseq` dies with `Conf >= 0 && Conf <= 1`.
+- muscle-rs gives such columns confidence 0.
+
+### U231 — `-make_substmx` shifts rows that contain `.` gaps
+- `DeleteNotUpper` (`make_substmx.cpp:5`) removes `.` from each row on its own.
+  Letters are then paired with letters of other columns, or the program dies
+  with `SIZE(Rowi) == SIZE(Rowj)`.
+- muscle-rs drops insert columns (lower-case letters) as a whole and treats `.`
+  elsewhere as a gap.

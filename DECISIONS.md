@@ -340,9 +340,8 @@ replicate upstream bugs; expensive checks go behind the opt-in
 - **D73 (round 3). More commands die on an empty sequence.** `-protdists`,
   `-searchpd` (query and `-db`), `-uclustpd` and `-uclustpd2` die with
   "Empty sequence >label" after loading, as `-uclust` does (U02). Upstream
-  asserts in `Sequence::GetChar`. All-gap records count as empty only where
-  the loader strips gaps, so all-gap records still work in `-protdists`, as
-  upstream. `-sw` now loads through `LoadInput` as upstream does. It prints
+  asserts in `Sequence::GetChar`. All-gap records count as empty too, since
+  D223 also in `-protdists`. `-sw` now loads through `LoadInput` as upstream does. It prints
   the "Input: N seqs" line, and it dies on duplicate labels and empty
   sequences. Like `-pprog_tree` and `-eacluster`, it reads a `.mega` input
   by its file extension and (since D163, which supersedes the earlier
@@ -989,3 +988,5 @@ replicate upstream bugs; expensive checks go behind the opt-in
   output although upstream's help promises digits; our help lists the symbols.
   `.` means 0.3 there and cannot be told from a `.` gap of the reference.
   `-html` and `-jalview` decide by the reference row (U224).
+- **D226 (round 19). Columns without letters have confidence 0** (U230). They
+  still count as columns, and the alignments are written with them.

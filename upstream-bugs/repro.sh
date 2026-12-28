@@ -337,5 +337,11 @@ want U228 && { printf '>a\nMK---VLAGHKRIVWLDEF\n>b\nMK-----AGIVWWLDSPEF\n>c\nMKV
 want U229 && { awk '/^>/{n++; if(n%4==1) print; k=0; next} n%4==1 && !k {print substr($0,1,50); k=1}' "$DATA/rdrp/rdrp.fa" | head -3000 > u229.fa
                for i in 1 2 3; do mkdir -p u229_$i; run U229_$i "$MUSCLE" -eacluster u229.fa -minea .9 -threads 8 -output u229_$i/c@
                  echo "    centroids: $(ls u229_$i | wc -l)"; done; }
+want U230 && { G='>a\nMKVLAG\n>b\nMKVLAG\n'; printf "<good1\n$G<good2\n$G<good3\n$G<bad\n>a\nMKVLAG------.....\n>b\n------MKVLAG.....\n" > u230.efa
+               run U230 "$MUSCLE" -maxcc u230.efa -output u230.afa
+               cat U230.plain.out U230.plain.err | grep -a -m1 'best' | sed 's/^/    /'; }
+want U231 && { for g in - .; do printf ">a\nMKVLA${g}WQE\n>b\nMKV${g}AHWQE\n" > u231$g.afa; echo u231$g.afa > u231$g.txt
+               run U231$g "$MUSCLE" -make_substmx u231$g.txt -output u231$g.mx -log u231$g.log; done
+               cmp -s u231-.mx u231..mx || echo "    . and - give different matrices"; }
 echo
 echo "outputs kept in $T"

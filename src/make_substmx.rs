@@ -34,15 +34,26 @@ pub static MAKE_SUBST_MX_LABEL_PAIR_TO_ROWS: std::sync::Mutex<
     >,
 > = std::sync::Mutex::new(std::collections::BTreeMap::new());
 
-/// Return a copy of `row_in` containing only uppercase letters and gap characters.
-pub fn delete_not_upper(row_in: &str) -> String {
-    let mut row_out = String::new();
-    for c in row_in.bytes() {
-        if c.is_ascii_uppercase() || c == b'-' {
-            row_out.push(char::from(c));
+/// The rows of `msa` reduced to its aligned letters: insert columns (lower-case
+/// letters only) are dropped, and all that is not an upper-case letter is `-`.
+///
+/// Upstream (`DeleteNotUpper`) removes '.' and lower-case letters from each row
+/// on its own, which shifts the rows against each other.
+pub fn upper_case_rows(msa: &MultiSequence) -> Vec<String> {
+    let mut rows = vec![String::new(); msa.seqs.len()];
+    let col_count = msa.seqs.first().map_or(0, |seq| seq.char_vec.len());
+    for col in 0..col_count {
+        let letters = || msa.seqs.iter().map(|seq| seq.char_vec[col]);
+        let is_insert = letters().any(|c| c.is_ascii_lowercase())
+            && !letters().any(|c| c.is_ascii_uppercase());
+        if is_insert {
+            continue;
+        }
+        for (row, c) in rows.iter_mut().zip(letters()) {
+            row.push(if c.is_ascii_uppercase() { c } else { '-' });
         }
     }
-    row_out
+    rows
 }
 
 /// Accumulate global letter and pair counts for one residue pair.
@@ -202,18 +213,14 @@ pub fn cmd_make_substmx(
             myassertfail("IsAligned()", "multisequence.cpp", 144);
         }
         let col_count = multi_sequence_get_col_count(&msa) as usize;
-        let rows: Vec<std::sync::Arc<str>> = (0..seq_count)
-            .map(|i| delete_not_upper(&msa_get_row_str(&msa, i as uint)).into())
-            .collect();
+        let rows: Vec<std::sync::Arc<str>> =
+            upper_case_rows(&msa).into_iter().map(Into::into).collect();
         for i in 0..seq_count {
             let label_i = msa.seqs[i].label.clone();
             let row_i = rows[i].clone();
             for j in 0..i {
                 let label_j = msa.seqs[j].label.clone();
                 let row_j = rows[j].clone();
-                if row_i.len() != row_j.len() {
-                    myassertfail("SIZE(Rowi) == SIZE(Rowj)", "make_substmx.cpp", 122);
-                }
                 // Upstream takes (a, b) and (b, a) for different pairs, so the
                 // sequence order in the files changed the matrix.
                 let (key, row_i, row_j) = if label_i <= label_j {

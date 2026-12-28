@@ -688,7 +688,6 @@ pub fn ensemble_get_ab_to_count(e: &Ensemble, msa_index: uint) -> Vec<uint> {
     let col_count = multi_sequence_get_col_count(m);
     for col in 0..col_count {
         let ab = ensemble_get_ab(e, msa_index, col);
-        assert!(ab > 0);
         assert!(ab <= msa_count);
         ab_to_count[ab as usize] += 1;
     }
@@ -769,18 +768,26 @@ pub fn ensemble_get_conf_msa_col(e: &Ensemble, msa_index: uint, col_index: uint)
 pub fn ensemble_get_conf(e: &Ensemble, unique_ix: uint) -> f64 {
     let msa_count = e.msas.len() as uint;
     assert!((unique_ix as usize) < e.unique_ix_to_ixs.len());
-    let ab = e.unique_ix_to_ixs[unique_ix as usize].len() as uint;
-    f64::from(ab) / f64::from(msa_count)
+    f64::from(ensemble_get_unique_ix_ab(e, unique_ix)) / f64::from(msa_count)
 }
 
 /// Returns how many MSAs share the unique column found at `(msa_index, col_index)`.
 #[track_caller]
 pub fn ensemble_get_ab(e: &Ensemble, msa_index: uint, col_index: uint) -> uint {
     let unique_ix = ensemble_get_unique_ix(e, msa_index, col_index);
-    assert!((unique_ix as usize) < e.unique_ix_to_ixs.len());
-    let ab = e.unique_ix_to_ixs[unique_ix as usize].len() as uint;
-    assert!(ab > 0);
-    ab
+    ensemble_get_unique_ix_ab(e, unique_ix)
+}
+
+/// Returns how many MSAs have the unique column `unique_ix`; 0 for a column
+/// without letters. Upstream takes all columns without letters, also those of
+/// the same MSA, for one column that many MSAs agree on.
+#[track_caller]
+fn ensemble_get_unique_ix_ab(e: &Ensemble, unique_ix: uint) -> uint {
+    let ix = e.unique_ixs[unique_ix as usize];
+    if e.column_strings[ix as usize].bytes().all(|c| c == b'-' || c == b'.') {
+        return 0;
+    }
+    e.unique_ix_to_ixs[unique_ix as usize].len() as uint
 }
 
 /// Counts MSA `msa_index` columns that are unique to a single MSA (`ab == 1`).
