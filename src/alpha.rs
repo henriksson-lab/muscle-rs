@@ -108,8 +108,9 @@ pub fn set_alpha_nucleo() {
         ('A', 0, true),
         ('C', 1, true),
         ('G', 2, true),
-        ('T', 3, true),
+        // The last entry for a letter is the character it maps back to.
         ('U', 3, true),
+        ('T', 3, true),
         ('M', 4, false),
         ('R', 5, false),
         ('W', 6, false),
@@ -201,8 +202,9 @@ pub fn set_alpha_rna() {
         ('A', 0, true),
         ('C', 1, true),
         ('G', 2, true),
-        ('U', 3, true),
+        // The last entry for a letter is the character it maps back to.
         ('T', 3, true),
+        ('U', 3, true),
         ('M', 4, false),
         ('R', 5, false),
         ('W', 6, false),

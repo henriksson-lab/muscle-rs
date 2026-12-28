@@ -414,6 +414,8 @@ where
         multi_sequence_write_mfa(&msa, &calnout);
     }
     super4_calc_consensus_seqs_dist_mx(s4, |consensus_seqs| calc_ea_dist_mx(consensus_seqs));
+    // From here on labels mean input sequences again.
+    remove_global_tmp_seqs(&s4.consensus_seqs);
     super4_make_guide_tree(s4, |u, guide_tree| {
         make_guide_tree(guide_tree, &u.labels, &u.dist_mx)
     });

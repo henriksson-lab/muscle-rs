@@ -216,6 +216,30 @@ fn consseq_keeps_wildcard_columns() {
 }
 
 #[test]
+fn input_labels_may_look_like_internal_cluster_names() {
+    let seqs = [
+        "QQCKTSPVSPWHTF", "LMEYKVYFLEDMGK", "MKVLAAGIVWLLCGSTHDEF", "MKVLSAGIWLLCASTHDEF",
+        "GGHHPPWWYYNNQQRRSSTT", "GGHHPWWYYNQQRRSTT", "DEDEKRKRFFLLIIVVAAGG", "CCWWHHMMFFYYPPGGTTSS",
+    ];
+    let fasta = |prefix: &str| -> String {
+        let rows = seqs.iter().enumerate();
+        rows.map(|(i, s)| format!(">{prefix}{i}\n{s}\n")).collect()
+    };
+    let c = Case::new("cluster_labels", &[("cl", &fasta("Cluster")), ("sq", &fasta("Sq"))]);
+    for cmd in ["-super4", "-super5"] {
+        let expected = c.output(&format!("{cmd} sq"));
+        let got = c.output(&format!("{cmd} cl"));
+        assert_eq!(got.replace("Cluster", "Sq"), expected, "{cmd}");
+    }
+}
+
+#[test]
+fn dna_consensus_is_written_as_dna() {
+    let c = Case::new("dna", &[("m", ">a\nTACGCGGCATTT\n>b\nTACGCGGCATTT\n")]);
+    assert_eq!(c.output("-consseq m"), ">CONSENSUS\nTACGCGGCATTT\n");
+}
+
+#[test]
 fn confidence_digits_are_not_rounded_down() {
     for i in 0..100u32 {
         let conf = f64::from(i) / 100.0;

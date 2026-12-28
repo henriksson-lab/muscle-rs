@@ -89,11 +89,33 @@ pub fn get_byte_seq_by_gsi(gsi: uint) -> Vec<byte> {
     seq.char_vec.iter().map(|&c| c as byte).collect()
 }
 
-/// Inserts a temporary sequence into the global label->sequence map.
+/// Inserts a temporary sequence into the global label->sequence map. Until
+/// `remove_global_tmp_seqs` it hides an input sequence with the same label.
 #[track_caller]
 pub fn add_global_tmp_seq(seq: &Sequence) {
     let mut state = global_input_state_lock();
     state.label_to_seq.insert(seq.label.clone(), seq.clone());
+}
+
+/// Takes the temporary sequences `tmp_seqs` out of the global label->sequence
+/// map again, bringing back input sequences with the same labels. Upstream
+/// never does this, so an input label such as "Cluster0" keeps pointing to a
+/// `-super4` consensus sequence.
+#[track_caller]
+pub fn remove_global_tmp_seqs(tmp_seqs: &MultiSequence) {
+    let mut guard = global_input_state_lock();
+    let state = &mut *guard;
+    for seq in &tmp_seqs.seqs {
+        let input_seq = state
+            .label_to_idx
+            .get(&seq.label)
+            .and_then(|&gsi| state.ms.as_ref()?.seqs.get(gsi as usize))
+            .cloned();
+        match input_seq {
+            Some(input_seq) => state.label_to_seq.insert(seq.label.clone(), input_seq),
+            None => state.label_to_seq.remove(&seq.label),
+        };
+    }
 }
 
 /// Installs `ms` as the global input MS and rebuilds the label/index/length caches.
