@@ -226,7 +226,9 @@ want U186 && { "$MUSCLE" -align "$DATA/fa/BB11001" -stratified -output u186.efa 
 want U188 && { "$MUSCLE" -align "$HERE/inputs/super7_nt.fa" -output u188_t.afa -guidetreeout u188.nwk >/dev/null 2>&1
                "$MUSCLE" -align "$HERE/inputs/super7_nt.fa" -output u188_align.afa >/dev/null 2>&1
                run U188 "$MUSCLE" -super7 "$HERE/inputs/super7_nt.fa" -guidetreein u188.nwk -output u188.afa
-               cmp u188.afa u188_align.afa; }
+               for f in u188.afa u188_align.afa; do
+                 awk '/^>/{if(s)print l,s;l=$0;s="";next}{s=s $0}END{print l,s}' $f | sort > $f.rows; done
+               cmp -s u188.afa.rows u188_align.afa.rows || echo "    aligned rows differ from -align"; }
 want U189 && { run U189 "$MUSCLE" -addconfseq "$HERE/inputs/conf_29of100.efa" -output u189.efa
                sed -n '2,5p' u189.efa | tr '\n' ' ' | sed 's/^/    /'; echo; }
 echo

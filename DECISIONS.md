@@ -910,8 +910,7 @@ replicate upstream bugs; expensive checks go behind the opt-in
   in `-searchpd` / `-uclustpd` / `-super6` clustering; averages skip it; and
   in distance matrices for trees (`-upgma5_msa`, `-super6`) it becomes twice
   the largest known distance (1 if none is known), so those pairs join last.
-  The factor two is arbitrary; any larger value gives the same join order
-  with complete linkage. `-protdists` still prints −1, meaning "none".
+  The factor two is arbitrary and affects average-linkage heights. `-protdists` still prints −1, meaning "none".
 - **D202 (round 15). Upstream bugs found in copied code are now fixed even
   where upstream runs to completion** (U180-U189). This changes output from
   upstream for `-make_substmx` with `-minpctid`, `-letterconf` with
