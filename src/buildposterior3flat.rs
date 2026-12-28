@@ -20,7 +20,7 @@ pub fn calc_posterior_flat3(
     let col_count1 = multi_sequence_get_col_count(msa1);
     let col_count2 = multi_sequence_get_col_count(msa2);
 
-    let flat_size = col_count1 * col_count2;
+    let flat_size = get_post_size(col_count1, col_count2) as uint;
     assert!(flat.len() >= flat_size as usize);
     for x in flat.iter_mut().take(flat_size as usize) {
         *x = 0.0;

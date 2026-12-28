@@ -231,5 +231,33 @@ want U188 && { "$MUSCLE" -align "$HERE/inputs/super7_nt.fa" -output u188_t.afa -
                cmp -s u188.afa.rows u188_align.afa.rows || echo "    aligned rows differ from -align"; }
 want U189 && { run U189 "$MUSCLE" -addconfseq "$HERE/inputs/conf_29of100.efa" -output u189.efa
                sed -n '2,5p' u189.efa | tr '\n' ' ' | sed 's/^/    /'; echo; }
+want U190 && { for l in cluster other; do run U190_$l "$MUSCLE" -super4 "$HERE/inputs/super4_${l}_labels.fa" -output u190_$l.afa -threads 1
+                 grep -v '>' u190_$l.afa | tr '\n' ' ' | sed 's/^/    /'; echo; done
+               run U190b "$MUSCLE" -super4 "$HERE/inputs/super4_cluster_labels_die.fa" -output u190b.afa -threads 1; }
+# U191 needs real OpenMP (MUSCLE_OMP). Prints how often each output occurred.
+if want U191; then
+  if [ -n "${MUSCLE_OMP:-}" ]; then
+    for i in $(seq 1 15); do
+      timeout 120 "$MUSCLE_OMP" -uclustpd "$HERE/inputs/uclustpd_race.fa" -maxpd 0.3 -tsvout u191_$i.tsv -threads 4 >/dev/null 2>&1
+      cksum < u191_$i.tsv
+    done | sort | uniq -c | sed 's/^/[U191] /'
+  else
+    echo "[U191] skipped (MUSCLE_OMP not set)"
+  fi
+fi
+want U192 && { awk 'BEGIN{for(i=0;i<70000;i++) print ">s" i "\nMK"}' > u192r.fa
+               awk 'BEGIN{for(i=0;i<70000;i++) print ">s" i "\n" (i%2 ? "MK-" : "-MK")}' > u192t.fa
+               run U192 "$MUSCLE" -qscore u192t.fa -ref u192r.fa
+               grep -a -h "Q=" U192.plain.out U192.plain.err | head -1 | sed 's/^/    /'; }
+# U193 allocates tens of GB; macOS ignores ulimit -v.
+if want U193; then
+  if [ "${RUN_UNBOUNDED:-0}" = 1 ]; then run U193 "$MUSCLE" -align "$HERE/inputs/mega_hugecount.mega" -output o.afa
+  else echo "[U193] skipped (unbounded allocation; run with RUN_UNBOUNDED=1)"; fi
+fi
+want U195 && { run U195 "$MUSCLE" -align "$HERE/inputs/transaln_ref.afa" -stratified -replicates 1073741825 -output u195.efa
+               echo "    replicates written: $(grep -c '^<' u195.efa)"; }
+want U196 && { echo "$DATA/ref_alns/BB11005" > u196.txt; run U196 "$MUSCLE" -make_substmx u196.txt; }
+want U197 && { awk 'BEGIN{for(i=0;i<300000;i++) printf "[x]"; print "(a:1,b:1);"}' > u197.nwk
+               run U197 "$MUSCLE" -guide_tree_join_order u197.nwk -output o.txt; }
 echo
 echo "outputs kept in $T"

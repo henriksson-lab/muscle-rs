@@ -128,18 +128,23 @@ pub fn msa_log_me(msa: &MultiSequence) -> String {
 /// Return the character at `(seq_index, index)`, panicking if out of range.
 #[track_caller]
 pub fn msa_get_char(msa: &MultiSequence, seq_index: uint, index: uint) -> char {
-    if (seq_index as usize) >= msa.seqs.len()
-        || (index as usize) >= multi_sequence_get_col_count(msa) as usize
+    // Checks this row only: comparing the lengths of all rows for every
+    // character made column loops quadratic in the number of sequences.
+    if let Some(&c) = msa
+        .seqs
+        .get(seq_index as usize)
+        .and_then(|seq| seq.char_vec.get(index as usize))
     {
+        c
+    } else {
         die(&format!(
             "MSA::GetChar({}/{},{}/{})",
             seq_index,
             msa.seqs.len(),
             index,
             multi_sequence_get_col_count(msa)
-        ));
+        ))
     }
-    msa.seqs[seq_index as usize].char_vec[index as usize]
 }
 
 /// Return the amino-acid letter index at `(seq_index, index)`; panic if not a legal letter.
@@ -206,9 +211,11 @@ pub fn msa_set_char(msa: &mut MultiSequence, seq_index: uint, index: uint, c: ch
         die(&format!("MSA::SetChar({seq_index},{index})"));
     }
     let target_len = index as usize + 1;
-    for seq in &mut msa.seqs {
-        if seq.char_vec.len() < target_len {
-            seq.char_vec.resize(target_len, '?');
+    if msa.seqs[seq_index as usize].char_vec.len() < target_len {
+        for seq in &mut msa.seqs {
+            if seq.char_vec.len() < target_len {
+                seq.char_vec.resize(target_len, '?');
+            }
         }
     }
     msa.seqs[seq_index as usize].char_vec[index as usize] = c;

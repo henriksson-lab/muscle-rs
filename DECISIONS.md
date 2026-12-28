@@ -919,3 +919,11 @@ replicate upstream bugs; expensive checks go behind the opt-in
 - **D203 (round 15). `main_with_args` needs a large stack for very deep
   trees.** Only `main()` starts the 1 GiB thread (D10); this is documented
   on the function rather than starting a thread inside a library call.
+- **D204 (round 15). Consensus letters for nucleotides are `T`, not `U`.**
+  The port followed `alpha.cpp`, where the later `U` entry wins; the upstream
+  build uses `alpha2.cpp`/`alpha3.cpp`, where letter 3 is `T`. RNA input
+  therefore also gives a `T` consensus in `-consseq` and `-calnout`.
+  *Revisit:* write `U` when the input has `U` and no `T`.
+- **D205 (round 15). `msa_get_char` checks only its own row.** It used to
+  compare the lengths of all rows for each character, which made column
+  commands quadratic in the number of sequences.

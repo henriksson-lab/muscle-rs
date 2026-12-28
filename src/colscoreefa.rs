@@ -4,7 +4,9 @@ use crate::*;
 
 /// Map a confidence value in (0, 1] to a calibration bin 0..=MAXBIN (10 means conf == 1.0).
 pub fn get_bin(conf: f64) -> uint {
-    assert!(conf > 0.0 && conf <= 1.0);
+    if !(conf > 0.0 && conf <= 1.0) {
+        myassertfail("Conf > 0 && Conf <= 1", "colscoreefa.cpp", 10);
+    }
     if conf == 1.0 {
         return 10;
     }

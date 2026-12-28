@@ -14,8 +14,8 @@ pub fn calc_aln_flat(
 ) -> (f32, String) {
     let row_len = (ly + 1) as usize;
     assert!(dp_rows.len() >= row_len * 2);
-    assert!(tb.len() >= ((lx + 1) * (ly + 1)) as usize);
-    assert!(post.len() >= (lx * ly) as usize);
+    assert!(tb.len() >= (lx as usize + 1) * (ly as usize + 1));
+    assert!(post.len() >= lx as usize * ly as usize);
 
     for j in 0..=ly as usize {
         dp_rows[j] = 0.0;

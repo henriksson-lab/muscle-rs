@@ -327,11 +327,21 @@ pub fn mega_from_file(file_name: &str) {
         }
     };
 
+    // Every counted item takes at least one line, so a larger count is wrong.
+    // Checked before allocating.
+    let check_count = |mega: &MegaState, count: uint| {
+        if count as usize > mega.lines.len() - mega.next_line_nr as usize {
+            die(&format!("Unexpected end of mega file {file_name}"));
+        }
+    };
+
     let mut bad_value: Option<String> = None;
     let flds = get_next_fields(&mut local, 5);
     check(flds[0] == "mega", "expected 'mega' header");
     let feature_count = str_to_uint_l1278(&flds[1], false);
     let profile_count = str_to_uint_l1278(&flds[2], false);
+    check_count(&local, feature_count);
+    check_count(&local, profile_count);
     local.feature_count = feature_count;
     local.gap_open = str_to_float_l1204(&flds[3], false) as f32;
     local.gap_ext = str_to_float_l1204(&flds[4], false) as f32;
@@ -385,6 +395,7 @@ pub fn mega_from_file(file_name: &str) {
         }
         local.log_probs_vec[feature_idx as usize] = log_probs;
 
+        check_count(&local, alpha_size);
         let mut log_prob_mx = vec![vec![0.0_f32; alpha_size as usize]; alpha_size as usize];
         for letter1 in 0..alpha_size {
             let flds = get_next_fields(&mut local, letter1 + 2);
@@ -409,6 +420,7 @@ pub fn mega_from_file(file_name: &str) {
 
         let flds = get_next_fields(&mut local, 1);
         check(flds[0] == "logoddsmx", "expected 'logoddsmx'");
+        check_count(&local, alpha_size);
         let mut log_odds_mx = vec![vec![0.0_f32; alpha_size as usize]; alpha_size as usize];
         for letter1 in 0..alpha_size {
             let flds = get_next_fields(&mut local, letter1 + 3);
@@ -453,6 +465,7 @@ pub fn mega_from_file(file_name: &str) {
                 local.labels[profile_idx as usize]
             ));
         }
+        check_count(&local, l);
         let mut profile = vec![Vec::<byte>::new(); l as usize];
         let mut s = String::new();
         for pos in 0..l {

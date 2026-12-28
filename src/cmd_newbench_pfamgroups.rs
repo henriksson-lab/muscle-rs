@@ -112,10 +112,12 @@ pub fn do_dom_strs(
     }
 
     let name = format!("{pf}_local");
+    log(&format!("DoDomStrs(PF={pf})\n"));
     let mut done_labels = std::collections::BTreeSet::new();
     let mut fa = String::new();
     let mut tsv = String::new();
     for dom_str in &dom_strs {
+        log(&format!("  DomStr {dom_str}\n"));
         for dom_str2 in &dom_strs {
             let _ = dom_str2;
             let (fa_part, tsv_part) = output_dom_str(
@@ -140,6 +142,7 @@ pub fn do_dom_strs(
 
     for pf2 in pf_set {
         assert!(!done_pfs.contains(&pf2));
+        log(&format!("  done {pf2}\n"));
         done_pfs.insert(pf2);
     }
     Some((name, fa, tsv))
@@ -318,8 +321,10 @@ pub fn cmd_newbench_pfamgroups(
             outputs.insert(dom_str.clone(), (fa, tsv));
         }
 
+        log(&format!("DomStr({dom_str})\n"));
         for pf2 in pf_set {
             assert!(!done_pfs.contains(&pf2));
+            log(&format!("  done {pf2}\n"));
             done_pfs.insert(pf2);
         }
     }

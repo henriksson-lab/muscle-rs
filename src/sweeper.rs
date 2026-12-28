@@ -562,7 +562,7 @@ where
     s.spatter_iter = 0;
     while s.spatter_iter < max_iters {
         if s.spatter_iter == 0 {
-            s.spatter_tries_per_iter = 4 * tries_per_iter;
+            s.spatter_tries_per_iter = tries_per_iter.saturating_mul(4);
         } else {
             s.spatter_tries_per_iter = tries_per_iter;
         }

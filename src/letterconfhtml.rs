@@ -228,13 +228,9 @@ pub fn cmd_letterconf_html(letterconf_html: &str, ref_file_name: &str, output_fi
     if ref_file_name.is_empty() {
         die("Must set -ref");
     }
-    let mut ref_msa = MultiSequence {
-        dupe_labels_ok: true,
-        ..Default::default()
-    };
-    multi_sequence_load_mfa_l8(&mut ref_msa, ref_file_name, false);
     if output_file_name.is_empty() {
         die("Must set -output");
     }
+    let ref_msa = msa_from_fasta_file_preserve_case(ref_file_name);
     write_letter_conf_html(output_file_name, &ref_msa, &conf_aln);
 }

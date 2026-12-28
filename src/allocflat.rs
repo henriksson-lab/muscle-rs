@@ -13,35 +13,39 @@ pub fn get_fb_size(lx: uint, ly: uint) -> uint64 {
     (uint64::from(lx) + 1) * (uint64::from(ly) + 1) * HMMSTATE_COUNT
 }
 
+/// Dies unless `size64` fits in 32 bits, which the flat matrices are indexed
+/// with.
+#[track_caller]
+fn check_size(size64: uint64, lx: uint, ly: uint) -> uint64 {
+    if size64 > uint64::from(uint::MAX) {
+        die(&format!("Sequences or profiles too long ({lx} x {ly} columns)"));
+    }
+    size64
+}
+
 /// Element count for a posterior matrix: `LX*LY`.
 #[track_caller]
 pub fn get_post_size(lx: uint, ly: uint) -> uint64 {
-    let size64 = uint64::from(lx) * uint64::from(ly);
-    assert_eq!(uint64::from(size64 as uint), size64);
-    size64
+    check_size(uint64::from(lx) * uint64::from(ly), lx, ly)
 }
 
 /// Element count for the rolling DP rows: `2*(LY+1)`.
 #[track_caller]
-pub fn get_dp_rows_size(_lx: uint, ly: uint) -> uint64 {
-    let size64 = 2 * uint64::from(ly + 1);
-    assert_eq!(uint64::from(size64 as uint), size64);
-    size64
+pub fn get_dp_rows_size(lx: uint, ly: uint) -> uint64 {
+    check_size(2 * (uint64::from(ly) + 1), lx, ly)
 }
 
 /// Element count for the traceback matrix: `(LX+1)*(LY+1)`.
 #[track_caller]
 pub fn get_tb_size(lx: uint, ly: uint) -> uint64 {
-    let size64 = uint64::from(lx + 1) * uint64::from(ly + 1);
-    assert_eq!(uint64::from(size64 as uint), size64);
-    size64
+    check_size((uint64::from(lx) + 1) * (uint64::from(ly) + 1), lx, ly)
 }
 
 /// Allocates a zeroed forward/backward matrix; dies if `LX*LY` would overflow HMM buffers.
 #[track_caller]
 pub fn alloc_fb(lx: uint, ly: uint) -> Vec<f32> {
     if f64::from(lx) * f64::from(ly) * 5.0 + 100.0 > f64::from(i32::MAX) {
-        panic!("Sequences length {lx}, {ly} overflow HMM buffers");
+        die(&format!("Sequences length {lx}, {ly} overflow HMM buffers"));
     }
     zeroed_vec(get_fb_size(lx, ly) as usize)
 }

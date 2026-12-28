@@ -30,7 +30,7 @@ pub fn mpc_flat_build_post(mpc: &MPCFlat, msa1: &MultiSequence, msa2: &MultiSequ
         .map(|i| sequence_get_pos_to_col(&sequence_get_seq_as_string(&msa2.seqs[i])))
         .collect();
 
-    let mut post = vec![0.0_f32; (col_count1 * col_count2) as usize];
+    let mut post = alloc_post(col_count1, col_count2);
     for seq_index1 in 0..seq_count1 {
         let smi_1 = smi_1_cache[seq_index1];
         assert_ne!(smi_1, uint::MAX);

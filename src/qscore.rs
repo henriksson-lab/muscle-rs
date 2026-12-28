@@ -185,18 +185,18 @@ pub fn cmd_qscore_with_options(
             }
         }
 
-        let mut col_pair_count: uint = 0;
+        let mut col_pair_count: uint64 = 0;
         for col in &test_col_indexes {
-            let count: uint = test_col_index_count[*col as usize];
+            let count = test_col_index_count[*col as usize] as uint64;
             if count > 0 {
-                col_pair_count = col_pair_count.wrapping_add(count * (count - 1) / 2);
+                col_pair_count += count * (count - 1) / 2;
             }
             test_col_index_count[*col as usize] = 0;
         }
 
-        correct_pair_count += col_pair_count as uint64;
+        correct_pair_count += col_pair_count;
         if non_gapped_count > 0 {
-            ref_aligned_pair_count += (non_gapped_count * (non_gapped_count - 1) / 2) as uint64;
+            ref_aligned_pair_count += uint64::from(non_gapped_count) * uint64::from(non_gapped_count - 1) / 2;
         }
 
         if verbose {

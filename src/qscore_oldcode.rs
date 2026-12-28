@@ -79,7 +79,7 @@ pub fn cmd_qscore_oldcode_with_options(
     for ref_col_index in 0..ref_col_count {
         test_col_indexes.clear();
         test_col_indexes.reserve(ref_seq_count as usize);
-        let mut non_gapped_count = 0;
+        let mut non_gapped_count: uint = 0;
         let mut first_test_col_index = uint::MAX;
         let mut ref_col_is_aligned = false;
         let mut test_col_all_correct = true;
@@ -147,16 +147,16 @@ pub fn cmd_qscore_oldcode_with_options(
             }
         }
 
-        let mut col_pair_count = 0;
+        let mut col_pair_count: uint64 = 0;
         for col in &test_col_indexes {
-            let count = test_col_index_count[*col as usize];
+            let count = test_col_index_count[*col as usize] as uint64;
             if count > 0 {
                 col_pair_count += count * (count - 1) / 2;
             }
             test_col_index_count[*col as usize] = 0;
         }
-        correct_pair_count += col_pair_count as uint64;
-        ref_aligned_pair_count += (non_gapped_count * (non_gapped_count - 1) / 2) as uint64;
+        correct_pair_count += col_pair_count;
+        ref_aligned_pair_count += uint64::from(non_gapped_count) * uint64::from(non_gapped_count.saturating_sub(1)) / 2;
         if verbose {
             verbose_log.push_str(&format!(
                 "{ref_col_index:6}  {:6}  {non_gapped_count:9}  {:7}  {correct_col_count:8}  ",

@@ -213,7 +213,7 @@ pub fn masm_col_from_file(col: &mut MASMCol, file: &mut TextFile) {
         assert!(feature_idx < masm.alpha_sizes.len());
         let alpha_size = masm.alpha_sizes[feature_idx] as usize;
 
-        let fields = masm_read_tabbed_line(file, (alpha_size as uint).saturating_add(1));
+        let fields = masm_read_tabbed_line(file, (alpha_size as uint).wrapping_add(1));
         if fields[0] != "freqs" {
             myassertfail("Fields[0] == \"freqs\"", "masmcol.cpp", 158);
         }
@@ -227,7 +227,7 @@ pub fn masm_col_from_file(col: &mut MASMCol, file: &mut TextFile) {
             myassertfail("SumFreqs < 1.001", "masmcol.cpp", 166);
         }
 
-        let fields = masm_read_tabbed_line(file, (alpha_size as uint).saturating_add(1));
+        let fields = masm_read_tabbed_line(file, (alpha_size as uint).wrapping_add(1));
         if fields[0] != "scores" {
             myassertfail("Fields[0] == \"scores\"", "masmcol.cpp", 169);
         }

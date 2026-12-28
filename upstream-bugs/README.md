@@ -35,7 +35,8 @@ clear.
 
 ### U01 — Empty input file: division by zero and segfault in `MultiSequence::GuessIsNucleo`
 - `muscle -align empty.fa -output o.afa` with a 0-byte `empty.fa`. Also affects
-  `-super5/6/7` and `-uclustpd empty.fa -maxpd 0.5 -tsvout o.tsv`.
+  `-super5/6/7` and `-uclustpd empty.fa -maxpd 0.5 -tsvout o.tsv`,
+  `-searchpd empty.fa -db X` and `-eesort X -db empty.fa`.
 - Plain build: segfault (exit 139).
 - UBSan: `multisequence.cpp:191:28: runtime error: division by zero`, then a
   null-pointer vector offset.
@@ -812,3 +813,63 @@ first.
 - `PProg::AlignNewToPending` shows the wrong MSA name in its progress line:
   it uses the position in the pending list as the MSA index.
 - All four are corrected in muscle-rs.
+
+### U190 — Input labels `Cluster0`, `Cluster1`, … break `-super4` and `-super5`
+- `inputs/super4_cluster_labels.fa` and `inputs/super4_other_labels.fa` hold
+  the same sequences; the first uses labels `ClusterN`.
+  `muscle -super4 FILE -output o.afa` gives different alignments, exit 0.
+- `inputs/super4_cluster_labels_die.fa` dies with
+  `buildposterior3flat.cpp(62) assert failed: SIZE(PosToCol1) == L1`.
+- Also `-align -minsuper N`. In 40 random sets of 8 sequences, `-super4`
+  gave another alignment for 30 and `-super5` died on all 40.
+- Cause: `Super4::GetConsensusSeqs` names the consensus sequences
+  `Cluster%u` and `AddGlobalTmpSeq` stores them in the global label map,
+  where they replace input sequences with the same label for the rest of the
+  run.
+- muscle-rs takes them out again once the consensus distances are done.
+
+### U191 — `-uclustpd` picks a centroid by thread timing when distances tie
+- `muscle -uclustpd inputs/uclustpd_race.fa -maxpd 0.3 -tsvout o.tsv
+  -threads 4`, repeated with a real OpenMP build: two different outputs.
+- Cause: the parallel loop in `UClustPD::Search` keeps the best centroid with
+  `d < BestDist`, so the first thread to finish wins a tie.
+- muscle-rs always takes the first centroid, as upstream with `-threads 1`.
+
+### U192 — `-qscore` and `-qscore2` are wrong for 65536 or more sequences
+- With 70000 sequences of which half are shifted by one column, `-qscore`
+  prints a Q above 1 instead of 0.5.
+- Cause: `n*(n - 1)/2` in 32 bits, in `qscore.cpp`, `qscore_oldcode.cpp` and
+  `qscorer.cpp` (the last by reading; `-qscore2` does give a wrong value).
+- muscle-rs counts pairs in 64 bits.
+
+### U193 — A few bytes of Mega file can request tens of GB
+- `muscle -align inputs/mega_hugecount.mega -output o.afa` (71 bytes, chain
+  length 4000000000). The same for the feature and profile counts and the
+  alphabet size.
+- Cause: `Mega::FromFile` resizes its vectors to counts read from the file
+  before reading any entries.
+- muscle-rs first compares each count with the number of lines left and dies
+  with "Unexpected end of mega file".
+
+### U194 — Large `-paircount` values wrap in `GetPairs`
+- `muscle -super4 FILE -super4_minea1 0.99 -paircount 1431655766 -output o`
+  spins for a long time, then dies with
+  `getpairs.cpp(60) assert failed: PairCount > TargetPairCount/2`.
+- Cause: `TargetPairCount*3/2` and `TargetPairCount*10` in 32 bits. Larger
+  than all pairs should mean all pairs, as it does for 2000000000.
+- Do not run with `-paircount 0` (U80). Not in `repro.sh`.
+
+### U195 — `-stratified -replicates N` wraps at `N*4`
+- `muscle -align FILE -stratified -replicates 1073741825 -output o.efa`
+  writes 4 replicates, exit 0.
+- muscle-rs dies: "-replicates N is too large with -stratified".
+
+### U196 — More null `FILE*` writes when `-output` is missing
+- `muscle -make_substmx list.txt` (`make_substmx.cpp:251`) and
+  `muscle -mega2 FILE.mega -output ''` (`viterbimega.cpp:251`) segfault. The
+  same kind of bug as U35, U36 and U101.
+
+### U197 — Newick files with very many comments overflow the stack
+- `muscle -guide_tree_join_order FILE` on 300000 consecutive `[x]` comments:
+  segfault. `GetToken` (`treefromfile.cpp`) calls itself once per comment.
+  Related to U06. muscle-rs reads the file.

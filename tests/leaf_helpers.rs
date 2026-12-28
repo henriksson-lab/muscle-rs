@@ -10209,13 +10209,13 @@ fn super4_leaf_state_methods_match_cpp_sequence_handling() {
             .collect::<Vec<_>>(),
         vec![
             ("Cluster0".to_string(), "AAAA".to_string()),
-            ("Cluster1".to_string(), "AAUU".to_string()),
-            ("Cluster2".to_string(), "UUUU".to_string()),
+            ("Cluster1".to_string(), "AATT".to_string()),
+            ("Cluster2".to_string(), "TTTT".to_string()),
         ]
     );
     assert_eq!(
         sequence_get_seq_as_string(&get_global_input_seq_by_label("Cluster1")),
-        "AAUU"
+        "AATT"
     );
 
     let mut coarse_s4 = Super4 {
@@ -10272,8 +10272,8 @@ fn super4_leaf_state_methods_match_cpp_sequence_handling() {
         coarse_dist_labels,
         vec![
             ("Cluster0".to_string(), "AAAA".to_string()),
-            ("Cluster1".to_string(), "AAUU".to_string()),
-            ("Cluster2".to_string(), "UUUU".to_string()),
+            ("Cluster1".to_string(), "AATT".to_string()),
+            ("Cluster2".to_string(), "TTTT".to_string()),
         ]
     );
     assert_eq!(

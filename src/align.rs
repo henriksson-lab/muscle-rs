@@ -189,7 +189,9 @@ where
     let mut stratified_reps = false;
     if stratified {
         stratified_reps = true;
-        rep_count *= 4;
+        rep_count = rep_count.checked_mul(4).unwrap_or_else(|| {
+            die(&format!("-replicates {rep_count} is too large with -stratified"))
+        });
         if tree_perm.is_some() {
             die("Cannot set both -perm and -stratified");
         }

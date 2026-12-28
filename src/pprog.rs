@@ -319,6 +319,14 @@ pub fn p_prog_load_ms_as(pp: &mut PProg, file_names: &[String]) -> bool {
         );
         let mut msa = MultiSequence::default();
         multi_sequence_load_mfa_l8(&mut msa, file_name, false);
+        // An all-gap row asserts in the forward/backward code.
+        if let Some(seq) = msa
+            .seqs
+            .iter()
+            .find(|s| s.char_vec.iter().all(|&c| c == '-' || c == '.'))
+        {
+            die(&format!("Empty sequence >{} in {file_name}", seq.label));
+        }
         let is_nuc = multi_sequence_guess_is_nucleo(&msa);
         if msa_index == 0 {
             is_nucleo = is_nuc;
