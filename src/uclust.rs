@@ -87,20 +87,18 @@ where
     let _ = get_requested_thread_count();
 
     let seq_len = |i: uint| input_seqs.seqs[i as usize].char_vec.len();
-    let mut eas = Vec::new();
+    let mut ahead = std::collections::VecDeque::new();
     let mut centroid_seq_index = uint::MAX;
     let mut found_path = String::new();
     for top_index in 0..top_count {
         let top_seq_index = top_seq_indexes[top_index];
-        if top_index == eas.len() {
-            par_map_ahead(
-                &mut eas,
-                top_count,
-                |i| seq_len(seq_index) * seq_len(top_seq_indexes[i]),
-                |i| u_clust_align_seq_pair(u, seq_index, top_seq_indexes[i], &align_pair_flat),
-            );
-        }
-        let (ea, path) = std::mem::take(&mut eas[top_index]);
+        let (ea, path) = par_ahead(
+            &mut ahead,
+            top_index,
+            top_count,
+            |i| seq_len(seq_index) * seq_len(top_seq_indexes[i]),
+            |i| u_clust_align_seq_pair(u, seq_index, top_seq_indexes[i], &align_pair_flat),
+        );
         if ea >= u.min_ea {
             centroid_seq_index = top_seq_index;
             found_path = path;

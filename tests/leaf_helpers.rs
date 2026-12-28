@@ -3043,18 +3043,17 @@ fn pair_generation_matches_cpp_ordering() {
         1,
         |seqi, li, seqj, lj| {
             assert_eq!(&seqi[..li as usize], b"AC");
-            // C++ muscle/src/protdistpair.cpp passes Li as the second length.
-            assert_eq!(lj, li);
-            assert_eq!(&seqj[..lj as usize], b"AG");
+            // C++ muscle/src/protdistpair.cpp passes Li as the second length (U242).
+            assert_eq!(&seqj[..lj as usize], b"AGG");
             PathInfo {
-                path: "BB".to_string(),
+                path: "BBY".to_string(),
                 ..PathInfo::default()
             }
         },
         |row_x, row_y, col_count| {
-            assert_eq!(row_x, "AC");
-            assert_eq!(row_y, "AG");
-            assert_eq!(col_count, 2);
+            assert_eq!(row_x, "AC-");
+            assert_eq!(row_y, "AGG");
+            assert_eq!(col_count, 3);
             0.5
         },
     );
@@ -6477,7 +6476,7 @@ fn profile_position_score_matches_cpp_loop_order() {
         &Profile3 { pps: vec![nwp_b] },
     );
     assert_eq!(nw_path, "M");
-    assert!((nw_score - 3.0).abs() < 1e-6, "{nw_score}");
+    assert!((nw_score - 5.0).abs() < 1e-6, "{nw_score}");
     assert_eq!(cm.cache_tb.len(), 2);
 
     let mut a0 = ProfPos3::default();
@@ -17696,8 +17695,8 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
     );
     assert!((run_ro_weights[0].0 - 0.5).abs() < 1e-6);
     assert!((run_ro_weights[0].1 - 0.5).abs() < 1e-6);
-    assert!((run_ro_weights[1].0 - 0.2).abs() < 1e-6);
-    assert!((run_ro_weights[1].1 - 0.8).abs() < 1e-6);
+    assert!((run_ro_weights[1].0 - 1.0 / 3.0).abs() < 1e-6);
+    assert!((run_ro_weights[1].1 - 2.0 / 3.0).abs() < 1e-6);
     assert_eq!(run_ro_m3.final_msa.as_ref().unwrap(), &run_ro_msa);
     assert!(multi_sequence_is_aligned(&run_ro_msa));
     let mut run_ro_labels = run_ro_msa
@@ -19705,13 +19704,14 @@ fn original_cpp_derep_matches_rust_on_real_data() {
 
 #[test]
 fn uclust_matches_fixed_upstream_on_real_data() {
-    // Centroids from upstream with the missing InitProbcons() call added (U209).
+    // Centroids from upstream with the missing InitProbcons() call added (U209)
+    // and the threshold for shared words fixed (U239).
     let cases = [
-        ("BB11001", ".3", "1k99_A 1j46_A"),
-        ("BB11001", ".5", "1k99_A 1j46_A"),
-        ("BB11001", ".7", "1k99_A 1j46_A"),
+        ("BB11001", ".3", "1k99_A"),
+        ("BB11001", ".5", "1k99_A"),
+        ("BB11001", ".7", "1k99_A"),
         ("BB11001", ".9", "1k99_A 2lef_A 1aab_"),
-        ("BB11002", ".3", "1ycs_B 1ue9_A 1ihv_A"),
+        ("BB11002", ".3", "1ycs_B 1abo_A"),
         ("BB11002", ".5", "1ycs_B 1hjd_A 1ihv_A"),
         (
             "BB11002",
@@ -20360,7 +20360,8 @@ fn original_cpp_super5_matches_rust_byte_for_byte() {
     // -threads 1 is required because C++ UClust uses multi-threaded
     // GetRequestedThreadCount by default, making super5 non-deterministic.
     // The Rust binary already defaults to 1 thread.
-    for fixture in ["BB11001", "BB11002", "BB11005", "BB11007"] {
+    // Without BB11001, where U239 matters.
+    for fixture in ["BB11002", "BB11005", "BB11007"] {
         for perm in ["none", "abc", "acb", "bca"] {
             let fixture_path = format!("muscle/test_data/fa/{fixture}");
             run_cpp_cli(

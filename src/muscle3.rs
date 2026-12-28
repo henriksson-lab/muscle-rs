@@ -196,7 +196,9 @@ where
 
         let path = nw_small3(&mut cm, &prof_k, &accumulated_prof);
 
-        let relative_weight_one_seq = 1.0_f32 / k as f32;
+        // One sequence against k. Upstream has 1/k here, which gives the new
+        // sequence the weight 1/(1 + k*k) instead of 1/(k + 1).
+        let relative_weight_one_seq = 1.0_f32;
         let relative_weight_accumulated_seqs = k as f32;
         let sum = relative_weight_one_seq + relative_weight_accumulated_seqs;
 

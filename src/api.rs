@@ -47,6 +47,9 @@ impl QuietPanicHookGuard {
         let previous: Arc<PanicHook> = Arc::new(std::panic::take_hook());
         let forward = Arc::clone(&previous);
         std::panic::set_hook(Box::new(move |info| {
+            if crate::runthreads::failures_unreported() {
+                return;
+            }
             if !panics_quiet() {
                 forward(info);
                 return;
@@ -345,14 +348,13 @@ fn run_alignment(
 ) -> Result<String, MuscleError> {
     // The builder's quiet flag applies to this run only; restore the
     // process default afterwards (also on unwind).
-    struct QuietGuard;
+    struct QuietGuard(bool);
     impl Drop for QuietGuard {
         fn drop(&mut self) {
-            set_quiet(false);
+            set_quiet(self.0);
         }
     }
-    let _quiet_guard = QuietGuard;
-    set_quiet(builder.quiet);
+    let _quiet_guard = QuietGuard(set_quiet(builder.quiet));
     set_perturb_seed(builder.perturb_seed);
     {
         let mut argv = G_ARGV

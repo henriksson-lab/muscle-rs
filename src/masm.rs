@@ -323,9 +323,13 @@ pub fn masm_set_feature_aln(masm: &mut MASM, feature_idx: uint) {
         .expect("MASM::SetFeatureAln, m_Aln is null");
     for seq_idx in 0..masm.seq_count as usize {
         let ungapped_seq = &masm.ungapped_seqs[seq_idx];
-        // Lower case marks unaligned regions; Mega sequences are upper case.
-        // Upstream does not find such sequences.
-        let mega_profile = mega_get_profile_by_seq(&ungapped_seq.to_ascii_uppercase(), true)
+        // Lower case marks unaligned regions, and Mega sequences are usually
+        // upper case. Upstream does not find such sequences.
+        let mega_profile = mega_get_profile_by_seq(ungapped_seq, false)
+            .or_else(|| {
+                let any_case = mega_find_seq_ignoring_case(ungapped_seq);
+                mega_get_profile_by_seq(any_case.as_ref().unwrap_or(ungapped_seq), true)
+            })
             .expect("Mega::GetProfileBySeq returned null");
         let seq = &aln.seqs[seq_idx];
         assert_eq!(seq.char_vec.len(), masm.col_count as usize);

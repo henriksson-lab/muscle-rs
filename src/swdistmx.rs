@@ -226,7 +226,7 @@ pub fn calc_guide_tree_sw_blosum62(input: &MultiSequence, t: &mut Tree) -> (Vec<
     // default `InputIsSimilarity = true`. SW distances are similarity-like
     // (higher = more similar after length normalisation), so this must match.
     upgma5_scale_dist_mx(&mut u, true);
-    upgma5_run_l75(&mut u, "avg", t);
+    upgma5_run_closest(&mut u, "avg", t);
     (td.dist_mx, log)
 }
 

@@ -135,10 +135,11 @@ pub fn u_sorter_search_seq(sorter: &USorter, seq: &[byte]) -> (Vec<uint>, Vec<ui
     let order: Vec<usize> = order_uint.iter().map(|&v| v as usize).collect();
     let top_seq_index = order[0];
     let top_word_count = u[top_seq_index];
-    let mut min_u = (top_word_count / 2).wrapping_sub(1);
-    if min_u == 0 {
-        min_u = 1;
+    if top_word_count == 0 {
+        return (top_seq_indexes, top_word_counts);
     }
+    // Upstream's `TopWordCount/2 - 1` wraps for a count of 1: no hits.
+    let min_u = (top_word_count / 2).saturating_sub(1).max(1);
     let mut last_word_count = top_word_count;
     for index in order {
         let word_count = u[index];

@@ -177,6 +177,18 @@ pub fn mega_get_profile_by_seq(seq: &str, fail_on_error: bool) -> Option<Vec<Vec
     Some(mega.profiles[idx].clone())
 }
 
+/// The first Mega sequence equal to `seq` apart from upper and lower case.
+#[must_use]
+pub fn mega_find_seq_ignoring_case(seq: &str) -> Option<String> {
+    let mega = MEGA_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    mega.seqs
+        .iter()
+        .find(|s| s.eq_ignore_ascii_case(seq))
+        .cloned()
+}
+
 #[track_caller]
 pub fn mega_get_scoring_snapshot() -> MegaScoringSnapshot {
     let mega = MEGA_STATE

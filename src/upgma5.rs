@@ -116,9 +116,28 @@ pub fn upgma5_run_l75(u: &mut UPGMA5, linkage: &str, tree: &mut Tree) {
     }
 }
 
-/// Core UPGMA5 join loop: repeatedly merge the closest pair under the selected linkage.
+/// As [`upgma5_run_l75`], but every join is of the closest pair (U238).
+#[track_caller]
+pub fn upgma5_run_closest(u: &mut UPGMA5, linkage: &str, tree: &mut Tree) {
+    upgma5_join(u, linkage, tree, true);
+}
+
+/// Core UPGMA5 join loop as upstream has it; see [`upgma5_join`].
 #[track_caller]
 pub fn upgma5_run_l87(u: &mut UPGMA5, linkage: &str, tree: &mut Tree) {
+    upgma5_join(u, linkage, tree, false);
+}
+
+/// Repeatedly merges the closest pair under the selected linkage.
+///
+/// After a join, upstream keeps the old, too small distance for rows whose
+/// nearest neighbor was one of the two joined clusters, and may later join
+/// clusters that are not the closest (U238; not with linkage `min`). With `closest`
+/// such a join is not made: all rows are searched again, and from then on every
+/// row is kept up to date. Until then the joins, and so the order of the
+/// children, are upstream's. The aligners keep upstream's trees (D230).
+#[track_caller]
+fn upgma5_join(u: &mut UPGMA5, linkage: &str, tree: &mut Tree, closest: bool) {
     u.leaf_count = u.labels.len() as uint;
     assert_eq!(u.dist_mx.len() as uint, u.leaf_count);
     for i in 0..u.leaf_count as usize {
@@ -188,6 +207,7 @@ pub fn upgma5_run_l87(u: &mut UPGMA5, linkage: &str, tree: &mut Tree) {
     }
 
     let join_count = u.leaf_count - 1;
+    let mut up_to_date = false;
     for internal_node_index in 0..join_count {
         u.internal_node_index = internal_node_index;
         let _ = progress_step(internal_node_index, join_count, "UPGMA5");
@@ -219,6 +239,42 @@ pub fn upgma5_run_l87(u: &mut UPGMA5, linkage: &str, tree: &mut Tree) {
             myassertfail("dtMinDist != FLT_MAX", "upgma5.cpp", 199);
         }
 
+        // The stored distance is never above the real one, so only a join at
+        // a larger distance than stored can be wrong.
+        let joined =
+            |u: &UPGMA5, a: uint, b: uint| u.dist[triangle_subscript(u.leaf_count, a, b) as usize];
+        if closest && !up_to_date && joined(u, lmin, rmin) > dt_min_dist {
+            let active: Vec<uint> = (0..u.leaf_count)
+                .filter(|&k| u.node_index[k as usize] != uint::MAX)
+                .collect();
+            let mut rows = vec![(f32::MAX, uint::MAX); active.len()];
+            for (a, &j) in active.iter().enumerate() {
+                for (b, &k) in active.iter().enumerate().take(a) {
+                    let d = joined(u, j, k);
+                    if d < rows[a].0 {
+                        rows[a] = (d, k);
+                    }
+                    if d < rows[b].0 {
+                        rows[b] = (d, j);
+                    }
+                }
+            }
+            let mut best = 0;
+            for a in 1..rows.len() {
+                if rows[a].0 < rows[best].0 {
+                    best = a;
+                }
+            }
+            if rows[best].0 < joined(u, lmin, rmin) {
+                up_to_date = true;
+                for (&j, &(d, k)) in active.iter().zip(&rows) {
+                    u.min_dist[j as usize] = d;
+                    u.nearest_neighbor[j as usize] = k;
+                }
+                (lmin, rmin) = (active[best], rows[best].1);
+            }
+        }
+
         let mut dt_new_min_dist = f32::MAX;
         let mut new_nearest_neighbor = uint::MAX;
         for j in 0..u.leaf_count {
@@ -245,6 +301,20 @@ pub fn upgma5_run_l87(u: &mut UPGMA5, linkage: &str, tree: &mut Tree) {
                 u.nearest_neighbor[j as usize] = lmin;
             }
             u.dist[vl as usize] = dt_new_dist;
+            if up_to_date && u.nearest_neighbor[j as usize] == lmin {
+                let (mut min_dist, mut nearest) = (dt_new_dist, lmin);
+                for k in 0..u.leaf_count {
+                    if k == j || k == rmin || u.node_index[k as usize] == uint::MAX {
+                        continue;
+                    }
+                    let d = u.dist[triangle_subscript(u.leaf_count, j, k) as usize];
+                    if d < min_dist {
+                        (min_dist, nearest) = (d, k);
+                    }
+                }
+                u.min_dist[j as usize] = min_dist;
+                u.nearest_neighbor[j as usize] = nearest;
+            }
             if dt_new_dist < dt_new_min_dist {
                 dt_new_min_dist = dt_new_dist;
                 new_nearest_neighbor = j;

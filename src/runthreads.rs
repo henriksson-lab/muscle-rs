@@ -51,7 +51,8 @@ pub fn chunk_bounds(count: uint, thread_index: uint, thread_count: uint) -> (uin
 /// The results do not depend on the number of threads as long as `f` depends
 /// only on its argument. `on_done(k)` runs on the calling thread when the
 /// `k`-th result (in any order) is there, for progress messages. If `f` panics
-/// or dies, the panic with the lowest index is raised again, as in a loop.
+/// panics, the panic with the lowest index is raised again, as in a loop. (In
+/// the CLI `die()` ends the process, so there the first failure in time counts.)
 pub fn par_map<T, F>(count: usize, threads: usize, mut on_done: impl FnMut(usize), f: F) -> Vec<T>
 where
     T: Send,
@@ -131,19 +132,68 @@ pub fn threads_for_cells(cells: usize) -> usize {
         .max(1)
 }
 
-/// Extends `results`, which holds `f(0)`, `f(1)`, ..., by the next result, or
-/// by the next few computed in parallel if they are long enough (`cells`). For
-/// loops over candidates that usually stop early.
+/// `f(i)` for a loop over `0..count` that usually stops early. The next few
+/// results are computed ahead in parallel if they are long enough (`cells`, the
+/// size of the dynamic programming matrix) and kept in `ahead`, which starts
+/// empty; `i` must go up by one from call to call.
+///
+/// A result computed ahead may turn out not to be needed, so if it fails,
+/// nothing is reported; `f(i)` is computed again when the loop gets there.
 #[track_caller]
-pub fn par_map_ahead<T, F>(results: &mut Vec<T>, count: usize, cells: impl Fn(usize) -> usize, f: F)
+pub fn par_ahead<T, F>(
+    ahead: &mut std::collections::VecDeque<Option<T>>,
+    i: usize,
+    count: usize,
+    cells: impl Fn(usize) -> usize,
+    f: F,
+) -> T
 where
     T: Send,
     F: Fn(usize) -> T + Sync,
 {
-    let start = results.len();
-    let batch = (get_requested_thread_count() as usize).min(count - start);
-    let threads = threads_for_cells((start..start + batch).map(cells).sum()).min(batch);
-    results.extend(par_map(threads, threads, |_| {}, |k| f(start + k)));
+    // Matrices that are in memory at a time only to save time (~1 GB).
+    const MAX_CELLS_AHEAD: usize = 40_000_000;
+    if ahead.is_empty() {
+        let mut sum = 0;
+        let batch = (i..count)
+            .take(get_requested_thread_count() as usize)
+            .take_while(|&k| {
+                sum += cells(k);
+                sum <= MAX_CELLS_AHEAD
+            })
+            .count();
+        let threads = threads_for_cells((i..i + batch).map(&cells).sum()).min(batch);
+        if threads < 2 {
+            return f(i);
+        }
+        ahead.extend(par_map(
+            threads,
+            threads,
+            |_| {},
+            |k| without_reporting_failure(|| f(i + k)),
+        ));
+    }
+    ahead.pop_front().flatten().unwrap_or_else(|| f(i))
+}
+
+thread_local! {
+    static FAILURES_UNREPORTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// True while this thread computes something that may not be needed: `die()`
+/// and the panic hooks must then unwind without printing, logging or exiting.
+pub(crate) fn failures_unreported() -> bool {
+    FAILURES_UNREPORTED
+        .try_with(std::cell::Cell::get)
+        .unwrap_or(false)
+}
+
+/// `f()`, or `None` if it dies or panics.
+fn without_reporting_failure<T>(f: impl FnOnce() -> T) -> Option<T> {
+    FAILURES_UNREPORTED.with(|q| q.set(true));
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
+    FAILURES_UNREPORTED.with(|q| q.set(false));
+    result.ok()
 }
 
 #[cfg(test)]
@@ -189,6 +239,22 @@ mod tests {
         assert_eq!(chunk_bounds(uint::MAX, 0, 1), (0, uint::MAX));
         assert_eq!(chunk_bounds(uint::MAX, 1, 2), (uint::MAX / 2, uint::MAX));
         assert_eq!(chunk_bounds(49_995_000, 255, 256).1, 49_995_000);
+    }
+
+    #[test]
+    fn par_ahead_fails_only_where_the_loop_gets() {
+        set_requested_threads(Some(8));
+        let f = |i: usize| if i == 5 { die("five") } else { i * i };
+        let run = |stop: usize| {
+            let mut ahead = std::collections::VecDeque::new();
+            (0..stop)
+                .map(|i| par_ahead(&mut ahead, i, 20, |_| 1_000_000, f))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(run(5), [0, 1, 4, 9, 16]);
+        let payload = std::panic::catch_unwind(|| run(6)).unwrap_err();
+        assert!(payload.downcast_ref::<String>().unwrap().contains("five"));
+        set_requested_threads(None);
     }
 
     #[test]

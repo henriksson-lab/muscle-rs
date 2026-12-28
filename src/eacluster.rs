@@ -130,7 +130,7 @@ where
     let _ = get_requested_thread_count();
     let label = &input_seqs.seqs[seq_index as usize].label;
     let top_seq = |i: usize| &input_seqs.seqs[top_seq_indexes[i] as usize];
-    let mut eas = Vec::new();
+    let mut ahead = std::collections::VecDeque::new();
 
     *best_ea = 0.0;
     let mut best_centroid_index = uint::MAX;
@@ -140,15 +140,13 @@ where
             continue;
         }
         let top_seq_index = top_seq_indexes[top_index];
-        if top_index == eas.len() {
-            par_map_ahead(
-                &mut eas,
-                top_count,
-                |i| byte_seq.len() * top_seq(i).char_vec.len(),
-                |i| align_seq_pair(label, &top_seq(i).label),
-            );
-        }
-        let ea = eas[top_index];
+        let ea = par_ahead(
+            &mut ahead,
+            top_index,
+            top_count,
+            |i| byte_seq.len() * top_seq(i).char_vec.len(),
+            |i| align_seq_pair(label, &top_seq(i).label),
+        );
         if ea > min_ea && ea > *best_ea {
             *best_ea = ea;
             assert!((top_seq_index as usize) < ec.seq_index_to_centroid_index.len());

@@ -1309,6 +1309,9 @@ pub fn set_die_process_exit_enabled(enabled: bool) {
 /// Logs `msg` and aborts the process or panics, depending on entrypoint mode.
 #[track_caller]
 pub fn die(msg: &str) -> ! {
+    if crate::runthreads::failures_unreported() {
+        std::panic::resume_unwind(Box::new(msg.to_string()));
+    }
     let text = log_fatal_context(msg);
     if DIE_PROCESS_EXIT_ENABLED.load(std::sync::atomic::Ordering::SeqCst) {
         eprintln_ignore_errors(&text);
@@ -1347,6 +1350,9 @@ pub fn install_cli_panic_hook() {
     restore_default_sigpipe();
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
+        if crate::runthreads::failures_unreported() {
+            return;
+        }
         if std::env::var_os("RUST_BACKTRACE").is_some() {
             default_hook(info);
         }
@@ -2699,7 +2705,8 @@ fn progress_step_unchecked(i: uint, n: uint, msg: &str) -> Option<String> {
         let mut state = PROGRESS_STATE
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if i == 0 {
+        // Another count means that loops on two threads take turns here.
+        if i == 0 || n != state.count {
             state.desc = msg.to_string();
             state.index = 0;
             state.count = n;
@@ -2707,7 +2714,6 @@ fn progress_step_unchecked(i: uint, n: uint, msg: &str) -> Option<String> {
             state.step_calls = 0;
             state.time_last_output_step = 0;
         }
-        assert_eq!(n, state.count);
         if i >= n && i != uint::MAX {
             if !PROGRESS_STEP_RANGE_WARNING_DONE.swap(true, std::sync::atomic::Ordering::Relaxed) {
                 let _ = warning(&format!("ProgressStep({i},{n})"));

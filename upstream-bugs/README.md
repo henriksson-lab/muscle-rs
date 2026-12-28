@@ -1100,7 +1100,7 @@ first.
   compared with the full column count of the new file, inserts included
   (`make_substmx.cpp`). muscle-rs compares the aligned lengths.
 
-### U236 — `-permute_tree` dies on some trees of 7 or 8 leaves
+### U236 — `-permute_tree` dies on some trees of 7 to 9 leaves
 - `Need at least two nodes`: `DivideTree` with a fraction takes the first of
   several equally good nodes, also if one side is left with a single leaf.
   muscle-rs prefers a node with two leaves on each side.
@@ -1109,3 +1109,33 @@ first.
 - `SumWeights` assert (`profile3.cpp:75`) and `BestMSA != 0`
   (`m3select.cpp:83`); the best score starts at 0. Upstream hides this behind
   U24.
+
+### U238 — UPGMA5 joins clusters that are not the closest
+- `UPGMA5::Run` (`upgma5.cpp`): if the nearest neighbor of a row was one of
+  the two clusters just joined, the row then points to the new cluster but
+  keeps the old distance, which is too small for all linkages but `min`. That
+  pair is then joined too early. With distances AB 1, BC 1.5, CD 2 and all
+  others 10, `-linkage max` gives `(D,(C,(A,B)))` with a branch of length 0
+  instead of `((A,B),(C,D))`. In 60 random matrices the tree was wrong for 24
+  (`biased`, the default) to 42 (`max`), often with negative branch lengths.
+- muscle-rs joins the closest pair in `-upgma5`, `-upgma5_msa` and
+  `-swdistmx`. The aligners keep upstream's guide trees: see D230.
+
+### U239 — `USorter` finds nothing if the best target shares one word
+- `TopWordCount/2 - 1` (`usorter.cpp:111`) wraps to 2^32 - 1 for a count of 1,
+  so `-usorter`, `-uclust`, `-eacluster` and the clustering of `-super4` and
+  `-super5` get no candidates and start a new cluster for a sequence that
+  belongs to an existing one. BB11001 is one of the inputs where this changes
+  the `-super5` alignment.
+
+### U240 — `-muscle3_randomorder` gives added sequences too little weight
+- `Muscle3::RunRO` (`muscle3.cpp`) uses the relative weights 1/k and k, so the
+  new sequence counts 1/(1 + k²) instead of 1/(k + 1).
+
+### U241 — Profile alignment is not optimal if the first profile has one column
+- `NWSmall3` (`nwsmall3.cpp:326`) charges a gap before the first match, and
+  traces back into it, although nothing comes before. W against WFA/VWV gives
+  `-W-` (score -4.3) instead of `W--` (-1.7).
+
+### U242 — `GetProtDistPairFromMFA` passes the length of the first sequence twice
+- `protdistpair.cpp:47`; no command calls it.

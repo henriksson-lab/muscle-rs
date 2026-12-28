@@ -357,5 +357,15 @@ want U235 && { I=ACDEFGHIKLMNPQRSTVWY; i=$(echo $I | tr A-Z a-z); printf ">a\n$I
 want U236 && { echo '(((L4:0.1,L7:0.823):0.1,L6:0.399):0.179,(((L1:0.1,L3:0.657):0.551,(L5:2,L0:0.626):0.0907):0.1,L2:0.403):0.582);' > u236.nwk
                run U236 "$MUSCLE" -permute_tree u236.nwk -prefix u236_; }
 # U237 is hidden behind U24.
+want U238 && { printf 'A\tB\t1\nA\tC\t10\nB\tC\t1.5\nC\tD\t2\nA\tD\t10\nB\tD\t10\n' > u238.tsv
+               run U238 "$MUSCLE" -upgma5 u238.tsv -linkage max -output u238.nwk; tr -d '\n' < u238.nwk | sed 's/^/    /'; echo; }
+want U239 && { printf '>a\nMKWVACD\n>b\nMKWQACF\n>c\nACDW\n>d\nACDY\n' > u239.fa
+               mkdir -p u239; run U239 "$MUSCLE" -eacluster u239.fa -minea .5 -threads 1 -output u239/c@
+               echo "    clusters: $(ls u239 | wc -l) (1 expected)"; }
+want U240 && { run U240 "$MUSCLE" -muscle3 "$DATA/fa/BB11005" -muscle3_randomorder -randseed 2 -output u240.afa
+               "$MUSCLE" -qscore u240.afa -ref "$DATA/ref_alns/BB11005" 2>&1 | grep -a -m1 'Q=' | sed 's/^/    /'; }
+want U241 && { printf '>a\nW\n' > u241a.afa; printf '>b\nWFA\n>c\nVWV\n' > u241b.afa
+               run U241 "$MUSCLE" -profprof3 u241a.afa -input2 u241b.afa -output u241.afa; sed -n 2p u241.afa | sed 's/^/    /'; }
+# U242 is not reachable from the command line.
 echo
 echo "outputs kept in $T"

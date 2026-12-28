@@ -185,12 +185,13 @@ pub fn nw_small3(cm: &mut CacheMem3, prof_a: &Profile3, prof_b: &Profile3) -> (f
             + (u_length_a - 2) as f32 * e
             + prof_a.pps[0].gap_open_score
             + prof_a.pps[u_length_a as usize - 2].gap_close_score;
+        set_bit_tbm(&mut tb, u_length_a, 1, b'D');
     } else {
-        m_curr[1] = score_prof_pos2(&prof_a.pps[u_length_a as usize - 1], &prof_b.pps[0])
-            + prof_a.pps[0].gap_open_score
-            + prof_a.pps[0].gap_close_score;
+        // Nothing comes before this match. Upstream charges a gap here and
+        // traces back into one, so the alignment may not be the best.
+        m_curr[1] = score_prof_pos2(&prof_a.pps[0], &prof_b.pps[0]);
+        set_bit_tbm(&mut tb, 1, 1, b'M');
     }
-    set_bit_tbm(&mut tb, u_length_a, 1, b'D');
 
     d_row[0] = MINUS_INFINITY;
     for j in 1..=u_length_b {

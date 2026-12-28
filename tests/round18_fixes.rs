@@ -46,7 +46,7 @@ fn input_order_holds_for_identical_sequences() {
 #[test]
 fn eacluster_early_stop_is_computed_in_double() {
     // At -minea 0.3 upstream's `BestEA < MinEA - 0.3` is `0 < 1.2e-8`; in f32
-    // it was `0 < 0`. Upstream finds 25 clusters.
+    // it was `0 < 0`. Upstream finds 25 clusters, 24 with U239 fixed.
     let d = case("minea", &[]);
     let fa = format!(
         "{}/tests/data/eacluster_minea03.fa",
@@ -60,7 +60,7 @@ fn eacluster_early_stop_is_computed_in_double() {
         .status
         .success()
     );
-    assert_eq!(std::fs::read_dir(&d).unwrap().count(), 25);
+    assert_eq!(std::fs::read_dir(&d).unwrap().count(), 24);
 }
 
 fn dots(s: &str) -> String {

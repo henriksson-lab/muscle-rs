@@ -239,6 +239,12 @@ intent is clear. The verified upstream bugs, with reproducers, are listed in
 
 **Other differences:**
 
+- Some commands complete normally upstream with a wrong result. The largest
+  differences on ordinary input: `-super5`, `-uclust` and `-eacluster` also
+  find clusters that share only one word with a sequence (U239), `-super5`
+  puts the inserts of added sequences in the right columns (U180), `-mega2` applies the feature weights once
+  (U232), `-upgma5`, `-upgma5_msa` and `-swdistmx` always join the closest
+  clusters (U238), and `-muscle3_randomorder` weights sequences equally (U240).
 - Carriage returns are stripped from labels (upstream keeps `\r` from CRLF
   files in output labels).
 - A NUL byte inside a label is kept and written out (upstream's C strings

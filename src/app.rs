@@ -2800,7 +2800,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
             cli.linkage.as_deref(),
             |u, linkage| {
                 let mut tree = Tree::default();
-                upgma5_run_l75(u, linkage, &mut tree);
+                upgma5_run_closest(u, linkage, &mut tree);
                 tree
             },
         );
@@ -2815,7 +2815,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
             |seqi, seqj, col_count| get_prot_dist_l42(seqi.as_bytes(), seqj.as_bytes(), col_count),
             |u, linkage| {
                 let mut tree = Tree::default();
-                upgma5_run_l75(u, linkage, &mut tree);
+                upgma5_run_closest(u, linkage, &mut tree);
                 tree
             },
         );

@@ -1001,8 +1001,23 @@ replicate upstream bugs; expensive checks go behind the opt-in
   `-m3ensemble` and `-batch`; also `-uclust` and `-transaln`. Results are taken
   in index order, so the output does not depend on `-threads`. The searches
   align the next few candidates ahead and drop those after the accepted one,
-  which costs some CPU time. If several items fail, the error is that of the
-  first one, as in a loop. Still serial: `-bench*`, `-sweep`, `-spatter` and
-  the cluster distances of `-super6` (D190), which draw random numbers.
+  which costs some CPU time. A failure among the dropped ones is ignored. If
+  several items fail, the library reports the first one, as in a loop; the
+  command line reports the one that fails first in time. Still serial:
+  `-bench*`, `-sweep`, `-spatter` and the cluster distances of `-super6`
+  (D190), which draw random numbers.
 - **D229 (round 19). `muscle3_run` finds sequences by its own input**, not by
   the global input, so that several runs can work at once.
+- **D230 (round 20). Only the tree commands join the closest clusters**
+  (U238): `-upgma5`, `-upgma5_msa`, `-swdistmx`. Up to the first wrong join the
+  tree, with the order of its children, is upstream's. The aligners keep
+  upstream's guide trees, because changing them changes the output of `-align`
+  on all bundled files without a clear gain (Q against the references:
+  BB11005 0.568 to 0.547, BB11006 0.562 to 0.576, others equal). Revisit with
+  a larger benchmark, together with D80.
+- **D231 (round 20). `-super5`, `-uclust` and `-eacluster` differ from upstream
+  where the best cluster shares exactly one word** (U239). In 84 random subsets
+  of the bundled families the `-super5` alignment changed for 6; Q rose for one
+  and fell for none.
+- **D232 (round 20). `-masm_train` finds sequences in the Mega file without
+  regard to case**, an exact match first (extends D227/U234).

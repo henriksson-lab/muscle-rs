@@ -57,12 +57,11 @@ where
         .map(|&c| c as byte)
         .collect::<Vec<_>>();
     let lj = seqj.len() as uint;
-    let _ = lj;
     get_prot_dist_seq_pair(
         &seqi,
         li,
         &seqj,
-        li,
+        lj,
         None,
         |seqi, li, seqj, lj| viterbi_fast_mem(seqi, li, seqj, lj),
         |row_x, row_y, col_count| get_prot_dist(row_x, row_y, col_count),
