@@ -495,6 +495,10 @@ pub fn mpc_flat_run<FCalcPosteriors, FCalcGuideTree, FConsistency, FProgressiveA
 
     if dupe_count > 0 {
         mpc_flat_insert_dupes(mpc, &rep_seq_label_to_dupe_labels);
+        // Upstream leaves each duplicate next to its representative.
+        if input_order {
+            sort_rows_like(mpc.msa.as_mut().unwrap(), original_input_seqs);
+        }
     }
 }
 

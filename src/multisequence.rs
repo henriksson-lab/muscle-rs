@@ -299,9 +299,17 @@ pub fn set_input_order_enabled(enabled: bool) {
 /// `input`, for commands that join several alignments. Upstream orders only
 /// the rows within each of them.
 pub fn apply_input_order(msa: &mut MultiSequence, input: &MultiSequence) {
-    if !INPUT_ORDER.load(std::sync::atomic::Ordering::SeqCst) {
-        return;
+    // As upstream, "not used" for a single sequence.
+    if msa.seqs.len() > 1 {
+        set_cmd_opt_used("input_order");
     }
+    if INPUT_ORDER.load(std::sync::atomic::Ordering::SeqCst) {
+        sort_rows_like(msa, input);
+    }
+}
+
+/// Puts the rows of `msa` in the order in which their labels occur in `input`.
+pub fn sort_rows_like(msa: &mut MultiSequence, input: &MultiSequence) {
     let rank: std::collections::HashMap<&str, usize> = input
         .seqs
         .iter()

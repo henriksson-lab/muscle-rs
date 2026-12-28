@@ -1011,7 +1011,7 @@ pub fn read_line_stdio_file_l650(f: &mut std::fs::File) -> Option<String> {
 /// Renames `file_name_from` to `file_name_to`, panicking on failure.
 #[track_caller]
 pub fn rename_stdio_file(file_name_from: &str, file_name_to: &str) {
-    std::fs::rename(file_name_from, file_name_to).unwrap_or_else(|e| {
+    std::fs::rename(os_path(file_name_from), os_path(file_name_to)).unwrap_or_else(|e| {
         die(&format!(
             "RenameStdioFile({file_name_from},{file_name_to}) failed, errno={e}"
         ))
@@ -1087,7 +1087,7 @@ pub fn move_stdio_file(file_name1: &str, file_name2: &str) {
 /// Deletes `file_name`.
 #[track_caller]
 pub fn delete_stdio_file(file_name: &str) {
-    std::fs::remove_file(file_name)
+    std::fs::remove_file(os_path(file_name))
         .unwrap_or_else(|e| die(&format!("remove({file_name}) failed, errno={e}")));
 }
 

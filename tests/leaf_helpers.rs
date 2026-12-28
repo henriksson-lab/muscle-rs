@@ -9096,7 +9096,7 @@ fn multi_sequence_string_and_length_helpers_match_cpp_logic() {
             .iter()
             .map(|seq| seq.label.as_str())
             .collect::<Vec<_>>(),
-        vec!["a", "c", "b", "d"]
+        vec!["a", "b", "c", "d"]
     );
 
     let mut run_single_input = MultiSequence::default();

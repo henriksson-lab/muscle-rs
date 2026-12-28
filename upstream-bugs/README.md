@@ -997,6 +997,7 @@ first.
 
 ### U217 — `-input_order` is ignored for most of the output of `-super4`, `-super6`, `-super7`
 - Only the rows within each cluster or shrub are ordered, without a warning.
+- `-align -input_order` puts identical sequences next to the first of them.
 - muscle-rs orders the whole alignment.
 
 ### U218 — k-mer counting errors in `-muscle3`

@@ -267,7 +267,7 @@ pub fn cmd_newbench_pfamgroups(
     dirize(&mut out_dir_fa_s);
     dirize(&mut out_dir_tsv_s);
     for dir in [&out_dir_fa_s, &out_dir_tsv_s] {
-        if let Err(e) = std::fs::create_dir_all(dir) {
+        if let Err(e) = std::fs::create_dir_all(os_path(dir)) {
             die(&format!("Cannot create directory {dir}: {e}"));
         }
     }

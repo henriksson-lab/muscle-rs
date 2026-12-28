@@ -970,7 +970,8 @@ replicate upstream bugs; expensive checks go behind the opt-in
   `-hmmout` includes `-s_is` etc. `-build_guide_tree`, empty upstream, dies.
   Not changed: `-cmp_ref_msas -max_gap_fract` has no effect.
 - **D220 (round 17). Scoring fixes** (U219, U220, U222). `-efastats -ref` skips
-  lower-case columns, and TC skips columns with a single letter. TC of
+  lower-case columns (and so, like the other scoring commands, dies on a
+  column with mixed case or a reference without upper-case columns), and TC skips columns with a single letter. TC of
   ordinary references with three or more sequences is unchanged.
 - **D221 (round 17). `-uclustpd`, `-uclustpd2` and `-super6` compute the
   distances of one search in parallel** when the sequences are long enough to
