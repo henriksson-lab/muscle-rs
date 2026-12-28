@@ -1488,7 +1488,8 @@ pub fn get_phys_mem_bytes_l990() -> f64 {
 fn get_page_size_bytes() -> f64 {
     #[cfg(any(target_os = "linux", target_os = "android"))]
     {
-        const SC_PAGESIZE: i32 = 30;
+        // bionic numbers its sysconf names differently from glibc and musl.
+        const SC_PAGESIZE: i32 = if cfg!(target_os = "android") { 39 } else { 30 };
         unsafe extern "C" {
             fn sysconf(name: i32) -> isize;
         }
@@ -2511,6 +2512,15 @@ pub fn progress_callback(i: uint, n: uint) -> String {
     if get_quiet() {
         return String::new();
     }
+    // Call the callback with no lock held: it may use the progress functions.
+    let callback = *PROGRESS_CALLBACK_STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let first_text = if i == 0 {
+        callback().to_string()
+    } else {
+        String::new()
+    };
     let mut needs_initial_newline = false;
     {
         let mut state = PROGRESS_STATE
@@ -2519,10 +2529,7 @@ pub fn progress_callback(i: uint, n: uint) -> String {
         if i == 0 {
             state.index = 0;
             state.count = n;
-            state.desc = (*PROGRESS_CALLBACK_STATE
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner))()
-            .to_string();
+            state.desc = first_text;
             state.counts_interval = 1;
             state.step_calls = 0;
             state.time_last_output_step = 0;
@@ -2546,9 +2553,7 @@ pub fn progress_callback(i: uint, n: uint) -> String {
     } else {
         pct_str((i + 1) as f64, n as f64)
     };
-    let pcb_text = (*PROGRESS_CALLBACK_STATE
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner))();
+    let pcb_text = callback();
     let out = format!(" {} {}", pct, pcb_text);
     let _ = progress(&format!(" {pct}"));
     let _ = progress(&format!(" {pcb_text}\r"));

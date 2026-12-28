@@ -11,8 +11,13 @@ unsafe extern "C" {
 /// Attempts to reserve `n` bytes and reports whether the allocation
 /// succeeded.
 #[track_caller]
-pub fn test_l3(n: usize) -> String {
-    let p = unsafe { malloc(n) };
+pub fn test_l3(n: uint64) -> String {
+    // black_box: the optimiser may otherwise drop the unused malloc/free pair
+    // and report success. Sizes beyond the address space cannot succeed.
+    let p = match usize::try_from(n) {
+        Ok(size) => std::hint::black_box(unsafe { malloc(size) }),
+        Err(_) => std::ptr::null_mut(),
+    };
     let ok = !p.is_null();
     let out = format!(
         "{:>10.10}  {}\n",
@@ -34,7 +39,7 @@ pub fn cmd_test_malloc() -> String {
     out.push_str(&test_l3(18_398_178_000));
     let mut n = (uint64::from(uint::MAX) + 1) / 2;
     for _ in 0..8 {
-        out.push_str(&test_l3(n as usize));
+        out.push_str(&test_l3(n));
         n *= 2;
     }
     out

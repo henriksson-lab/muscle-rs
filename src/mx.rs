@@ -194,9 +194,17 @@ impl CppMxBaseVirtual for CppMxRaw {
             ));
         }
 
-        let row_bytes = std::mem::size_of::<*mut byte>() * row_count as usize;
-        let data_bytes = self.type_size as usize * row_count as usize * col_count as usize;
-        let mut buffer = myalloc_(1, row_bytes.wrapping_add(data_bytes));
+        // data_bytes fits in 32 bits (checked above), but the row pointers can
+        // push the total past usize on a 32-bit target.
+        let sizes = std::mem::size_of::<*mut byte>()
+            .checked_mul(row_count as usize)
+            .and_then(|rows| Some((rows, rows.checked_add(data_bytes as usize)?)));
+        let Some((row_bytes, total_bytes)) = sizes else {
+            die(&format!(
+                "Mx::AllocData Rows={row_count}, Cols={col_count}, too big"
+            ));
+        };
+        let mut buffer = myalloc_(1, total_bytes);
         let base = unsafe { buffer.as_mut_ptr().add(row_bytes) };
         for i in 0..row_count as usize {
             let row_ptr = unsafe { base.add(i * col_count as usize * self.type_size as usize) };

@@ -331,6 +331,12 @@ pub fn mpc_flat_calc_posteriors(mpc: &mut MPCFlat) {
     // Workers report panics like the calling thread (library API).
     let panics_quiet = crate::api::panics_quiet();
     std::thread::scope(|scope| {
+        // Own both channel ends here: if this closure unwinds (a thread fails
+        // to spawn, a bad index below), dropping `rx` makes the workers'
+        // `send` fail. Otherwise they would block on the full channel while
+        // the scope waits for them forever.
+        let rx = rx;
+        let tx = tx;
         let mut handles = Vec::with_capacity(thread_count as usize);
         for thread_index in 0..thread_count {
             let (start, end) = chunk_bounds(pair_count, thread_index, thread_count);

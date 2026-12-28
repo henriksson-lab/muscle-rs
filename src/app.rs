@@ -1015,6 +1015,11 @@ pub fn main() {
 /// process (`std::process::exit`). Calls are serialized with the library
 /// builder, and C++ process-start state (rand seeds, option globals) is
 /// restored before each call.
+///
+/// Tree walks recurse once per nesting level: the command-line binary runs
+/// this on a thread with a 1 GiB stack. Do the same if the input may hold
+/// very deep trees (tens of thousands of levels); an overflowing stack aborts
+/// the process.
 #[track_caller]
 pub fn main_with_args(raw_args: Vec<String>) {
     // Serialize with the library builder: both drive the same C++-style
