@@ -37,7 +37,9 @@ pub fn cmd_efastats(
     let mut qs_vec = Vec::<f64>::new();
     let mut tcs = Vec::<f64>::new();
     if let Some(ref_file_name) = ref_file_name {
-        let ref_msa = msa_from_fasta_file_l95(ref_file_name);
+        // Lower-case columns are not scored, as in -qscore. Upstream loads the
+        // reference in upper case here and scores them all.
+        let ref_msa = msa_from_fasta_file_preserve_case(ref_file_name);
         (qs_vec, tcs) = cmp_ref(&e, &ref_msa, max_gap_fract);
     }
 

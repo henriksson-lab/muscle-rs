@@ -2683,7 +2683,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
                             max_pd,
                             None,
                             |uc, seq_index, centroids| {
-                                u_clust_pd_search(
+                                u_clust_pd_search_parallel(
                                     uc,
                                     seq_index,
                                     centroids,

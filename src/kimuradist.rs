@@ -23,6 +23,8 @@ pub fn get_kimura_dist(fract_id: f32) -> f32 {
     if p < 0.75 {
         return -(1.0 - p - (p * p) / 5.0).ln();
     }
+    // C++ compares and scales in double; f32 gives other results at p = 0.93.
+    let p = f64::from(p);
     if p > 0.93 {
         return 10.0;
     }

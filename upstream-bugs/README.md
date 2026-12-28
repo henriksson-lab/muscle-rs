@@ -1004,3 +1004,25 @@ first.
   `kmerdist66.cpp`): a 261-residue homopolymer has no k-mers. `KmerDist33`
   uses the loop limit for 6-mers and skips the last three 3-mers.
 - muscle-rs uses 32-bit counts and all 3-mers (`-kmerdist 33`).
+
+### U219 — `-efastats -ref` scores lower-case reference columns
+- `cmd_efastats` (`efastats.cpp:40`) loads the reference with `FromFASTAFile`,
+  which makes it upper case, so unaligned regions count as core columns. For
+  the bundled `ref_alns/BB11007` it reports Q 0.683, TC 0.467 where
+  `-qscore_efa` reports Q 0.841, TC 0.697 for the same ensemble.
+- muscle-rs keeps the case, as the other scoring commands do.
+
+### U220 — TC counts reference columns with a single letter as correct
+- `QScorer::DoRefCol` compares 0 correct pairs with 0 possible pairs. Two
+  alignments that share no aligned pair get `-qscore2` TC 0.667, `-qscore` 0.
+  Affects `-qscore2`, `-qscoredir`, `-qscore_efa`, `-efastats` and `-disperse`
+  mainly for two sequences. muscle-rs leaves such columns out, as `-qscore`.
+
+### U221 — `-align -stratified -replicates 1` writes one plain alignment
+- The help says "total is 4 x N", and 2 gives 8. `align.cpp:114` tests
+  `RepCount == 1` before the multiplication. muscle-rs writes 4 replicates.
+
+### U222 — `-msastats` counts columns just above the gap limit
+- The gap percentage is truncated to an integer before the comparison: 50.5%
+  counts as "Cols with <50.0% gaps", but `-strip_gappy_cols` removes it.
+- muscle-rs compares the fraction.

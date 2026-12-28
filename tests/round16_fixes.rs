@@ -342,7 +342,8 @@ fn sw_scores_rna_as_dna() {
         let log = std::fs::read_to_string(c.0.join("l")).unwrap();
         let from = log.find("avg length").unwrap();
         let to = log.find("Finished").or(log.find("Elapsed")).unwrap_or(log.len());
-        log[from..to].to_string()
+        // Progress lines show the memory in use.
+        log[from..to].lines().filter(|l| !l.contains("Mb ")).collect::<Vec<_>>().join("\n")
     };
     assert!(out("d").len() > 100);
     assert_eq!(out("d"), out("r").replace('U', "T"));

@@ -182,3 +182,74 @@ fn kmer_counts_do_not_wrap() {
     assert_eq!(muscle_rs::kmer_dist66_count_kmers(&seq).iter().max(), Some(&256));
     assert_eq!(muscle_rs::kmer_dist33_count_kmers(&seq).iter().max(), Some(&259));
 }
+
+#[test]
+fn kimura_distance_at_93_percent_uses_double_precision() {
+    // C++: (float) 1 - 0.07f is just above 0.93 in double, so the cap applies.
+    for (same, len) in [(7, 100), (14, 200), (21, 300)] {
+        let fract_id = (f64::from(same) / f64::from(len)) as f32;
+        assert_eq!(muscle_rs::get_kimura_dist(fract_id), 10.0, "{same}/{len}");
+    }
+    assert_eq!(muscle_rs::get_kimura_dist(0.08), 7.19);
+}
+
+#[test]
+fn efastats_ref_ignores_lower_case_columns() {
+    // The lower-case half of the reference disagrees with the alignment.
+    let d = case("efaref", &[
+        ("e", b"<x\n>a\nMKVLAG--\n>b\nMKVL--AG\n<y\n>a\nMKVLAG--\n>b\nMKVL--AG\n"),
+        ("r", b">a\nMKVLag\n>b\nMKVLag\n"),
+    ]);
+    assert!(run(&d, "-qscore_efa e -ref r -output q").status.success());
+    assert!(run(&d, "-efastats e -ref r -log l").status.success());
+    let log = text(&d, "l");
+    let row = log.lines().find(|l| l.trim_end().ends_with(" x")).unwrap();
+    let f: Vec<&str> = row.split_whitespace().rev().collect();
+    assert_eq!((f[1].parse::<f64>().unwrap(), f[2].parse::<f64>().unwrap()), (1.0, 1.0), "{row}");
+}
+
+#[test]
+fn tc_ignores_columns_with_a_single_letter() {
+    let d = case("tc1", &[
+        ("t", b">a\nMKVL--\n>b\n--VLAG\n"),
+        ("r", b">a\nMKVL--\n>b\nAGVL--\n"),
+        ("s", b">a\nMKVLA\n>b\nMK--A\n"),
+        ("u", b">a\nMKVLA-\n>b\nMK---A\n"),
+    ]);
+    let o = run(&d, "-qscore2 u -ref s");
+    let all = format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+    // Pairs M, K right and A wrong; V and L have no partner.
+    assert!(all.contains("Q=0.6667, TC=0.6667"), "{all}");
+}
+
+#[test]
+fn stratified_with_one_replicate_is_an_ensemble() {
+    let fa = three_families();
+    let d = case("strat1", &[("f", fa.as_bytes())]);
+    assert!(run(&d, "-align f -stratified -replicates 1 -output o").status.success());
+    assert_eq!(text(&d, "o").lines().filter(|l| l.starts_with('<')).count(), 4);
+}
+
+#[test]
+fn uclustpd_threads_do_not_change_long_sequence_clusters() {
+    // Long enough for the distances of one search to run on several threads;
+    // two seeds at most, so the batches of seeds are the same.
+    let long = "MKVLAAGIVWLLCGSTHDEFRNPQYWMKTAYIAKQRQ".repeat(20);
+    let other = "GGHHWWPPSSTTNNQQDDEEKKRRMMLLIIVVFFYYC".repeat(20);
+    let mut fa = String::new();
+    for i in 0..4 {
+        fa += &format!(">x{i}\n{}\n>y{i}\n{}\n", &long[i..], &other[i..]);
+    }
+    let d = case("uclustpd", &[("f", fa.as_bytes())]);
+    for t in [1, 8] {
+        let o = run(&d, &format!("-uclustpd f -maxpd 0.5 -threads {t} -tsvout o{t}"));
+        assert!(o.status.success());
+    }
+    let sorted = |f: &str| {
+        let mut v: Vec<String> = text(&d, f).lines().map(String::from).collect();
+        v.sort();
+        v
+    };
+    assert_eq!(sorted("o1"), sorted("o8"));
+    assert_eq!(sorted("o1").iter().filter(|l| l.starts_with("0\t")).count(), 4);
+}

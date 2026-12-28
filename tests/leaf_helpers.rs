@@ -8762,7 +8762,7 @@ fn multi_sequence_string_and_length_helpers_match_cpp_logic() {
         b">pd_a\nEFKLEF\n>pd_b\nEFKLEQ\n>pd_c\nPQRSWY\n",
     )
     .unwrap();
-    let mut cmd_uclustpd_calls = Vec::new();
+    let cmd_uclustpd_calls = std::sync::Mutex::new(Vec::new());
     let (cmd_ud, cmd_ud_log, cmd_ud_stats) = cmd_uclustpd(
         uclustpd_in.to_str().unwrap(),
         uclustpd_out.to_str().unwrap(),
@@ -8771,7 +8771,7 @@ fn multi_sequence_string_and_length_helpers_match_cpp_logic() {
         |uc, seq_indexi, seq_indexj| {
             let labeli = u_clust_pd_get_label(uc, seq_indexi);
             let labelj = u_clust_pd_get_label(uc, seq_indexj);
-            cmd_uclustpd_calls.push((labeli.clone(), labelj.clone()));
+            cmd_uclustpd_calls.lock().unwrap().push((labeli.clone(), labelj.clone()));
             if (labeli == "pd_b" && labelj == "pd_a") || (labeli == "pd_a" && labelj == "pd_b") {
                 0.25
             } else {
@@ -8787,7 +8787,7 @@ fn multi_sequence_string_and_length_helpers_match_cpp_logic() {
         std::fs::read_to_string(&uclustpd_out).unwrap(),
         "0\tpd_a\n0\tpd_b\n1\tpd_c\n"
     );
-    assert!(cmd_uclustpd_calls.contains(&("pd_b".to_string(), "pd_a".to_string())));
+    assert!(cmd_uclustpd_calls.lock().unwrap().contains(&("pd_b".to_string(), "pd_a".to_string())));
     std::fs::remove_file(&uclustpd_in).unwrap();
     std::fs::remove_file(&uclustpd_out).unwrap();
 
@@ -8810,7 +8810,7 @@ fn multi_sequence_string_and_length_helpers_match_cpp_logic() {
         b">p2_a\nEFKLEF\n>p2_b\nEFKLEQ\n>p2_c\nPQRSWY\n",
     )
     .unwrap();
-    let mut cmd_uclustpd2_calls = Vec::new();
+    let cmd_uclustpd2_calls = std::sync::Mutex::new(Vec::new());
     let (cmd_ud2, selected, reordered, run_log1, stats1, run_log2, stats2) = cmd_uclustpd2(
         uclustpd2_in.to_str().unwrap(),
         uclustpd2_out1.to_str().unwrap(),
@@ -8821,7 +8821,7 @@ fn multi_sequence_string_and_length_helpers_match_cpp_logic() {
         |uc, seq_indexi, seq_indexj| {
             let labeli = u_clust_pd_get_label(uc, seq_indexi);
             let labelj = u_clust_pd_get_label(uc, seq_indexj);
-            cmd_uclustpd2_calls.push((labeli.clone(), labelj.clone()));
+            cmd_uclustpd2_calls.lock().unwrap().push((labeli.clone(), labelj.clone()));
             if (labeli == "p2_b" && labelj == "p2_a") || (labeli == "p2_a" && labelj == "p2_b") {
                 0.25
             } else {
@@ -8849,7 +8849,7 @@ fn multi_sequence_string_and_length_helpers_match_cpp_logic() {
         std::fs::read_to_string(&uclustpd2_centroids).unwrap(),
         ">p2_a\nEFKLEF\n>p2_c\nPQRSWY\n"
     );
-    assert!(cmd_uclustpd2_calls.contains(&("p2_b".to_string(), "p2_a".to_string())));
+    assert!(cmd_uclustpd2_calls.lock().unwrap().contains(&("p2_b".to_string(), "p2_a".to_string())));
     std::fs::remove_file(&uclustpd2_in).unwrap();
     std::fs::remove_file(&uclustpd2_out1).unwrap();
     std::fs::remove_file(&uclustpd2_out2).unwrap();

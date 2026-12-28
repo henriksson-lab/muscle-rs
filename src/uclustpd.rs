@@ -136,6 +136,72 @@ where
     (best_centroid_index, best_dist)
 }
 
+/// `u_clust_pd_search` with the distances computed on up to `uc.thread_count`
+/// threads. The result does not depend on the number of threads.
+#[track_caller]
+pub fn u_clust_pd_search_parallel<F>(
+    uc: &UClustPD,
+    seq_index: uint,
+    centroids: &[uint],
+    get_prot_dist_pair: F,
+) -> (uint, f64)
+where
+    F: Fn(uint, uint) -> f64 + Sync,
+{
+    let input = uc.input_seqs.as_ref().expect("UClustPD input seqs not set");
+    let seq_len = |i: uint| input.seqs[i as usize].char_vec.len();
+    let centroid_seq_index = |c: &uint| uc.centroid_seq_indexes[*c as usize];
+    // Starting a thread takes some 20 us, a cell about 30 ns with the distance
+    // calculation; give each thread at least several times its cost.
+    const MIN_CELLS_PER_THREAD: usize = 5_000;
+    let cells: usize = centroids
+        .iter()
+        .map(|c| seq_len(centroid_seq_index(c)))
+        .sum::<usize>()
+        .saturating_mul(seq_len(seq_index));
+    let thread_count = (uc.thread_count as usize)
+        .min(centroids.len())
+        .min(cells / MIN_CELLS_PER_THREAD);
+    if thread_count < 2 {
+        return u_clust_pd_search(uc, seq_index, centroids, get_prot_dist_pair);
+    }
+
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    // Workers report panics like the calling thread (library API).
+    let panics_quiet = crate::api::panics_quiet();
+    let work = || {
+        let mut dists = Vec::new();
+        loop {
+            let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let Some(c) = centroids.get(i) else {
+                return dists;
+            };
+            let j = centroid_seq_index(c);
+            dists.push((j, get_prot_dist_pair(seq_index, j)));
+        }
+    };
+    let mut dists = std::collections::HashMap::new();
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = (1..thread_count)
+            .map(|_| {
+                scope.spawn(|| {
+                    crate::api::set_panics_quiet(panics_quiet);
+                    work()
+                })
+            })
+            .collect();
+        dists.extend(work());
+        for handle in handles {
+            dists.extend(
+                handle
+                    .join()
+                    .unwrap_or_else(|payload| std::panic::resume_unwind(payload)),
+            );
+        }
+    });
+    u_clust_pd_search(uc, seq_index, centroids, |_, j| dists[&j])
+}
+
 /// Write the centroid sequences of this UClustPD run to a FASTA file.
 #[track_caller]
 pub fn u_clust_pd_centroids_to_fasta(uc: &UClustPD, file_name: &str) {
@@ -474,10 +540,10 @@ pub fn cmd_uclustpd<FGetProtDistPair>(
     tsv_out_file_name: &str,
     max_pd: f64,
     thread_count: Option<uint>,
-    mut get_prot_dist_pair: FGetProtDistPair,
+    get_prot_dist_pair: FGetProtDistPair,
 ) -> (UClustPD, String, String)
 where
-    FGetProtDistPair: FnMut(&UClustPD, uint, uint) -> f64,
+    FGetProtDistPair: Fn(&UClustPD, uint, uint) -> f64 + Sync,
 {
     let mut input = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut input, input_file_name, true);
@@ -513,7 +579,7 @@ where
         max_pd,
         thread_count,
         |uc, seq_index, centroids| {
-            u_clust_pd_search(uc, seq_index, centroids, |seq_indexi, seq_indexj| {
+            u_clust_pd_search_parallel(uc, seq_index, centroids, |seq_indexi, seq_indexj| {
                 get_prot_dist_pair(uc, seq_indexi, seq_indexj)
             })
         },

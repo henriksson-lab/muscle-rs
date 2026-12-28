@@ -160,7 +160,8 @@ where
     }
 
     let mut output_file_names = Vec::new();
-    if rep_count == 1 {
+    // `-stratified -replicates 1` is 4 replicates; upstream writes one.
+    if rep_count == 1 && !stratified {
         let perturb_seed = perturb_seed.unwrap_or(0);
         let tp = tree_perm.unwrap_or(TREEPERM::TP_None);
         if tp == TREEPERM::TP_All {

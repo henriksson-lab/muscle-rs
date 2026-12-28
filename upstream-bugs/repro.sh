@@ -301,5 +301,19 @@ want U216 && { "$MUSCLE" -super5 "$DATA/fa/BB11001" -hmmout u216_a.hmm -output u
                cmp -s u216_a.hmm u216_b.hmm && echo "    same -hmmout file with and without -m_is .06"; }
 want U217 && { run U217 "$MUSCLE" -super4 "$DATA/fa/BB11005" -input_order -output u217.afa -threads 1
                [ "$(grep '>' u217.afa)" = "$(grep '>' "$DATA/fa/BB11005")" ] || echo "    rows are not in input order"; }
+want U219 && { "$MUSCLE" -align "$DATA/fa/BB11007" -stratified -output u219.efa >/dev/null 2>&1
+               run U219 "$MUSCLE" -efastats u219.efa -ref "$DATA/ref_alns/BB11007" -log u219.log
+               grep -a 'none.0' u219.log | head -1 | sed 's/^/    /'
+               run U219b "$MUSCLE" -qscore_efa u219.efa -ref "$DATA/ref_alns/BB11007" -output u219.tsv
+               head -1 u219.tsv | sed 's/^/    /'; }
+want U220 && { printf '>a\nMKVL--\n>b\n--VLAG\n' > u220r.fa; printf '>a\nMKVL----\n>b\n----VLAG\n' > u220t.fa
+               for c in qscore2 qscore; do run U220_$c "$MUSCLE" -$c u220t.fa -ref u220r.fa
+                 cat U220_$c.plain.out U220_$c.plain.err | grep -a -m1 'Q=' | sed 's/^/    /'; done; }
+want U221 && { run U221 "$MUSCLE" -align "$DATA/fa/BB11001" -stratified -replicates 1 -output u221.efa
+               echo "    replicates: $(grep -c '^<' u221.efa)"; }
+want U222 && { python3 -c "
+for i in range(200): print('>s%d\n%s' % (i, 'M' + ('-' if i < 101 else 'K')))" > u222.afa
+               run U222 "$MUSCLE" -msastats u222.afa
+               grep -a 'Cols with <' U222.plain.err | tail -1 | sed 's/^/    /'; }
 echo
 echo "outputs kept in $T"

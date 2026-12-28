@@ -414,7 +414,9 @@ pub fn q_scorer_do_ref_col(qs: &mut QScorer, k: uint) {
     qs.total_pairs += ungapped_pair_count;
 
     assert!(ungapped_pair_count >= correct_pairs_col);
-    if ungapped_pair_count == correct_pairs_col {
+    // A column with a single letter has no pair to get right. Upstream counts it
+    // as correct; -qscore leaves it out.
+    if ungapped_pair_count > 0 && ungapped_pair_count == correct_pairs_col {
         qs.correct_cols += 1;
     }
 }
@@ -501,11 +503,8 @@ pub fn q_scorer_run_l346(
     // A reference without an aligned pair scores 0, as in -qscore. Upstream
     // divides by zero, which makes every average over it NaN.
     qs.q = (qs.correct_pairs as f32) / (qs.total_pairs.max(1) as f32);
-    qs.tc = if qs.total_pairs == 0 {
-        0.0
-    } else {
-        (qs.correct_cols as f32) / (qs.ref_aligned_col_count as f32)
-    };
+    let paired_cols = qs.ref_ungapped_counts.iter().filter(|&&n| n > 1).count();
+    qs.tc = (qs.correct_cols as f32) / (paired_cols.max(1) as f32);
     true
 }
 

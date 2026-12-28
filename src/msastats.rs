@@ -30,8 +30,9 @@ pub fn cmd_msastats(msa_file_name: &str, max_gap_fract: Option<f64>) -> String {
     let mut gap_pcts = Vec::<uint>::new();
     let mut gap0 = 0_u32;
     let mut gap_ok = 0_u32;
+    let max_gap_fract_or_default = max_gap_fract.unwrap_or(0.5);
     // C++ keeps this as a float: `(float) (opt(max_gap_fract)*100)`.
-    let max_gap_pct = f64::from((max_gap_fract.unwrap_or(0.5) * 100.0) as f32);
+    let max_gap_pct = f64::from((max_gap_fract_or_default * 100.0) as f32);
     let mut lower_col_count = 0_u32;
     let mut upper_col_count = 0_u32;
     let mut mixed_col_count = 0_u32;
@@ -52,7 +53,8 @@ pub fn cmd_msastats(msa_file_name: &str, max_gap_fract: Option<f64>) -> String {
         if ng == 0 {
             gap0 += 1;
         }
-        if f64::from(gap_pct) <= max_gap_pct {
+        // As -strip_gappy_cols; upstream compares the truncated percentage.
+        if f64::from(ng) / f64::from(seq_count) <= max_gap_fract_or_default {
             gap_ok += 1;
         }
         gap_pcts.push(gap_pct);

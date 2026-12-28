@@ -82,7 +82,7 @@ pub fn cmd_uclustpd2<FGetProtDistPair, FSearchAll>(
     centroids_file_name: &str,
     max_pd: f64,
     thread_count: Option<uint>,
-    mut get_prot_dist_pair: FGetProtDistPair,
+    get_prot_dist_pair: FGetProtDistPair,
     mut search_all: FSearchAll,
 ) -> (
     UClustPD,
@@ -94,7 +94,7 @@ pub fn cmd_uclustpd2<FGetProtDistPair, FSearchAll>(
     String,
 )
 where
-    FGetProtDistPair: FnMut(&UClustPD, uint, uint) -> f64,
+    FGetProtDistPair: Fn(&UClustPD, uint, uint) -> f64 + Sync,
     FSearchAll: FnMut(&UClustPD, uint) -> uint,
 {
     let mut input = MultiSequence::default();
@@ -126,7 +126,7 @@ where
         max_pd,
         thread_count,
         |uc, seq_index, centroids| {
-            u_clust_pd_search(uc, seq_index, centroids, |seq_indexi, seq_indexj| {
+            u_clust_pd_search_parallel(uc, seq_index, centroids, |seq_indexi, seq_indexj| {
                 get_prot_dist_pair(uc, seq_indexi, seq_indexj)
             })
         },
@@ -160,7 +160,7 @@ where
         max_pd,
         thread_count,
         |uc, seq_index, centroids| {
-            u_clust_pd_search(uc, seq_index, centroids, |seq_indexi, seq_indexj| {
+            u_clust_pd_search_parallel(uc, seq_index, centroids, |seq_indexi, seq_indexj| {
                 get_prot_dist_pair(uc, seq_indexi, seq_indexj)
             })
         },
