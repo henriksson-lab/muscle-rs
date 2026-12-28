@@ -10,12 +10,29 @@ pub fn cmd_m3ensemble(
     output_file_name: &str,
     replicates: Option<uint>,
 ) -> String {
+    // C++ sets opt_quiet = true.
+    with_quiet(true, || {
+        cmd_m3ensemble_quiet(input_file_name, output_file_name, replicates)
+    })
+}
+
+#[track_caller]
+fn cmd_m3ensemble_quiet(
+    input_file_name: &str,
+    output_file_name: &str,
+    replicates: Option<uint>,
+) -> String {
     assert!(!output_file_name.is_empty());
     let mut input_seqs = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut input_seqs, input_file_name, true);
     // Upstream asserts (Sequence::GetChar) on a sequence with no letters,
     // e.g. a header-only record; die like -align.
     die_on_empty_seq(&input_seqs);
+    // As -muscle3 (M3AlnParams::SetFromCmdLine): these parameters are for
+    // amino acids. Upstream scores nucleotides as amino acids here.
+    if multi_sequence_is_mostly_nucleo(&input_seqs) {
+        myassertfail("!IsNucleo", "m3alnparams.cpp", 141);
+    }
     set_global_input_ms(&input_seqs);
 
     let replicates = replicates.unwrap_or(16);
@@ -44,7 +61,7 @@ pub fn cmd_m3ensemble(
             kmer_dist: "66".to_string(),
             ..M3AlnParams::default()
         };
-        m3_aln_params_set_blosum(
+        let _ = m3_aln_params_set_blosum_with_log(
             &mut ap,
             pct_id,
             param_group,
@@ -54,6 +71,7 @@ pub fn cmd_m3ensemble(
             delta,
             delta,
             delta,
+            true,
         );
         ap.linkage = "min".to_string();
         ap.tree_iters = 1;

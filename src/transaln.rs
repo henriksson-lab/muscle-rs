@@ -735,7 +735,7 @@ pub fn cmd_transaln<FAlignPairFlat>(
     mut align_pair_flat: FAlignPairFlat,
 ) -> (TransAln, MultiSequence)
 where
-    FAlignPairFlat: FnMut(&str, &str, &mut String),
+    FAlignPairFlat: FnMut(&str, &str, &mut String) -> f32,
 {
     let mut input_seqs = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut input_seqs, input_file_name, false);
@@ -807,16 +807,23 @@ where
     let mut pw_paths = Vec::new();
     let mut fresh_index_to_msa_index = Vec::new();
     for input_seq_index in 0..input_seq_count {
-        let ref_seq_index = input_seq_index % ref_seq_count;
-        fresh_index_to_msa_index.push(ref_seq_index);
-
-        let mut pw_path = String::new();
-        align_pair_flat(
-            &fresh_key(input_seq_index),
-            &ref_key(ref_seq_index),
-            &mut pw_path,
-        );
-        pw_paths.push(pw_path);
+        // Use the most similar reference row (the first, for a tie). Upstream
+        // takes row `input_seq_index % ref_seq_count`, whatever it is.
+        let _ = progress_step(input_seq_index, input_seq_count, "Aligning to reference");
+        let mut best = (f32::NEG_INFINITY, 0, String::new());
+        for ref_seq_index in 0..ref_seq_count {
+            let mut pw_path = String::new();
+            let ea = align_pair_flat(
+                &fresh_key(input_seq_index),
+                &ref_key(ref_seq_index),
+                &mut pw_path,
+            );
+            if ea > best.0 || ref_seq_index == 0 {
+                best = (ea, ref_seq_index, pw_path);
+            }
+        }
+        fresh_index_to_msa_index.push(best.1);
+        pw_paths.push(best.2);
     }
 
     // The reference keeps its `.` gaps in the output rows, as in

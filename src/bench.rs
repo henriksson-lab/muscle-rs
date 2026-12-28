@@ -140,7 +140,9 @@ pub fn bench_from_sample(bench: &mut Bench, b: &Bench, pct: uint) {
     }
     assert!(n <= msa_count);
     let mut order = Vec::new();
-    for i in 0..n {
+    // Upstream shuffles only the first n indexes, which always gives the first
+    // n sets.
+    for i in 0..msa_count {
         order.push(i);
     }
     shuffle(&mut order);

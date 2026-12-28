@@ -363,7 +363,8 @@ clear.
 - `muscle -m3ensemble fa/BB11001 -output o.efa`
 - Result: `SetSubstMx_Letter_Blosum(90)`.
 - Cause: the ensemble asks for BLOSUM90, but upstream only has BLOSUM62
-  (see D31 in `DECISIONS.md`; muscle-rs has all four matrices).
+  since commit `9e5eb2b` removed the others (see D31 in `DECISIONS.md`;
+  muscle-rs has all four matrices).
 
 ---
 
@@ -903,5 +904,38 @@ first.
 - muscle-rs dies with "No upper case columns in ref".
 
 ### U202 — `-addconfseq` writes a duplicate label
-- When the input already has a `_conf_` row, e.g. its own output. `-efastats`
-  then rejects the file. muscle-rs writes the same output, with a warning.
+- When the input already has a `_conf_` row, e.g. its own output for an
+  ensemble of one alignment. `-efastats` then rejects the file. muscle-rs writes the same output, with a warning.
+
+### U203 — Nucleotide alignments with many gaps are taken for protein
+- `muscle -profalign a.afa -input2 b.afa -output o.afa` on ACGT-only
+  alignments with about 25% gaps or more: exit 0, aligned with the protein
+  model. `-pprog` can die with `pprog.cpp(220) IsNucleo == IsNuc`, depending
+  on `-randseed`. All commands that guess from aligned input are affected.
+- Cause: `MultiSequence::GuessIsNucleo` samples 100 characters and wants more
+  than 75 nucleotides, but counts a gap as a non-nucleotide. Its comment says
+  "non-gap letters".
+- muscle-rs samples letters only.
+
+### U204 — `-transaln` aligns new sequence *i* to reference row *i* mod *N*
+- Hidden by U11. `cmd_transaln` (`transaln.cpp:778`) never looks for a similar
+  row, so the result depends on the order of the sequences: one identical to a
+  later row is aligned to the first and gets needless insert columns.
+- muscle-rs uses the most similar row.
+
+### U205 — `-spatter -warmup_pct N` always uses the first sets
+- Hidden by U24. `Bench::FromSample` (`bench.cpp:119`) shuffles the first *N*
+  indexes instead of all of them. muscle-rs samples from all sets.
+
+### U206 — `-eesort` ignores every query but the first
+- Hidden by U25. `eesort.cpp:52` aligns all queries but stores the score only
+  for `QuerySeqIndex == 0`. muscle-rs uses the best score over the queries.
+
+### U207 — `-m3ensemble` and `-m3select` score nucleotides as amino acids
+- Hidden by U24 and U56. Neither command checks the alphabet: with those two
+  fixed, nucleotide input succeeds, whereas `-muscle3 nt.fa` dies with
+  `!IsNucleo`. muscle-rs dies with the same message in all three.
+
+### U208 — `-profseq` reads an empty weight vector
+- Hidden by U55. `ProfSeq` never fills `MPCFlat::m_Weights`, which `BuildPost`
+  reads (`buildpostflat.cpp:40`): segfault. muscle-rs sets the weights to 1.

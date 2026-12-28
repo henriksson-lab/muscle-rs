@@ -172,6 +172,7 @@ pub fn multi_sequence_guess_is_nucleo(ms: &MultiSequence) -> bool {
         return false;
     }
     let mut nucleo_count = 0;
+    let mut letter_count = 0;
     for _ in 0..100 {
         let seq_index = randu32() % seq_count;
         let seq = &ms.seqs[seq_index as usize];
@@ -179,12 +180,38 @@ pub fn multi_sequence_guess_is_nucleo(ms: &MultiSequence) -> bool {
             continue;
         }
         let pos = randu32() % seq.char_vec.len() as uint;
-        match seq.char_vec[pos as usize] {
+        // Upstream counts a gap as "not a nucleotide", so an alignment with
+        // about 25% gaps or more passes for protein. Take the next letter of
+        // the row instead; the random draws stay the same.
+        let (before, from_pos) = seq.char_vec.split_at(pos as usize);
+        let Some(letter) = from_pos
+            .iter()
+            .chain(before)
+            .find(|&&c| c != '-' && c != '.')
+        else {
+            continue;
+        };
+        letter_count += 1;
+        match letter {
             'A' | 'a' | 'C' | 'c' | 'G' | 'g' | 'T' | 't' | 'U' | 'u' => nucleo_count += 1,
             _ => {}
         }
     }
-    nucleo_count > 75
+    // More than 75 of 100 when every sample found a letter, as upstream.
+    nucleo_count * 100 > 75 * letter_count
+}
+
+/// True if more than 75% of all letters are nucleotides. Unlike
+/// `multi_sequence_guess_is_nucleo` this draws no random numbers.
+pub fn multi_sequence_is_mostly_nucleo(ms: &MultiSequence) -> bool {
+    let (mut nucleo_count, mut letter_count) = (0u64, 0u64);
+    for c in ms.seqs.iter().flat_map(|seq| &seq.char_vec) {
+        if *c != '-' && *c != '.' {
+            letter_count += 1;
+            nucleo_count += u64::from("ACGTU".contains(c.to_ascii_uppercase()));
+        }
+    }
+    nucleo_count * 100 > 75 * letter_count
 }
 
 /// Populate `ms` from parallel arrays of labels and sequence strings.

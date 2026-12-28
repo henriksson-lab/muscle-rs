@@ -259,5 +259,25 @@ want U195 && { run U195 "$MUSCLE" -align "$HERE/inputs/transaln_ref.afa" -strati
 want U196 && { echo "$DATA/ref_alns/BB11005" > u196.txt; run U196 "$MUSCLE" -make_substmx u196.txt; }
 want U197 && { awk 'BEGIN{for(i=0;i<300000;i++) printf "[x]"; print "(a:1,b:1);"}' > u197.nwk
                run U197 "$MUSCLE" -guide_tree_join_order u197.nwk -output o.txt; }
+want U198 && { tr U T < "$HERE/inputs/polyu.fa" > u198_dna.fa; cp "$HERE/inputs/polyu.fa" u198_rna.fa
+               for x in rna dna; do run U198_$x "$MUSCLE" -protdists u198_$x.fa -output u198_$x.tsv
+                 tr '\t' ' ' < u198_$x.tsv | sed 's/^/    distance: /'; done; }
+# U199 needs a Mega file with several clusters; see README.md.
+want U200 && { printf '>a\nMKVLAAGCDEFHI\n>b\nMKVLSAGCDEYHI\n' > u200_1.afa; printf '>b\nMKVLSAGCDEYHI\n>a\nMKVLAAGCDEFHI\n' > u200_2.afa
+               printf 'u200_1.afa\nu200_1.afa\n' > u200_same.txt; printf 'u200_1.afa\nu200_2.afa\n' > u200_swap.txt
+               for x in same swap; do run U200_$x "$MUSCLE" -make_substmx u200_$x.txt -output u200_$x.mx -log u200_$x.log
+                 grep -a -m1 '^A:' u200_$x.log | cut -c1-20 | sed 's/^/    count /'; done; }
+want U201 && { "$MUSCLE" -align "$DATA/fa/BB11001" -stratified -output u201.efa >/dev/null 2>&1
+               awk '/^>/{print;next}{print tolower($0)}' "$DATA/ref_alns/BB11001" > u201_ref.afa
+               run U201 "$MUSCLE" -colscore_efa u201.efa -ref u201_ref.afa
+               cat U201.plain.out U201.plain.err | grep -a -m1 nan | sed 's/^/    /'; }
+want U202 && { { echo '<one'; cat "$DATA/ref_alns/BB11001"; } > u202.efa
+               "$MUSCLE" -addconfseq u202.efa -output u202_1.efa >/dev/null 2>&1
+               run U202 "$MUSCLE" -addconfseq u202_1.efa -output u202_2.efa
+               echo "    rows named _conf_: $(grep -c '^>_conf_$' u202_2.efa)"
+               run U202b "$MUSCLE" -efastats u202_2.efa -log u202.log; }
+want U203 && { run U203 "$MUSCLE" -profalign "$HERE/inputs/nt_gapped_a.afa" -input2 "$HERE/inputs/nt_gapped_b.afa" -output u203.afa
+               cmp -s u203.afa "$HERE/inputs/nt_gapped_expected.afa" || echo "    not the alignment of the nucleotide model"; }
+# U204-U208 are hidden behind U11, U24, U25, U56 and U55; see README.md.
 echo
 echo "outputs kept in $T"

@@ -1755,7 +1755,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
         );
         String::new()
     } else if let Some(input_file_name) = &cli.profseq {
-        let (_hp, paths) = cmd_profseq(
+        let (_hp, _paths) = cmd_profseq(
             input_file_name,
             cli.input2.as_deref().unwrap_or(""),
             cli.perturb,
@@ -1766,10 +1766,6 @@ pub fn main_with_args(raw_args: Vec<String>) {
             },
             |mpc, pair_index| mpc_flat_calc_posterior(mpc, pair_index),
         );
-        // C++ profseq.cpp:94 `Log("%s\n", Path)`: log file only.
-        for path in &paths {
-            crate::log(&format!("{path}\n"));
-        }
         String::new()
     } else if let Some(input_file_name) = &cli.build_prof3 {
         // C++ profile3.cpp:341-347 loads the MSA and sets the alphabet before
@@ -3227,8 +3223,9 @@ pub fn main_with_args(raw_args: Vec<String>) {
             cli.ref_.as_deref().unwrap_or(""),
             cli.output.as_deref().unwrap_or(""),
             |input_label, ref_label, path| {
-                let (_ea, aln_path) = align_pair_flat(input_label, ref_label);
+                let (ea, aln_path) = align_pair_flat(input_label, ref_label);
                 *path = aln_path;
+                ea
             },
         );
         String::new()

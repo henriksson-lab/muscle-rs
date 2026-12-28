@@ -97,7 +97,7 @@ where
         for pct_id in [90_u32, 80, 70, 62] {
             for n in 0..4 {
                 let mut ap = M3AlnParams::default();
-                m3_aln_params_set_blosum(
+                let _ = m3_aln_params_set_blosum_with_log(
                     &mut ap,
                     pct_id,
                     n,
@@ -107,6 +107,7 @@ where
                     delta,
                     delta,
                     delta,
+                    true,
                 );
                 bench_run(&mut bench, &ap, false, &mut run_case);
 

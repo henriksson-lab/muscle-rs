@@ -3470,25 +3470,22 @@ fn trans_aln_paths_and_extensions_match_cpp_state_machine() {
             trans_calls.push((input_label.to_string(), ref_label.to_string()));
             // The closure gets the global-input keys cmd_transaln registers
             // (input and reference may share labels).
-            *path = match (input_label, ref_label) {
-                ("\u{1}transaln_fresh_0", "\u{1}transaln_ref_0") => "BXB".to_string(),
-                ("\u{1}transaln_fresh_1", "\u{1}transaln_ref_1") => "YBB".to_string(),
+            let (ea, p) = match (input_label, ref_label) {
+                ("\u{1}transaln_fresh_0", "\u{1}transaln_ref_0") => (0.9, "BXB"),
+                ("\u{1}transaln_fresh_1", "\u{1}transaln_ref_1") => (0.9, "YBB"),
+                (_, "\u{1}transaln_ref_0" | "\u{1}transaln_ref_1") => (0.1, "bad"),
                 _ => panic!("unexpected transaln labels {input_label} {ref_label}"),
             };
+            *path = p.to_string();
+            ea
         },
     );
     assert_eq!(
         trans_calls,
-        vec![
-            (
-                "\u{1}transaln_fresh_0".to_string(),
-                "\u{1}transaln_ref_0".to_string()
-            ),
-            (
-                "\u{1}transaln_fresh_1".to_string(),
-                "\u{1}transaln_ref_1".to_string()
-            ),
-        ]
+        [(0, 0), (0, 1), (1, 0), (1, 1)].map(|(i, r)| (
+            format!("\u{1}transaln_fresh_{i}"),
+            format!("\u{1}transaln_ref_{r}")
+        ))
     );
     assert_eq!(cmd_ta.fresh_index_to_msa_index, vec![0, 1]);
     assert_eq!(cmd_ta.pw_paths, vec!["BXB".to_string(), "YBB".to_string()]);
@@ -17160,9 +17157,9 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
     let subst90 = get_subst_mx_letter_blosum(90);
     let subst80 = get_subst_mx_letter_blosum(80);
     let subst70 = get_subst_mx_letter_blosum(70);
-    assert!((subst90[0][0] - 4.9179).abs() < 1e-6);
-    assert!((subst80[0][0] - 4.5099).abs() < 1e-6);
-    assert!((subst70[0][0] - 4.2364).abs() < 1e-6);
+    assert!((subst90[0][0] - 2.4589).abs() < 1e-6);
+    assert!((subst80[0][0] - 2.2549).abs() < 1e-6);
+    assert!((subst70[0][0] - 2.1182).abs() < 1e-6);
     assert_ne!(subst90, subst);
     assert_ne!(subst80, subst);
     assert_ne!(subst70, subst);

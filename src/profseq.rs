@@ -128,6 +128,7 @@ where
         let path = prof_seq(&mut mpc, &msa1, seq, |mpc, pair_index| {
             calc_posterior(mpc, pair_index)
         });
+        log(&format!("{path}\n"));
         paths.push(path);
     }
     (hp, paths)

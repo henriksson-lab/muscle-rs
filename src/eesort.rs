@@ -79,7 +79,8 @@ where
                 let q_label = query.seqs[query_seq_index as usize].label.clone();
                 let mut path = String::new();
                 let ea = align_pair_flat(&q_label, &db_label, &mut path);
-                if query_seq_index == 0 {
+                // Rank by the best query; upstream keeps only the first.
+                if query_seq_index == 0 || ea > eas[db_seq_index as usize] {
                     eas[db_seq_index as usize] = ea;
                 }
             }
@@ -108,16 +109,16 @@ where
                             *counter += 1;
                         }
                         let db_label = db.seqs[db_seq_index as usize].label.clone();
-                        let mut first_query_ea = f64::MAX;
+                        let mut best_ea = f64::MAX;
                         for query_seq_index in 0..query_seq_count {
                             let q_label = query.seqs[query_seq_index as usize].label.clone();
                             let mut path = String::new();
                             let ea = align_pair_flat(&q_label, &db_label, &mut path);
-                            if query_seq_index == 0 {
-                                first_query_ea = ea;
+                            if query_seq_index == 0 || ea > best_ea {
+                                best_ea = ea;
                             }
                         }
-                        thread_eas.push((db_seq_index, first_query_ea));
+                        thread_eas.push((db_seq_index, best_ea));
                     }
                     thread_eas
                 }));

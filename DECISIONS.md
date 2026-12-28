@@ -146,7 +146,9 @@ replicate upstream bugs; expensive checks go behind the opt-in
 - **D31 (round 2). `-blosumpct 70/80/90` still works.** Upstream has only
   the BLOSUM62 matrix and dies with `SetSubstMx_Letter_Blosum(70)`, although
   its gap-parameter table covers 70/80/90. The Rust port has all four
-  matrices. Other values die with upstream's message. *Revisit:* accept
+  matrices; since round 16 with the values of upstream's own tables, removed
+  in its commit 9e5eb2b (they were twice as large before, which did not fit
+  the gap parameters). Other values die with upstream's message. *Revisit:* accept
   only 62 if exact parity matters more.
 - **D32 (round 2). `-sweep`/`-spatter` accept `-threads` but run the
   benchmark sequentially.** The output equals upstream with `-threads 1`.
@@ -931,3 +933,12 @@ replicate upstream bugs; expensive checks go behind the opt-in
   (U198). These commands were written for proteins; on nucleotides they score
   A, C, G and T as amino acids. That is kept, so DNA output still equals
   upstream. *Revisit:* use a nucleotide matrix, or refuse nucleotides.
+- **D211 (round 16). The nucleotide guess skips gaps** (U203). Each of the 100
+  random positions that hits a gap moves on to the next letter of that row, so
+  the random draws, and all results on ungapped input, are unchanged.
+- **D212 (round 16). `-transaln` aligns each new sequence to every reference
+  row** and uses the one with the highest expected accuracy (U204); the first
+  one wins a tie. This costs one pair alignment per new sequence and row.
+  *Revisit:* preselect rows by k-mers for large references.
+- **D213 (round 16). `-eesort` ranks by the best query** (U206). Same result as
+  upstream for one query.

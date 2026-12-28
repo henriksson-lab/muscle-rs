@@ -100,7 +100,7 @@ fn empty_sequence_dies_in_batch() {
 fn all_gap_msa_row_is_still_accepted() {
     // A gapped row is not empty: upstream works and so does Rust.
     let d = tmp_dir("gaprow");
-    std::fs::write(d.join("g.afa"), ">a\nAC--\n>b\n----\n").unwrap();
+    std::fs::write(d.join("g.afa"), ">a\nMK--\n>b\n----\n").unwrap();
     let o = run(&d, &["-build_prof3", "g.afa", "-output", "p.txt"]);
     assert!(o.status.success(), "{}", stderr(&o));
 }
