@@ -177,16 +177,20 @@ pub fn mega_get_profile_by_seq(seq: &str, fail_on_error: bool) -> Option<Vec<Vec
     Some(mega.profiles[idx].clone())
 }
 
-/// The first Mega sequence equal to `seq` apart from upper and lower case.
+/// The profile of an alignment row: of the chain with this label and sequence,
+/// else of one with this sequence, else of one that differs in case only.
 #[must_use]
-pub fn mega_find_seq_ignoring_case(seq: &str) -> Option<String> {
+pub fn mega_get_profile_of_row(label: &str, seq: &str) -> Option<Vec<Vec<byte>>> {
     let mega = MEGA_STATE
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    mega.seqs
-        .iter()
-        .find(|s| s.eq_ignore_ascii_case(seq))
-        .cloned()
+    let same = |i: &usize| mega.seqs[*i].eq_ignore_ascii_case(seq);
+    let by_label = mega.label_to_idx.get(label).map(|&i| i as usize);
+    let index = by_label
+        .filter(same)
+        .or_else(|| mega.seq_to_idx.get(seq).map(|&i| i as usize))
+        .or_else(|| (0..mega.seqs.len()).find(same))?;
+    Some(mega.profiles[index].clone())
 }
 
 #[track_caller]

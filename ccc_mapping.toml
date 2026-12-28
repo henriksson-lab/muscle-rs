@@ -2620,7 +2620,7 @@ other_path = "muscle/src/make_a2m_refseq.cpp"
 other_line = 3
 
 [[entries]]
-rust = "delete_not_upper"
+rust = "upper_case_rows"
 rust_path = "src/make_substmx.rs"
 other = "DeleteNotUpper"
 other_path = "muscle/src/make_substmx.cpp"

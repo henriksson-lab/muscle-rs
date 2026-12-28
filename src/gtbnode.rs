@@ -83,8 +83,9 @@ where
     let lj = seqj.len() as uint;
     let _labelj = gtb_node_get_label(node, seq_indexj);
 
-    let pi = viterbi_fast_mem(&seqi, li, &seqj, lj);
-    let (row_x, row_y) = make_aln_rows_l45(&seqi, li, &seqj, lj, &pi);
+    let (seqi, seqj) = (&*distance_letters(&seqi), &*distance_letters(&seqj));
+    let pi = viterbi_fast_mem(seqi, li, seqj, lj);
+    let (row_x, row_y) = make_aln_rows_l45(seqi, li, seqj, lj, &pi);
 
     let col_count = pi.path.len() as uint;
     assert_eq!(row_x.len() as uint, col_count);

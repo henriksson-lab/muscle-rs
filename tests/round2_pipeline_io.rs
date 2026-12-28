@@ -147,7 +147,7 @@ fn upgma5_bad_distance_matrix_dies_cleanly() {
     // Pairs a-c and b-c missing: no join can be found.
     std::fs::write(d.join("miss.tsv"), b"a\tb\t0.5\nc\td\t0.5\n").unwrap();
     let o = run(&d, &["-upgma5", "miss.tsv", "-output", "o.nwk"]);
-    assert_dies_with(&o, "upgma5.cpp(197) assert failed: Lmin != UINT_MAX");
+    assert_dies_with(&o, "No distance between >");
     std::fs::write(d.join("big.tsv"), b"a\tb\t1.5\na\tc\t0.5\nb\tc\t0.5\n").unwrap();
     let o = run(&d, &["-upgma5", "big.tsv", "-eadist", "-output", "o.nwk"]);
     assert_dies_with(&o, "upgma5.cpp(512) assert failed: d >= 0 && d <= 1");

@@ -1139,3 +1139,18 @@ first.
 
 ### U242 — `GetProtDistPairFromMFA` passes the length of the first sequence twice
 - `protdistpair.cpp:47`; no command calls it.
+
+### U243 — `-kmerdist 33` counts words with a wildcard as other words
+- `KmerDist33::SeqToKmer` (`kmerdist33.cpp`) uses the letter code 255 of X, B
+  or Z as a digit; if the sum is below 8000 the word is counted as another one
+  (`XAA` as `SPA`). Only the guide tree is affected.
+
+### U244 — `-masm_train` takes the features of another chain
+- `Mega::GetProfileBySeq` finds the last chain with the same residues, so rows
+  with equal sequences but different structure letters all get its features;
+  the only sign is the warning "Duplicate sequences found". muscle-rs looks for
+  the label first.
+
+### U245 — Labels are not escaped in HTML output
+- `-cmp_msa` and `-letterconf -html` write `<`, `>` and `&` in labels as they
+  are, so a label can add markup or script to the page.

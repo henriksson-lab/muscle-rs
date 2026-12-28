@@ -55,7 +55,7 @@ Examples:
 ```sh
 target/release/muscle_rs -msastats muscle/test_data/ref_alns/BB11001
 target/release/muscle_rs -make_a2m muscle/test_data/ref_alns/BB11001 -output out.a2m
-target/release/muscle_rs -trimtoref input.fa -output trimmed.fa
+target/release/muscle_rs -trimtoref input.afa -ref ref.afa -output trimmed.fa
 target/release/muscle_rs -tree_subset_nodes tree.nwk -nodes nodes.tsv -output subset.nwk  # nodes.tsv: node number<TAB>label
 target/release/muscle_rs -divide_tree tree.nwk -label1 A -label2 B -subtreeout sub.nwk -supertreeout super.nwk
 ```
@@ -206,8 +206,8 @@ a `MuscleError` from the library API), or makes the command work where the
 intent is clear. The verified upstream bugs, with reproducers, are listed in
 [upstream-bugs/README.md](upstream-bugs/README.md). In particular:
 
-- Rejected with an error: empty input (except `-consseq`, which writes an
-  empty output and exits 0), empty or all-gap sequences,
+- Rejected with an error: empty input (except `-consseq`, `-derep` and
+  `-fa2efa`, which exit 0), empty or all-gap sequences,
   residues with bytes ≥ 0x80, unaligned FASTA given to MSA commands,
   mega files with out-of-alphabet symbols or zero-length chains,
   `-anchor_letter` values that are not one ASCII character, k-mer distances

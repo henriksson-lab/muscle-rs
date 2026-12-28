@@ -49,6 +49,11 @@ pub fn kmer_dist33_seq_to_kmer(seq: &[byte]) -> uint {
     let u1 = letter(seq[0]);
     let u2 = letter(seq[1]);
     let u3 = letter(seq[2]);
+    // Upstream takes 0xff for a digit, and most words with a wildcard for
+    // other words (U243).
+    if u1 == 0xff || u2 == 0xff || u3 == 0xff {
+        return DICT_SIZE_33 as uint;
+    }
     u1 + u2 * 20 + u3 * 20 * 20
 }
 

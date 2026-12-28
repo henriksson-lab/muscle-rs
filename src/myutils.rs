@@ -1379,6 +1379,14 @@ pub fn install_cli_panic_hook() {
     }));
 }
 
+/// `text` for use between HTML tags. Upstream writes labels as they are.
+#[must_use]
+pub fn html_text(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
 /// C++-literal `Die_` process helper for entrypoint/subprocess parity.
 #[track_caller]
 pub fn die_cpp_literal(msg: &str) -> ! {

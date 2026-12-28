@@ -47,11 +47,9 @@ fn upgma5_with_missing_or_huge_distances() {
     let missing = "A\tB\t.1\nA\tC\t.2\nB\tC\t.4\nC\tD\t.5\n";
     let huge = "A\tB\t1\nA\tC\t3e38\nB\tC\t2\nA\tD\t3e38\nB\tD\t3e38\nC\tD\t3e38\n";
     let d = case("inf", &[("missing", missing), ("huge", huge)]);
-    assert!(run(&d, "-upgma5 missing -output t").status.success());
-    assert_eq!(
-        text(&d, "t").replace('\n', ""),
-        "(D:inf,(C:0.15,(A:0.05,B:0.05):0.1):inf);"
-    );
+    let o = run(&d, "-upgma5 missing -output t");
+    assert!(!o.status.success());
+    assert!(String::from_utf8_lossy(&o.stderr).contains("No distance between >A and >D"));
     for linkage in ["avg", "max", "min", "biased"] {
         let o = run(&d, &format!("-upgma5 huge -linkage {linkage} -output t"));
         assert!(!String::from_utf8_lossy(&o.stderr).contains("Internal error"));
@@ -264,4 +262,68 @@ fn masm_train_ignores_case_on_both_sides() {
             String::from_utf8_lossy(&o.stderr)
         );
     }
+}
+
+#[test]
+fn words_with_wildcards_are_not_other_words() {
+    use muscle_rs::*;
+    for word in [b"XAA", b"AXA", b"AAX"] {
+        assert!(kmer_dist33_seq_to_kmer(word) as usize >= DICT_SIZE_33);
+    }
+    assert!((kmer_dist33_seq_to_kmer(b"YYY") as usize) < DICT_SIZE_33);
+}
+
+#[test]
+fn labels_are_escaped_in_html() {
+    let d = case("html", &[("a", ">x<b>&y\nMKVLA\n>z\nMKVLA\n")]);
+    assert!(run(&d, "-cmp_msa a -ref a -output o.html").status.success());
+    let out = text(&d, "o.html");
+    assert!(
+        out.contains("x&lt;b&gt;&amp;y") && !out.contains("x<b>"),
+        "{out}"
+    );
+}
+
+#[test]
+fn trimtoref_needs_a_reference() {
+    let d = case("trim", &[("a", ">x\nMKV\n")]);
+    for cmd in ["-trimtoref a", "-trimtoref_efa a"] {
+        let o = run(&d, &format!("{cmd} -output o"));
+        assert!(!o.status.success());
+        assert!(String::from_utf8_lossy(&o.stderr).contains("Must set -ref"));
+    }
+}
+
+#[test]
+fn mega_profiles_are_found_by_label_first() {
+    use muscle_rs::*;
+    let mega = std::fs::read_to_string(format!(
+        "{}/upstream-bugs/inputs/masm_six_letters.mega",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .unwrap();
+    // The first chain again under another label, with other letters in the
+    // second feature if there is one (else the profiles are equal anyway).
+    let d = case("label", &[("m.mega", &mega)]);
+    mega_from_file(d.join("m.mega").to_str().unwrap());
+    let (label, seq) = {
+        let state = MEGA_STATE.lock().unwrap();
+        (state.labels[0].clone(), state.seqs[0].clone())
+    };
+    {
+        let mut state = MEGA_STATE.lock().unwrap();
+        let mut other = state.profiles[0].clone();
+        other[0][0] = 7;
+        let index = state.profiles.len() as uint;
+        state.profiles.push(other);
+        state.seqs.push(seq.clone());
+        state.labels.push("other".to_string());
+        state.label_to_idx.insert("other".to_string(), index);
+        state.seq_to_idx.insert(seq.clone(), index);
+    }
+    let first = mega_get_profile_of_row(&label, &seq.to_lowercase()).unwrap();
+    let other = mega_get_profile_of_row("other", &seq).unwrap();
+    assert_ne!(first, other);
+    assert_eq!(mega_get_profile_of_row("unknown", &seq).unwrap(), other);
+    assert!(mega_get_profile_of_row(&label, "MKV").is_none());
 }

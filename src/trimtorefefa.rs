@@ -9,6 +9,9 @@ pub fn cmd_trimtoref_efa(
     ref_file_name: &str,
     output_file_name: &str,
 ) -> Ensemble {
+    if ref_file_name.is_empty() {
+        die("Must set -ref");
+    }
     let mut e = Ensemble::default();
     ensemble_from_file(&mut e, efa_file_name);
 

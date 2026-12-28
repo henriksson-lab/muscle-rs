@@ -137,6 +137,8 @@ pub fn rna_to_dna(seqs: &mut MultiSequence) {
 }
 
 /// `rna_to_dna` for one sequence, if the current alphabet is nucleotide.
+/// Every function that aligns a pair for `get_prot_dist_l42` needs it, unless
+/// the command converts its input; upstream has five copies of that code.
 pub(crate) fn distance_letters(seq: &[byte]) -> std::borrow::Cow<'_, [byte]> {
     let has_u = seq.iter().any(|c| c.eq_ignore_ascii_case(&b'U'));
     let nucleo = has_u

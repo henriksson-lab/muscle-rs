@@ -181,7 +181,7 @@ pub fn write_letter_conf_html(file_name: &str, ref_msa: &MultiSequence, conf_aln
             for _k in text_to_bytes(label.as_bytes()).len()..max_label_length {
                 out.push_str("&nbsp;");
             }
-            out.push_str(label);
+            out.push_str(&html_text(label));
             out.push_str("</span>&nbsp;&nbsp;");
             let conf_seq = conf_digits(&ref_msa.seqs[seq_index], &conf_aln.seqs[seq_index]);
             let (confs, los, his) = get_conf_ranges_gapped(&conf_seq, col_count);

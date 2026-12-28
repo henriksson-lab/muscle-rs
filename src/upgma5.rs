@@ -116,68 +116,9 @@ pub fn upgma5_run_l75(u: &mut UPGMA5, linkage: &str, tree: &mut Tree) {
     }
 }
 
-/// As [`upgma5_run_l75`], but every join is of the closest pair (U238).
-#[track_caller]
-pub fn upgma5_run_closest(u: &mut UPGMA5, linkage: &str, tree: &mut Tree) {
-    upgma5_join(u, linkage, tree, true);
-}
-
-/// Core UPGMA5 join loop as upstream has it; see [`upgma5_join`].
+/// Core UPGMA5 join loop: repeatedly merge the closest pair under the selected linkage.
 #[track_caller]
 pub fn upgma5_run_l87(u: &mut UPGMA5, linkage: &str, tree: &mut Tree) {
-    upgma5_join(u, linkage, tree, false);
-}
-
-/// For each active row a distance that is not above its smallest one, and the
-/// neighbor it belonged to; if it does belong to it, the row is up to date.
-struct Rows {
-    min_dist: Vec<f32>,
-    nearest: Vec<uint>,
-}
-
-/// A closest pair `(distance, j, k)` of the active clusters, `None` if no
-/// distance is below `f32::MAX`. Only rows that could have it are searched.
-fn upgma5_closest_pair(u: &UPGMA5, rows: &mut Rows) -> Option<(f32, uint, uint)> {
-    let n = u.leaf_count as usize;
-    let active = |k: &usize| u.node_index[*k] != uint::MAX;
-    let dist = |a: usize, b: usize| {
-        let (lo, hi) = (a.min(b), a.max(b));
-        u.dist[lo + hi * (hi - 1) / 2]
-    };
-    loop {
-        let (mut min_dist, mut row) = (f32::MAX, n);
-        for j in (0..n).filter(active) {
-            if rows.min_dist[j] < min_dist {
-                (min_dist, row) = (rows.min_dist[j], j);
-            }
-        }
-        if row == n {
-            return None;
-        }
-        let nearest = rows.nearest[row];
-        if dist(row, nearest as usize) <= min_dist {
-            return Some((min_dist, row as uint, nearest));
-        }
-        let (mut min_dist, mut nearest) = (f32::MAX, uint::MAX);
-        for k in (0..n).filter(active).filter(|&k| k != row) {
-            if dist(row, k) < min_dist {
-                (min_dist, nearest) = (dist(row, k), k as uint);
-            }
-        }
-        (rows.min_dist[row], rows.nearest[row]) = (min_dist, nearest);
-    }
-}
-
-/// Repeatedly merges the closest pair under the selected linkage.
-///
-/// After a join, upstream keeps the old, too small distance for rows whose
-/// nearest neighbor was one of the two joined clusters, and may later join
-/// clusters that are not the closest (U238; not with linkage `min`). With
-/// `closest` the closest pair is joined instead from then on; until then the
-/// joins, and so the order of the children, are upstream's. The aligners keep
-/// upstream's trees (D230).
-#[track_caller]
-fn upgma5_join(u: &mut UPGMA5, linkage: &str, tree: &mut Tree, closest: bool) {
     u.leaf_count = u.labels.len() as uint;
     assert_eq!(u.dist_mx.len() as uint, u.leaf_count);
     for i in 0..u.leaf_count as usize {
@@ -247,58 +188,35 @@ fn upgma5_join(u: &mut UPGMA5, linkage: &str, tree: &mut Tree, closest: bool) {
     }
 
     let join_count = u.leaf_count - 1;
-    let mut rows = closest.then(|| Rows {
-        min_dist: u.min_dist.clone(),
-        nearest: u.nearest_neighbor.clone(),
-    });
-    let mut as_upstream = true;
     for internal_node_index in 0..join_count {
         u.internal_node_index = internal_node_index;
         let _ = progress_step(internal_node_index, join_count, "UPGMA5");
         let mut lmin = uint::MAX;
         let mut rmin = uint::MAX;
         let mut dt_min_dist = f32::MAX;
-        if as_upstream {
-            for j in 0..u.leaf_count {
-                if u.node_index[j as usize] == uint::MAX {
-                    continue;
-                }
-                let d = u.min_dist[j as usize];
-                if d < dt_min_dist {
-                    dt_min_dist = d;
-                    lmin = j;
-                    rmin = u.nearest_neighbor[j as usize];
-                    assert_ne!(rmin, uint::MAX);
-                    assert_ne!(u.node_index[rmin as usize], uint::MAX);
-                }
+        for j in 0..u.leaf_count {
+            if u.node_index[j as usize] == uint::MAX {
+                continue;
+            }
+            let d = u.min_dist[j as usize];
+            if d < dt_min_dist {
+                dt_min_dist = d;
+                lmin = j;
+                rmin = u.nearest_neighbor[j as usize];
+                assert_ne!(rmin, uint::MAX);
+                assert_ne!(u.node_index[rmin as usize], uint::MAX);
             }
         }
-        if as_upstream {
-            // C++ upgma5.cpp:197-199 (plain assert): reachable when the input
-            // distance matrix has missing pairs (FLT_MAX).
-            if lmin == uint::MAX {
-                myassertfail("Lmin != UINT_MAX", "upgma5.cpp", 197);
-            }
-            if rmin == uint::MAX {
-                myassertfail("Rmin != UINT_MAX", "upgma5.cpp", 198);
-            }
-            if dt_min_dist == f32::MAX {
-                myassertfail("dtMinDist != FLT_MAX", "upgma5.cpp", 199);
-            }
+        // C++ upgma5.cpp:197-199 (plain assert): reachable when the input
+        // distance matrix has missing pairs (FLT_MAX).
+        if lmin == uint::MAX {
+            myassertfail("Lmin != UINT_MAX", "upgma5.cpp", 197);
         }
-        if let Some(rows) = &mut rows {
-            match upgma5_closest_pair(u, rows) {
-                Some((d, j, k)) => {
-                    let upstream_is_right = as_upstream
-                        && u.dist[triangle_subscript(u.leaf_count, lmin, rmin) as usize] <= d;
-                    if !upstream_is_right {
-                        as_upstream = false;
-                        (lmin, rmin) = (j, k);
-                    }
-                }
-                None if as_upstream => {}
-                None => die("UPGMA5: a distance is missing or too large"),
-            }
+        if rmin == uint::MAX {
+            myassertfail("Rmin != UINT_MAX", "upgma5.cpp", 198);
+        }
+        if dt_min_dist == f32::MAX {
+            myassertfail("dtMinDist != FLT_MAX", "upgma5.cpp", 199);
         }
 
         let mut dt_new_min_dist = f32::MAX;
@@ -325,11 +243,6 @@ fn upgma5_join(u: &mut UPGMA5, linkage: &str, tree: &mut Tree, closest: bool) {
 
             if u.nearest_neighbor[j as usize] == rmin {
                 u.nearest_neighbor[j as usize] = lmin;
-            }
-            if let Some(rows) = &mut rows
-                && rows.nearest[j as usize] == rmin
-            {
-                rows.nearest[j as usize] = lmin;
             }
             u.dist[vl as usize] = dt_new_dist;
             if dt_new_dist < dt_new_min_dist {
@@ -364,10 +277,6 @@ fn upgma5_join(u: &mut UPGMA5, linkage: &str, tree: &mut Tree, closest: bool) {
         u.node_index[lmin as usize] = u.leaf_count + internal_node_index;
         u.nearest_neighbor[lmin as usize] = new_nearest_neighbor;
         u.min_dist[lmin as usize] = dt_new_min_dist;
-        if let Some(rows) = &mut rows {
-            rows.nearest[lmin as usize] = new_nearest_neighbor;
-            rows.min_dist[lmin as usize] = dt_new_min_dist;
-        }
         u.node_index[rmin as usize] = uint::MAX;
     }
 
@@ -676,6 +585,17 @@ where
         upgma5_scale_dist_mx(&mut u, true);
     } else {
         upgma5_read_dist_mx(&mut u, input_file_name);
+        for i in 1..u.labels.len() {
+            for j in 0..i {
+                // Upstream clusters with FLT_MAX as the distance.
+                if u.dist_mx[i][j] == f32::MAX {
+                    die(&format!(
+                        "No distance between >{} and >{}",
+                        u.labels[j], u.labels[i]
+                    ));
+                }
+            }
+        }
         if scale_dist {
             // Same default — input is treated as similarity.
             upgma5_scale_dist_mx(&mut u, true);

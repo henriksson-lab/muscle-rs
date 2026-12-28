@@ -1022,3 +1022,20 @@ replicate upstream bugs; expensive checks go behind the opt-in
   and fell for none.
 - **D232 (round 20). `-masm_train` finds sequences in the Mega file without
   regard to case**, an exact match first (extends D227/U234).
+- **D233 (round 21). The translation keeps upstream's structure.** A
+  translated function does what its C++ counterpart does, for all its callers.
+  Behaviour that only one command should have goes into a function of its own,
+  called from that command: `upgma5_closest.rs` for `-upgma5`, `-upgma5_msa`
+  and `-swdistmx`, while `UPGMA5::Run` and `CalcGuideTree_SW_BLOSUM62` (shared
+  with `-super7`, as upstream) are plain translations. Helpers that several
+  modules share and upstream does not have are limited to I/O, formatting,
+  options and threads, and to input checks and bug fixes that must be the same
+  everywhere (`die_on_empty_seq`, `die_if_nucleo`, `rna_to_dna`,
+  `pair_count_of`, `prot_dist_is_hit`, `replace_unknown_prot_dists`). Upstream's separate
+  copies of code stay separate: the protein distance of a pair in
+  `protdistpair.rs`, `uclustpd.rs`, `protdists.rs`, `searchpd.rs` and
+  `gtbnode.rs`.
+- **D234 (round 21). Kept as upstream:** `-bench_blosums`, `-m3ensemble` and
+  `-m3select` use the linkage `min` of a new `M3AlnParams`, while `-muscle3`,
+  `-bench` and `-batch` use `biased` and read `-linkage`. A tab in a label is
+  written as it is, so tabular files with such labels cannot be read again.

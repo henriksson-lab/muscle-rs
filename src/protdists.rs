@@ -48,6 +48,24 @@ fn protdists_setup(input_file_name: &str) -> MultiSequence {
     input_seqs
 }
 
+/// The distance of one pair, which `cmd_protdists` computes in its loop.
+#[track_caller]
+fn protdists_pair(
+    seqi: &[byte],
+    li: uint,
+    seqj: &[byte],
+    lj: uint,
+    mut viterbi_fast_mem: impl FnMut(&[byte], uint, &[byte], uint) -> PathInfo,
+    mut get_prot_dist: impl FnMut(&str, &str, uint) -> f64,
+) -> f64 {
+    let pi = viterbi_fast_mem(seqi, li, seqj, lj);
+    let (row_x, row_y) = make_aln_rows_l45(seqi, li, seqj, lj, &pi);
+    let col_count = pi.path.len() as uint;
+    assert_eq!(row_x.len() as uint, col_count);
+    assert_eq!(row_y.len() as uint, col_count);
+    get_prot_dist(&row_x, &row_y, col_count)
+}
+
 /// `protdists` subcommand: pairwise protein distances for every pair of input
 /// sequences, written as `labelI\tlabelJ\tdist\n` lines.
 #[track_caller]
@@ -75,12 +93,11 @@ where
         let lj = seqj.len() as uint;
         let labelj = seqj_obj.label.clone();
 
-        let dij = get_prot_dist_seq_pair(
+        let dij = protdists_pair(
             &seqi,
             li,
             &seqj,
             lj,
-            None,
             |seqi, li, seqj, lj| viterbi_fast_mem(seqi, li, seqj, lj),
             |row_x, row_y, col_count| get_prot_dist(row_x, row_y, col_count),
         );
@@ -158,12 +175,11 @@ pub fn cmd_protdists_threaded(
                     let lj = seqj.len() as uint;
                     let labelj = seqj_obj.label.clone();
 
-                    let dij = get_prot_dist_seq_pair(
+                    let dij = protdists_pair(
                         &seqi,
                         li,
                         &seqj,
                         lj,
-                        None,
                         |seqi, li, seqj, lj| {
                             let mut mem = XDPMem::default();
                             let mut pi = PathInfo::default();

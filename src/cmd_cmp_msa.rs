@@ -206,7 +206,8 @@ pub fn cmd_cmp_msa(test_file_name: &str, ref_file_name: &str, output_file_name: 
                 out.push(' ');
             }
             out.push_str(&format!(
-                "  <span style=\"color:black\">{label}   </span>\n"
+                "  <span style=\"color:black\">{}   </span>\n",
+                html_text(label)
             ));
         }
         out.push_str("\n\n");

@@ -115,6 +115,9 @@ pub fn cmd_trimtoref(
     ref_file_name: &str,
     output_file_name: &str,
 ) -> MultiSequence {
+    if ref_file_name.is_empty() {
+        die("Must set -ref");
+    }
     let test = msa_from_fasta_file_l95(test_file_name);
     let ref_msa = msa_from_fasta_file_preserve_case(ref_file_name);
     let trimmed = trim_to_ref(&test, &ref_msa);

@@ -74,15 +74,18 @@ where
     let (seqj, lj) = u_clust_pd_get_byte_seq(uc, seq_indexj);
     let _labelj = u_clust_pd_get_label(uc, seq_indexj);
 
-    get_prot_dist_seq_pair(
-        &seqi,
-        li,
-        &seqj,
-        lj,
-        path,
-        |seqi, li, seqj, lj| viterbi_fast_mem(seqi, li, seqj, lj),
-        |row_x, row_y, col_count| get_prot_dist(row_x, row_y, col_count),
-    )
+    let (seqi, seqj) = (&*distance_letters(&seqi), &*distance_letters(&seqj));
+    let pi = viterbi_fast_mem(seqi, li, seqj, lj);
+    let (row_x, row_y) = make_aln_rows_l45(seqi, li, seqj, lj, &pi);
+
+    let col_count = pi.path.len() as uint;
+    assert_eq!(row_x.len() as uint, col_count);
+    assert_eq!(row_y.len() as uint, col_count);
+    let dij = get_prot_dist(&row_x, &row_y, col_count);
+    if let Some(path) = path {
+        *path = pi.path;
+    }
+    dij
 }
 
 /// Count subset sequences within `max_pd` distance of `seq_index`.
