@@ -12,6 +12,7 @@
 # U60 and U102.
 # MUSCLE_U16FIX is optional: upstream with U24 and U16 fixed, needed to
 # reach U101 and the U16 -swsimple2 sibling (U16c).
+# MUSCLE_OMP is optional: upstream built with real OpenMP, needed for U173.
 # Cases marked (asan) only show a clear symptom under sanitizers.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -191,5 +192,17 @@ want U171 && { run U171 "$MUSCLE" -permute_tree "$HERE/inputs/tree_2leaf.nwk" -p
                asan U171 "$MUSCLE_ASAN" -permute_tree "$HERE/inputs/tree_2leaf.nwk" -prefix u171a_; }
 want U172 && { run U172 "$MUSCLE" -m3refine "$HERE/inputs/m3refine_gaprow.afa"
                asan U172 "$MUSCLE_ASAN" -m3refine "$HERE/inputs/m3refine_gaprow.afa"; }
+# U173 needs upstream built with real OpenMP (MUSCLE_OMP); the stubbed build
+# is single-threaded. Prints the guide tree of five runs: they differ.
+if want U173; then
+  if [ -n "${MUSCLE_OMP:-}" ]; then
+    for i in 1 2 3 4 5; do
+      timeout 120 "$MUSCLE_OMP" -super6 "$DATA/fa/BB11005" -output u173_$i.afa -threads 5 >/dev/null 2>&1
+      echo "[U173] run $i guide: $(tr -d '\n' < guide.newick)"
+    done
+  else
+    echo "[U173] skipped (MUSCLE_OMP not set)"
+  fi
+fi
 echo
 echo "outputs kept in $T"

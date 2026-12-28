@@ -266,6 +266,7 @@ replicate upstream bugs; expensive checks go behind the opt-in
   thread count, so their output depends on the thread count exactly as
   upstream's does. Our reference C++ build is single-threaded (OpenMP
   stubbed, so it always runs 1 thread): compare it with `-threads 1`.
+  Upstream `-super6` above one thread is not deterministic (U173, D190).
   `-protdists`, `-searchpd` and `-m3select` also cap `-threads` at the
   core count now, as upstream does; their output does not depend on it.
 - **D48 (round 3). Hyphen aliases go through the upstream option parser.**
@@ -890,3 +891,11 @@ replicate upstream bugs; expensive checks go behind the opt-in
   Upstream's C strings cut such a label at the NUL; muscle-rs writes it
   out unchanged (documented in the README differences). No tool writes
   such labels.
+- **D190 (round 14). `-super6` cluster distances are computed serially.**
+  Upstream's parallel `CalcClusterDistMx` races on its pair counters and on
+  the global random generator (U173), so with `-threads` > 1 its guide tree
+  changes from run to run. muscle-rs computes the pairs one after another,
+  in upstream's `-threads 1` order, giving upstream's `-threads 1` matrix
+  at any thread count. Revisit if this step is ever parallelised: the
+  random draws would have to be taken in pair order first.
+

@@ -700,3 +700,30 @@ first.
   from U82 (one or two sequences).
 - muscle-rs dies with "-m3refine: sub-alignment of all-gap rows has no
   columns (>label)" at the same point (D175).
+
+### U173 — `-super6` cluster distance matrix races with more than one thread
+- `muscle -super6 fa/BB11005 -output o.afa -threads 5`, run several times
+  with a real OpenMP build (the stubbed build used for the other cases is
+  always single-threaded, so it cannot show this).
+- Result: `guide.newick` (written to the working directory) differs from
+  run to run, e.g. `Cluster2:0.741423`, `0.724261`, `0.718737` in three
+  runs. With `-threads 1` it is always the same.
+- Cause 1: `Super6::CalcClusterDistMx` (`super6.cpp`) runs its pair loop
+  with `#pragma omp parallel for` but takes the pair from the shared
+  counters `ClusterIndex1`/`ClusterIndex2`, which it reads without the
+  lock and advances only after the distance is computed. Threads that start
+  together compute the same pair. With 4 clusters and 5 threads, an
+  instrumented build computed pair (1,0) five times and (3,1) once; the
+  other four pairs keep the initial `FLT_MAX`.
+- Cause 2: even with the pair taken from `PairIndex`, `GetPairs`
+  (`getpairs.cpp`) samples sequence pairs with the global `randu32()`, so
+  the random draws go to whichever thread asks first (and the generator
+  itself is shared without a lock). The distances then depend on thread
+  timing.
+- muscle-rs computes every pair, in the `-threads 1` order, so its
+  `-super6` cluster distances and guide tree do not depend on `-threads`
+  (the seed batching in `UClustPD` still does, as upstream, D47). It
+  matches upstream `-threads 1` byte for byte; above one thread it matches
+  an upstream build with both races fixed whenever no random sampling
+  happens (D190).
+

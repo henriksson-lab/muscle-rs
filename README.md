@@ -154,44 +154,45 @@ The tests also exercise real upstream fixtures in `muscle/test_data`.
 
 ## Benchmarks
 
-Original benchmark baseline: vendored upstream MUSCLE commit `a9a2b744ab7c` (`v5.3-11-ga9a2b74-dirty`).
+Measured 2026-12-28 on `main` against vendored upstream MUSCLE commit
+`a9a2b744ab7c` (`v5.3-11-ga9a2b74`), on macOS arm64 (18 cores).
 
-These are single-run local measurements using `/usr/bin/time -v` wall seconds
-and maximum resident set size. They are translation sanity checks, not stable
-published benchmarks. The C++ binary is `muscle/src/muscle`; the Rust binary is
-`target/release/muscle_rs`.
+These are local measurements: the median of three runs, using wall seconds
+and maximum resident set size from `/usr/bin/time -l`. They are translation
+sanity checks, not stable published benchmarks. The C++ binary was built from
+`muscle/src` with Apple clang `-O3 -ffp-contract=off` and real OpenMP
+(libomp), so `-threads` takes effect. The Rust binary is
+`target/release/muscle_rs`, built with the default release profile (fat LTO).
+Ratio columns are `C++ / Rust`, so values above `1.00x` mean Rust is faster or
+uses less RSS.
 
-The BAliBASE rows use fixtures from `muscle/test_data/fa`. C++ and Rust outputs
-were byte-identical except for `-super6 BB11005 -threads 5`. `-super6`
-(like `-uclustpd` and `-uclustpd2`) picks new cluster seeds in batches of
-the thread count, so its output depends on `-threads` (default: the number
-of CPU cores) exactly as upstream's does; compare the two at the same thread
-count, e.g. `-threads 1`. Ratio columns are
-`C++ / Rust`, so values above `1.00x` mean Rust is faster or uses less RSS.
+The BB rows use fixtures from `muscle/test_data/fa`. RDRP25 is a deterministic
+subset: the first 25 sequences of `muscle/test_data/rdrp/rdrp.fa` (`25`
+sequences, `10059` residues, max length `471`).
 
 | Command | Fixture | Threads | C++ time | Rust time | Speed ratio | C++ RSS | Rust RSS | RSS ratio | Same output |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `-align` | BB11005 | 5 | 1.38s | 0.98s | 1.41x | 104.5 MiB | 48.8 MiB | 2.14x | yes |
-| `-align` | BB11007 | 5 | 0.60s | 0.50s | 1.20x | 64.9 MiB | 44.4 MiB | 1.46x | yes |
-| `-super5` | BB11005 | 1 | 9.45s | 9.71s | 0.97x | 36.2 MiB | 21.4 MiB | 1.69x | yes |
-| `-super5` | BB11005 | 5 | 4.97s | 9.70s | 0.51x | 128.8 MiB | 36.0 MiB | 3.58x | yes |
-| `-super5` | BB11007 | 1 | 4.27s | 4.34s | 0.98x | 25.1 MiB | 17.0 MiB | 1.48x | yes |
-| `-super5` | BB11007 | 5 | 2.47s | 4.63s | 0.53x | 78.8 MiB | 37.7 MiB | 2.09x | yes |
-| `-super6` | BB11005 | 1 | 3.73s | 3.61s | 1.03x | 29.2 MiB | 19.9 MiB | 1.47x | yes |
-| `-super6` | BB11005 | 5 | 1.36s | 3.23s | 0.42x | 107.7 MiB | 61.5 MiB | 1.75x | no |
-| `-super6` | BB11007 | 1 | 1.52s | 1.49s | 1.02x | 21.8 MiB | 17.4 MiB | 1.25x | yes |
-| `-super6` | BB11007 | 5 | 0.58s | 1.07s | 0.54x | 62.9 MiB | 45.3 MiB | 1.39x | yes |
+| `-align` | BB11005 | 5 | 0.46s | 0.44s | 1.05x | 82.6 MiB | 56.8 MiB | 1.45x | yes |
+| `-align` | BB11007 | 5 | 0.18s | 0.22s | 0.82x | 73.5 MiB | 50.8 MiB | 1.45x | yes |
+| `-align` | RDRP25 | 1 | 6.83s | 4.72s | 1.45x | 74.3 MiB | 69.8 MiB | 1.06x | yes |
+| `-align` | RDRP25 | 5 | 1.87s | 1.26s | 1.48x | 143.6 MiB | 77.4 MiB | 1.85x | yes |
+| `-super5` | BB11005 | 1 | 3.76s | 4.04s | 0.93x | 25.5 MiB | 27.3 MiB | 0.93x | yes |
+| `-super5` | BB11005 | 5 | 1.81s | 4.01s | 0.45x | 56.3 MiB | 36.5 MiB | 1.54x | yes |
+| `-super5` | BB11007 | 1 | 1.64s | 1.77s | 0.93x | 22.4 MiB | 23.5 MiB | 0.96x | yes |
+| `-super5` | BB11007 | 5 | 0.88s | 1.75s | 0.50x | 56.3 MiB | 37.0 MiB | 1.52x | yes |
+| `-super6` | BB11005 | 1 | 1.33s | 1.47s | 0.90x | 51.4 MiB | 53.4 MiB | 0.96x | yes |
+| `-super6` | BB11005 | 5 | 0.41s | 1.34s | 0.31x | 99.2 MiB | 58.7 MiB | 1.69x | no |
+| `-super6` | BB11007 | 1 | 0.59s | 0.65s | 0.91x | 28.4 MiB | 29.7 MiB | 0.96x | yes |
+| `-super6` | BB11007 | 5 | 0.20s | 0.42s | 0.48x | 80.9 MiB | 51.3 MiB | 1.58x | yes |
 
-The RDRP fixture is a deterministic subset containing the first 25 sequences
-from `muscle/test_data/rdrp/rdrp.fa` (`25` sequences, `10059` residues, max
-length `471`, average length `402.36`). C++ and Rust outputs were
-byte-identical.
-
-| Command | Fixture | Threads | C++ time | Rust time | Speed ratio | C++ RSS | Rust RSS | RSS ratio |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `-align` | RDRP25 | 1 | 19.13s | 11.13s | 1.72x | 43.0 MiB | 24.0 MiB | 1.79x |
-| `-align` | RDRP25 | 5 | 5.86s | 2.96s | 1.98x | 109.9 MiB | 53.4 MiB | 2.06x |
-
+`-super5` and `-super6` gain little from extra threads in muscle-rs yet, so
+upstream is faster there at `-threads 5`. Upstream `-super6` with more than
+one thread is not deterministic: its cluster distance step races on shared
+counters and on the random generator (U173 in [upstream-bugs/](upstream-bugs/README.md)).
+muscle-rs computes that step the way upstream does at `-threads 1`. That is why
+`-super6 BB11005 -threads 5` differs. `-super6`, `-uclustpd` and `-uclustpd2`
+pick new cluster seeds in batches of the thread count, so their output depends
+on `-threads` (default: the number of CPU cores), exactly as upstream's does.
 
 ## Differences from upstream
 
