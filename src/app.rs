@@ -998,9 +998,7 @@ pub fn mark_main_cpp_entry_opts_used(cli: &MuscleCli) {
 pub fn main() {
     crate::myutils::install_cli_panic_hook();
     // `std::env::args()` panics on non-UTF-8 arguments; C++ accepts any bytes.
-    let raw_args: Vec<String> = std::env::args_os()
-        .map(|a| os_str_to_text(&a))
-        .collect();
+    let raw_args: Vec<String> = std::env::args_os().map(|a| os_str_to_text(&a)).collect();
     // Tree walks (e.g. Newick output) recurse once per nesting level, like
     // C++; run on a large stack so deep caterpillar trees do not overflow
     // the default 8 MB main-thread stack. Only touched pages are committed.
@@ -1764,7 +1762,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
                     hp, cli.s_is, cli.s_il, cli.m_is, cli.m_il, cli.is_is, cli.il_il,
                 )
             },
-            |mpc, pair_index| mpc_flat_calc_posterior(mpc, pair_index),
+            mpc_flat_calc_posteriors_of,
             |mpc, msa1, msa2| mpc_flat_align_alns(mpc, msa1, msa2).0,
         );
         String::new()
@@ -1778,7 +1776,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
                     hp, cli.s_is, cli.s_il, cli.m_is, cli.m_il, cli.is_is, cli.il_il,
                 )
             },
-            |mpc, pair_index| mpc_flat_calc_posterior(mpc, pair_index),
+            mpc_flat_calc_posteriors_of,
         );
         String::new()
     } else if let Some(input_file_name) = &cli.build_prof3 {
@@ -2121,11 +2119,6 @@ pub fn main_with_args(raw_args: Vec<String>) {
             cli.outdir.as_deref().unwrap_or(""),
             &ap,
             |m3, ap, input_seqs| {
-                static BATCH_GLOBAL_INPUT_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-                let _global_input_guard = BATCH_GLOBAL_INPUT_LOCK
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                set_global_input_ms(input_seqs);
                 muscle3_run(
                     m3,
                     ap,

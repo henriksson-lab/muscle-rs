@@ -22,9 +22,7 @@ pub fn tree_get_any_non_leaf_node(t: &Tree) -> uint {
 pub fn newick_label(name: &str) -> std::borrow::Cow<'_, str> {
     let plain = !name.is_empty()
         && !name.starts_with(['\'', '"', '['])
-        && !name
-            .bytes()
-            .any(|c| b"():;,".contains(&c) || is_c_space(c));
+        && !name.bytes().any(|c| b"():;,".contains(&c) || is_c_space(c));
     if plain {
         name.into()
     } else {

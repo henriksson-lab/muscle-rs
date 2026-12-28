@@ -5,15 +5,15 @@ use crate::*;
 /// Align two MSAs by combining their ungapped sequences, computing pairwise
 /// posteriors and delegating the final alignment to `align_alns`.
 #[track_caller]
-pub fn prof_align<FCalcPosterior, FAlignAlns>(
+pub fn prof_align<FCalcPosteriors, FAlignAlns>(
     mpc: &mut MPCFlat,
     msa1: &MultiSequence,
     msa2: &MultiSequence,
-    mut calc_posterior: FCalcPosterior,
+    mut calc_posteriors: FCalcPosteriors,
     mut align_alns: FAlignAlns,
 ) -> MultiSequence
 where
-    FCalcPosterior: FnMut(&mut MPCFlat, uint),
+    FCalcPosteriors: FnMut(&mut MPCFlat, &[uint]),
     FAlignAlns: FnMut(&mut MPCFlat, &MultiSequence, &MultiSequence) -> MultiSequence,
 {
     let seq_count1 = msa1.seqs.len() as uint;
@@ -47,19 +47,11 @@ where
     assert!(pair_count > 0);
     mpc_flat_alloc_pair_count(mpc, pair_count);
     mpc_flat_init_dist_mx(mpc);
-    // C++ profalign.cpp:34 GetRequestedThreadCount().
-    let _ = get_requested_thread_count();
-
-    let pair_count2 = seq_count1 * seq_count2;
-    let mut pair_counter = 0_u32;
-    for seq_index1 in 0..seq_count1 {
-        for seq_index2 in 0..seq_count2 {
-            let _ = progress_step(pair_counter, pair_count2, "Calc posteriors");
-            pair_counter += 1;
-            let pair_index = mpc_flat_get_pair_index(mpc, seq_index1, seq_count1 + seq_index2);
-            calc_posterior(mpc, pair_index);
-        }
-    }
+    let pair_indexes: Vec<uint> = (0..seq_count1)
+        .flat_map(|i| (0..seq_count2).map(move |j| (i, seq_count1 + j)))
+        .map(|(i, j)| mpc_flat_get_pair_index(mpc, i, j))
+        .collect();
+    calc_posteriors(mpc, &pair_indexes);
 
     align_alns(mpc, msa1, msa2)
 }
@@ -67,18 +59,18 @@ where
 /// `profalign` subcommand: load two input MFAs, configure HMM params and write
 /// the aligned profile-profile MSA to the output file.
 #[track_caller]
-pub fn cmd_profalign<FCmdLineUpdate, FCalcPosterior, FAlignAlns>(
+pub fn cmd_profalign<FCmdLineUpdate, FCalcPosteriors, FAlignAlns>(
     profalign_file_name: &str,
     input2_file_name: &str,
     output_file_name: &str,
     perturb_seed: Option<uint>,
     mut cmd_line_update: FCmdLineUpdate,
-    mut calc_posterior: FCalcPosterior,
+    mut calc_posteriors: FCalcPosteriors,
     mut align_alns: FAlignAlns,
 ) -> (HMMParams, MultiSequence)
 where
     FCmdLineUpdate: FnMut(&mut HMMParams),
-    FCalcPosterior: FnMut(&mut MPCFlat, uint),
+    FCalcPosteriors: FnMut(&mut MPCFlat, &[uint]),
     FAlignAlns: FnMut(&mut MPCFlat, &MultiSequence, &MultiSequence) -> MultiSequence,
 {
     let mut msa1 = MultiSequence::default();
@@ -110,7 +102,13 @@ where
     hmm_params_to_pair_hmm(&hp);
 
     let mut mpc = MPCFlat::default();
-    let msa = prof_align(&mut mpc, &msa1, &msa2, &mut calc_posterior, &mut align_alns);
+    let msa = prof_align(
+        &mut mpc,
+        &msa1,
+        &msa2,
+        &mut calc_posteriors,
+        &mut align_alns,
+    );
     multi_sequence_write_mfa(&msa, output_file_name);
     (hp, msa)
 }

@@ -99,7 +99,10 @@ impl Case {
             .args(args.split_whitespace())
             .output()
             .unwrap();
-        (o.status.code(), String::from_utf8_lossy(&o.stderr).into_owned())
+        (
+            o.status.code(),
+            String::from_utf8_lossy(&o.stderr).into_owned(),
+        )
     }
 
     fn output(&self, args: &str) -> String {
@@ -111,7 +114,10 @@ impl Case {
     fn dies(&self, args: &str, msg: &str) {
         let (code, err) = self.run(args);
         assert_eq!(code, Some(1), "{args}: {err}");
-        assert!(err.contains(msg) && !err.contains("Internal error"), "{args}: {err}");
+        assert!(
+            err.contains(msg) && !err.contains("Internal error"),
+            "{args}: {err}"
+        );
     }
 }
 
@@ -125,8 +131,14 @@ fn transaln_pads_other_sequences_inserts_before_the_column() {
     let f = ">f1\nMKVLAAGIVWLLWWWPPCGSTHDEFRNPQY\n>f2\nMKVLSAGIVWLLCASTHDEFKNPQY\n";
     let c = Case::new("transaln", &[("r", r), ("f", f)]);
     let out = c.output("-transaln f -ref r");
-    assert!(out.contains(">r2\nMKVLSAGIVWLL-----CASTHDEFKNPQY\n"), "{out}");
-    assert!(out.contains(">f2\nMKVLSAGIVWLL-----CASTHDEFKNPQY\n"), "{out}");
+    assert!(
+        out.contains(">r2\nMKVLSAGIVWLL-----CASTHDEFKNPQY\n"),
+        "{out}"
+    );
+    assert!(
+        out.contains(">f2\nMKVLSAGIVWLL-----CASTHDEFKNPQY\n"),
+        "{out}"
+    );
 }
 
 #[test]
@@ -147,7 +159,10 @@ fn unknown_protein_distance_is_not_a_hit() {
         let (i, j) = (tree.find(x).unwrap(), tree.find(y).unwrap());
         !tree[i.min(j)..i.max(j)].contains(')')
     };
-    assert!(pairs("a:", "b:") && pairs("c:", "d:") && !pairs("b:", "c:"), "{tree}");
+    assert!(
+        pairs("a:", "b:") && pairs("c:", "d:") && !pairs("b:", "c:"),
+        "{tree}"
+    );
 }
 
 #[test]
@@ -181,7 +196,10 @@ fn reference_and_ensemble_need_the_same_number_of_sequences() {
     let c = Case::new("refcount", &[("e", efa), ("few", few), ("many", many)]);
     for cmd in ["-colscore_efa", "-addconfseq"] {
         for r in ["few", "many"] {
-            c.dies(&format!("{cmd} e -ref {r} -output o"), "SortMSA, different nr seqs");
+            c.dies(
+                &format!("{cmd} e -ref {r} -output o"),
+                "SortMSA, different nr seqs",
+            );
         }
     }
 }
@@ -218,14 +236,23 @@ fn consseq_keeps_wildcard_columns() {
 #[test]
 fn input_labels_may_look_like_internal_cluster_names() {
     let seqs = [
-        "QQCKTSPVSPWHTF", "LMEYKVYFLEDMGK", "MKVLAAGIVWLLCGSTHDEF", "MKVLSAGIWLLCASTHDEF",
-        "GGHHPPWWYYNNQQRRSSTT", "GGHHPWWYYNQQRRSTT", "DEDEKRKRFFLLIIVVAAGG", "CCWWHHMMFFYYPPGGTTSS",
+        "QQCKTSPVSPWHTF",
+        "LMEYKVYFLEDMGK",
+        "MKVLAAGIVWLLCGSTHDEF",
+        "MKVLSAGIWLLCASTHDEF",
+        "GGHHPPWWYYNNQQRRSSTT",
+        "GGHHPWWYYNQQRRSTT",
+        "DEDEKRKRFFLLIIVVAAGG",
+        "CCWWHHMMFFYYPPGGTTSS",
     ];
     let fasta = |prefix: &str| -> String {
         let rows = seqs.iter().enumerate();
         rows.map(|(i, s)| format!(">{prefix}{i}\n{s}\n")).collect()
     };
-    let c = Case::new("cluster_labels", &[("cl", &fasta("Cluster")), ("sq", &fasta("Sq"))]);
+    let c = Case::new(
+        "cluster_labels",
+        &[("cl", &fasta("Cluster")), ("sq", &fasta("Sq"))],
+    );
     for cmd in ["-super4", "-super5"] {
         let expected = c.output(&format!("{cmd} sq"));
         let got = c.output(&format!("{cmd} cl"));
@@ -257,9 +284,15 @@ fn mega_counts_are_checked_against_the_file_length() {
     let feat = format!("mega\t{huge}\t1\t1.0\t0.1\n");
     let prof = format!("mega\t0\t{huge}\t1.0\t0.1\n");
     let chain = format!("mega\t0\t1\t1.0\t0.1\nchain\t0\ta\t{huge}\n");
-    let c = Case::new("mega", &[("f.mega", &feat), ("p.mega", &prof), ("c.mega", &chain)]);
+    let c = Case::new(
+        "mega",
+        &[("f.mega", &feat), ("p.mega", &prof), ("c.mega", &chain)],
+    );
     for f in ["f", "p", "c"] {
-        c.dies(&format!("-align {f}.mega -output o"), "Unexpected end of mega file");
+        c.dies(
+            &format!("-align {f}.mega -output o"),
+            "Unexpected end of mega file",
+        );
     }
 }
 
@@ -277,7 +310,10 @@ fn all_gap_rows_and_columns_die_cleanly() {
     );
     c.dies("-pprog l -output o", "Empty sequence >b in m1");
     c.dies("-eadistmx_msas l -output o", "Empty sequence >b in m1");
-    c.dies("-colscore_efa e -ref r -output o", "colscoreefa.cpp(10) assert failed");
+    c.dies(
+        "-colscore_efa e -ref r -output o",
+        "colscoreefa.cpp(10) assert failed",
+    );
 }
 
 #[test]
@@ -312,7 +348,9 @@ fn qscore_counts_pairs_in_64_bits() {
     // reference pairs are right.
     let rf: String = (0..70_000).map(|i| format!(">s{i}\nMK\n")).collect();
     let row = |i| if i % 2 == 0 { "MK-" } else { "-MK" };
-    let test: String = (0..70_000).map(|i| format!(">s{i}\n{}\n", row(i))).collect();
+    let test: String = (0..70_000)
+        .map(|i| format!(">s{i}\n{}\n", row(i)))
+        .collect();
     let c = Case::new("qscore", &[("t", &test), ("r", &rf)]);
     let o = std::process::Command::new(env!("CARGO_BIN_EXE_muscle_rs"))
         .current_dir(&c.0)

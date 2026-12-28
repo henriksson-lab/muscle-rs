@@ -156,7 +156,8 @@ pub fn cmd_qscore_oldcode_with_options(
             test_col_index_count[*col as usize] = 0;
         }
         correct_pair_count += col_pair_count;
-        ref_aligned_pair_count += uint64::from(non_gapped_count) * uint64::from(non_gapped_count.saturating_sub(1)) / 2;
+        ref_aligned_pair_count +=
+            uint64::from(non_gapped_count) * uint64::from(non_gapped_count.saturating_sub(1)) / 2;
         if verbose {
             verbose_log.push_str(&format!(
                 "{ref_col_index:6}  {:6}  {non_gapped_count:9}  {:7}  {correct_col_count:8}  ",

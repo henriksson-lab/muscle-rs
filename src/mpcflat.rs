@@ -380,6 +380,25 @@ pub fn mpc_flat_calc_posteriors(mpc: &mut MPCFlat) {
     });
 }
 
+/// Compute the sparse pair posterior for the pairs `pair_indexes`.
+#[track_caller]
+pub fn mpc_flat_calc_posteriors_of(mpc: &mut MPCFlat, pair_indexes: &[uint]) {
+    let shared = &*mpc;
+    let results = par_map(
+        pair_indexes.len(),
+        get_requested_thread_count() as usize,
+        |i| {
+            let _ = progress_step(i as uint, pair_indexes.len() as uint, "Calc posteriors");
+        },
+        |i| mpc_flat_calc_posterior_result(shared, pair_indexes[i]),
+    );
+    for (&pair_index, (sparse_post, ea, x, y)) in pair_indexes.iter().zip(results) {
+        mpc.sparse_posts1[pair_index as usize] = Some(sparse_post);
+        mpc.dist_mx[x as usize][y as usize] = ea;
+        mpc.dist_mx[y as usize][x as usize] = ea;
+    }
+}
+
 /// Run the configured number of randomised refinement iterations.
 #[track_caller]
 pub fn mpc_flat_refine<FRand, FAlignAlns>(

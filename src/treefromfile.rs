@@ -90,11 +90,7 @@ pub fn tree_get_token(file: &mut TextFile, bytes: uint) -> (NEWICKTOKENTYPE, Str
 /// Read the rest of a token that started with `quote`. A doubled quote stands
 /// for the quote itself, and the token may be empty; upstream has neither.
 #[track_caller]
-fn tree_get_quoted_token(
-    file: &mut TextFile,
-    quote: u8,
-    bytes: uint,
-) -> (NEWICKTOKENTYPE, String) {
+fn tree_get_quoted_token(file: &mut TextFile, quote: u8, bytes: uint) -> (NEWICKTOKENTYPE, String) {
     let mut token = Vec::new();
     loop {
         let Some(c) = text_file_get_char(file) else {

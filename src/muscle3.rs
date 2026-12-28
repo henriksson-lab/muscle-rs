@@ -71,6 +71,14 @@ where
     m3.pp3.msa = msa;
     assert!(multi_sequence_is_aligned(&m3.pp3.msa));
 
+    // Upstream looks the labels up in the global input, which only one run at a
+    // time can use.
+    let label_to_index: std::collections::HashMap<&str, usize> = input_seqs
+        .seqs
+        .iter()
+        .enumerate()
+        .map(|(i, seq)| (seq.label.as_str(), i))
+        .collect();
     let tree_iters = m3.ap.as_ref().unwrap().tree_iters;
     for _tree_iter in 0..tree_iters {
         let mut msa_input_order = MultiSequence {
@@ -80,9 +88,7 @@ where
         };
         for k in 0..seq_count {
             let seq = &m3.pp3.msa.seqs[k as usize];
-            let seq_index = get_gsi_by_label(&seq.label);
-            assert!(seq_index < seq_count);
-            msa_input_order.seqs[seq_index as usize] = seq.clone();
+            msa_input_order.seqs[label_to_index[seq.label.as_str()]] = seq.clone();
         }
 
         m3.dist_mx = get_kimura_dist_mx(&msa_input_order);

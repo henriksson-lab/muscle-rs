@@ -28,10 +28,7 @@ pub static MAKE_SUBST_MX_STATE: std::sync::Mutex<MakeSubstMxState> =
 
 /// Rows are shared: a copy per pair took gigabytes for a few MB of input.
 pub static MAKE_SUBST_MX_LABEL_PAIR_TO_ROWS: std::sync::Mutex<
-    std::collections::BTreeMap<
-        (String, String),
-        (std::sync::Arc<str>, std::sync::Arc<str>),
-    >,
+    std::collections::BTreeMap<(String, String), (std::sync::Arc<str>, std::sync::Arc<str>)>,
 > = std::sync::Mutex::new(std::collections::BTreeMap::new());
 
 /// The rows of `msa` reduced to its aligned letters: insert columns (lower-case
@@ -44,8 +41,8 @@ pub fn upper_case_rows(msa: &MultiSequence) -> Vec<String> {
     let col_count = msa.seqs.first().map_or(0, |seq| seq.char_vec.len());
     for col in 0..col_count {
         let letters = || msa.seqs.iter().map(|seq| seq.char_vec[col]);
-        let is_insert = letters().any(|c| c.is_ascii_lowercase())
-            && !letters().any(|c| c.is_ascii_uppercase());
+        let is_insert =
+            letters().any(|c| c.is_ascii_lowercase()) && !letters().any(|c| c.is_ascii_uppercase());
         if is_insert {
             continue;
         }
@@ -347,8 +344,7 @@ pub fn cmd_make_substmx(
             let ci = AMINO_ALPHA.as_bytes()[i] as char;
             out.push(ci);
             for j in 0..20 {
-                let freq_ij =
-                    state.letter_pair_counts[i][j] as f64 / state.total_pairs as f64;
+                let freq_ij = state.letter_pair_counts[i][j] as f64 / state.total_pairs as f64;
                 let score = (freq_ij / (freqs[i] * freqs[j])).log2();
                 out.push_str(&format!("\t{}", c_fmt_f(score, 3)));
             }

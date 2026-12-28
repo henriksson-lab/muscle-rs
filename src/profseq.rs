@@ -5,14 +5,14 @@ use crate::*;
 /// Align a single sequence against an MSA via per-row posteriors, returning the
 /// MSA-vs-sequence alignment path.
 #[track_caller]
-pub fn prof_seq<FCalcPosterior>(
+pub fn prof_seq<FCalcPosteriors>(
     mpc: &mut MPCFlat,
     msa1: &MultiSequence,
     seq2: &Sequence,
-    mut calc_posterior: FCalcPosterior,
+    mut calc_posteriors: FCalcPosteriors,
 ) -> String
 where
-    FCalcPosterior: FnMut(&mut MPCFlat, uint),
+    FCalcPosteriors: FnMut(&mut MPCFlat, &[uint]),
 {
     let mut path = String::new();
     let seq_count1 = msa1.seqs.len() as uint;
@@ -41,19 +41,14 @@ where
     assert!(pair_count > 0);
     mpc_flat_alloc_pair_count(mpc, pair_count);
     mpc_flat_init_dist_mx(mpc);
-    // C++ profseq.cpp:32 reads the thread count (marks -threads used).
-    let _ = get_requested_thread_count();
     if mpc.weights.len() < combined_seqs.seqs.len() {
         mpc.weights = vec![1.0; combined_seqs.seqs.len()];
     }
 
-    let mut pair_counter = 0_u32;
-    for seq_index1 in 0..seq_count1 {
-        let _ = progress_step(pair_counter, seq_count1, "Calc posteriors");
-        pair_counter += 1;
-        let pair_index = mpc_flat_get_pair_index(mpc, seq_index1, seq_count1);
-        calc_posterior(mpc, pair_index);
-    }
+    let pair_indexes: Vec<uint> = (0..seq_count1)
+        .map(|i| mpc_flat_get_pair_index(mpc, i, seq_count1))
+        .collect();
+    calc_posteriors(mpc, &pair_indexes);
 
     let mut msa2 = MultiSequence::default();
     msa2.seqs.push(seq2.clone());
@@ -70,16 +65,16 @@ where
 /// `profseq` subcommand: align each query sequence against the input MSA and
 /// return the alignment paths.
 #[track_caller]
-pub fn cmd_profseq<FCmdLineUpdate, FCalcPosterior>(
+pub fn cmd_profseq<FCmdLineUpdate, FCalcPosteriors>(
     profseq_file_name: &str,
     input2_file_name: &str,
     perturb_seed: Option<uint>,
     mut cmd_line_update: FCmdLineUpdate,
-    mut calc_posterior: FCalcPosterior,
+    mut calc_posteriors: FCalcPosteriors,
 ) -> (HMMParams, Vec<String>)
 where
     FCmdLineUpdate: FnMut(&mut HMMParams),
-    FCalcPosterior: FnMut(&mut MPCFlat, uint),
+    FCalcPosteriors: FnMut(&mut MPCFlat, &[uint]),
 {
     let mut msa1 = MultiSequence::default();
     let mut query = MultiSequence::default();
@@ -125,9 +120,7 @@ where
     let mut paths = Vec::new();
     for seq in &query.seqs {
         let mut mpc = MPCFlat::default();
-        let path = prof_seq(&mut mpc, &msa1, seq, |mpc, pair_index| {
-            calc_posterior(mpc, pair_index)
-        });
+        let path = prof_seq(&mut mpc, &msa1, seq, &mut calc_posteriors);
         log(&format!("{path}\n"));
         paths.push(path);
     }

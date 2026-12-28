@@ -23,26 +23,31 @@ pub fn p_prog_get_post_pairs_aligned_flat(
     assert!(sparse_posts.is_empty());
 
     sparse_posts.resize(pair_count as usize, MySparseMx::default());
-    // C++ getpostpairsalignedflat.cpp:24 reads the thread count (marks -threads used).
-    let _ = get_requested_thread_count();
-
+    let min = seq_count1.min(seq_count2);
+    let max = seq_count1.max(seq_count2);
+    let progress_msg = format!("{progress_str} [{min} x {max}, {pair_count} pairs]");
+    let results = par_map(
+        pair_count as usize,
+        get_requested_thread_count() as usize,
+        |pair_index| {
+            let _ = progress_step(pair_index as uint, pair_count, &progress_msg);
+        },
+        |pair_index| {
+            p_prog_calc_post_pair_aligned_flat_result(
+                msa1,
+                msa2,
+                seq_indexes1,
+                seq_indexes2,
+                seq_count1,
+                seq_count2,
+                pair_index as uint,
+            )
+        },
+    );
+    // Summed in pair order: the result does not depend on the threads.
     let mut sum_ea = 0.0_f32;
-    for pair_index in 0..pair_count {
-        let min = seq_count1.min(seq_count2);
-        let max = seq_count1.max(seq_count2);
-        let progress_msg = format!("{progress_str} [{min} x {max}, {pair_count} pairs]");
-        let _ = progress_step(pair_index, pair_count, &progress_msg);
-
-        let (sparse_post, ea) = p_prog_calc_post_pair_aligned_flat_result(
-            msa1,
-            msa2,
-            seq_indexes1,
-            seq_indexes2,
-            seq_count1,
-            seq_count2,
-            pair_index,
-        );
-        sparse_posts[pair_index as usize] = sparse_post;
+    for (sparse_post, (result, ea)) in sparse_posts.iter_mut().zip(results) {
+        *sparse_post = result;
         sum_ea += ea;
     }
     sum_ea / pair_count as f32

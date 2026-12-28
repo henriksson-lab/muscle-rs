@@ -184,7 +184,8 @@ pub fn cmd_qscore_with_options(
 
         correct_pair_count += col_pair_count;
         if non_gapped_count > 0 {
-            ref_aligned_pair_count += uint64::from(non_gapped_count) * uint64::from(non_gapped_count - 1) / 2;
+            ref_aligned_pair_count +=
+                uint64::from(non_gapped_count) * uint64::from(non_gapped_count - 1) / 2;
         }
 
         if verbose {

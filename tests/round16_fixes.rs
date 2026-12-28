@@ -21,7 +21,10 @@ impl Case {
             .args(args.split_whitespace())
             .output()
             .unwrap();
-        (o.status.code(), String::from_utf8_lossy(&o.stderr).into_owned())
+        (
+            o.status.code(),
+            String::from_utf8_lossy(&o.stderr).into_owned(),
+        )
     }
 
     /// Runs `args` followed by `opt o` and returns the text of file `o`.
@@ -38,7 +41,10 @@ impl Case {
     fn dies(&self, args: &str, msg: &str) {
         let (code, err) = self.run(args);
         assert_eq!(code, Some(1), "{args}: {err}");
-        assert!(err.contains(msg) && !err.contains("Internal error"), "{args}: {err}");
+        assert!(
+            err.contains(msg) && !err.contains("Internal error"),
+            "{args}: {err}"
+        );
     }
 }
 
@@ -82,10 +88,18 @@ fn to_rna(fa: &str) -> String {
 fn rna_and_dna_give_the_same_distances_and_alignments() {
     let dna = dna_family();
     let c = Case::new("rna", &[("d", &dna), ("r", &to_rna(&dna))]);
-    for cmd in ["-super7 F -shrub_size 4", "-super6 F -super6_maxpd1 0.4 -threads 1", "-protdists F"] {
+    for cmd in [
+        "-super7 F -shrub_size 4",
+        "-super6 F -super6_maxpd1 0.4 -threads 1",
+        "-protdists F",
+    ] {
         let d = c.output(&cmd.replace('F', "d"));
         let r = c.output(&cmd.replace('F', "r"));
-        assert_eq!(r, if cmd.contains("super") { to_rna(&d) } else { d }, "{cmd}");
+        assert_eq!(
+            r,
+            if cmd.contains("super") { to_rna(&d) } else { d },
+            "{cmd}"
+        );
     }
     let d = c.output_to("-swdistmx d", "-guidetreeout");
     assert_eq!(c.output_to("-swdistmx r", "-guidetreeout"), d);
@@ -122,7 +136,10 @@ fn make_substmx_does_not_depend_on_sequence_order() {
     assert_eq!(c.run("-make_substmx l2 -output o2 -log g2").0, Some(0));
     let counts = |f: &str| -> Vec<String> {
         let text = std::fs::read_to_string(c.0.join(f)).unwrap();
-        text.lines().filter(|l| l.contains("A=")).map(String::from).collect()
+        text.lines()
+            .filter(|l| l.contains("A="))
+            .map(String::from)
+            .collect()
     };
     assert_eq!(counts("g1").len(), 20);
     assert_eq!(counts("g1"), counts("g2"));
@@ -132,14 +149,23 @@ fn make_substmx_does_not_depend_on_sequence_order() {
 fn pprog_input_may_be_called_join1() {
     let fa = |l: &str| format!(">{l}1\nMKVLAAGCDEFHI\n>{l}2\nMKVLSAGCDEYHI\n");
     let (a, b, d) = (fa("a"), fa("b"), fa("d"));
-    let c = Case::new("join1", &[("Join1", &a), ("x", &b), ("y", &d), ("l", "Join1\nx\ny\n")]);
+    let c = Case::new(
+        "join1",
+        &[("Join1", &a), ("x", &b), ("y", &d), ("l", "Join1\nx\ny\n")],
+    );
     assert_eq!(c.output("-pprog l").matches('>').count(), 6);
 }
 
 #[test]
 fn colscore_efa_needs_an_upper_case_reference_column() {
-    let c = Case::new("colscore", &[("e", "<x\n>a\nMV\n>b\nMV\n"), ("r", ">a\nmv\n>b\nmv\n")]);
-    c.dies("-colscore_efa e -ref r -output o", "No upper case columns in ref");
+    let c = Case::new(
+        "colscore",
+        &[("e", "<x\n>a\nMV\n>b\nMV\n"), ("r", ">a\nmv\n>b\nmv\n")],
+    );
+    c.dies(
+        "-colscore_efa e -ref r -output o",
+        "No upper case columns in ref",
+    );
 }
 
 #[test]
@@ -160,7 +186,10 @@ fn gapped_nucleotide_alignments_are_still_nucleotide() {
 #[test]
 fn transaln_uses_the_most_similar_reference_row() {
     let r = ">r1\nMKVLAAGIVWLLCGSTHDEFRNPQY---\n>r2\nWWHHPPGGKKDDEEFFYYRRNNQQSSTT\n";
-    let c = Case::new("transaln", &[("r", r), ("f", ">f\nWWHHPPGGKKDDEEFFYYRRNNQQSSTT\n")]);
+    let c = Case::new(
+        "transaln",
+        &[("r", r), ("f", ">f\nWWHHPPGGKKDDEEFFYYRRNNQQSSTT\n")],
+    );
     let out = c.output("-transaln f -ref r");
     assert!(out.ends_with(">f\nWWHHPPGGKKDDEEFFYYRRNNQQSSTT\n"), "{out}");
 }
@@ -219,7 +248,12 @@ fn bench_sample_can_take_any_set() {
 fn uclust_finds_similar_sequences() {
     let c = Case::new("uclust", &[]);
     let fa = repo("upstream-bugs/inputs/uclust_similar.fa");
-    assert_eq!(c.output(&format!("-uclust {fa} -minea 0.9")).matches('>').count(), 1);
+    assert_eq!(
+        c.output(&format!("-uclust {fa} -minea 0.9"))
+            .matches('>')
+            .count(),
+        1
+    );
 }
 
 #[test]
@@ -232,8 +266,14 @@ fn hmmin_must_fit_the_alphabet() {
         c.output(&format!("-align {x} -hmmin {x}.hmm"));
     }
     for cmd in ["-align", "-super5"] {
-        c.dies(&format!("{cmd} aa -hmmin nt.hmm -output o"), "sequences are amino acid");
-        c.dies(&format!("{cmd} nt -hmmin aa.hmm -output o"), "sequences are nucleotide");
+        c.dies(
+            &format!("{cmd} aa -hmmin nt.hmm -output o"),
+            "sequences are amino acid",
+        );
+        c.dies(
+            &format!("{cmd} nt -hmmin aa.hmm -output o"),
+            "sequences are nucleotide",
+        );
     }
 }
 
@@ -241,7 +281,12 @@ fn hmmin_must_fit_the_alphabet() {
 fn labels_that_are_not_utf8_are_written_unchanged() {
     let c = Case::new("latin1", &[]);
     // Latin-1, valid UTF-8, and the characters used for raw bytes themselves.
-    let labels: [&[u8]; 4] = [b"M\xfcller", b"M\xf6ller", "Mäller".as_bytes(), b"x\xf4\x8f\xbf\xbf\xf4"];
+    let labels: [&[u8]; 4] = [
+        b"M\xfcller",
+        b"M\xf6ller",
+        "Mäller".as_bytes(),
+        b"x\xf4\x8f\xbf\xbf\xf4",
+    ];
     let mut fa = Vec::new();
     for l in labels {
         fa.extend([b">", l, b"\nMKVLAAGIVWLLCGSTH\n"].concat());
@@ -265,7 +310,8 @@ fn raw_bytes_round_trip() {
         let bytes: Vec<u8> = (0..len % 40)
             .map(|_| {
                 x = x.wrapping_mul(1_103_515_245).wrapping_add(12345);
-                [b'a', 0xC3, 0xBC, 0xF4, 0x8F, 0xBE, 0xBF, 0x80, 0xFF, 0xE9][(x >> 16) as usize % 10]
+                [b'a', 0xC3, 0xBC, 0xF4, 0x8F, 0xBE, 0xBF, 0x80, 0xFF, 0xE9]
+                    [(x >> 16) as usize % 10]
             })
             .collect();
         let text = bytes_to_text(&bytes);
@@ -276,7 +322,9 @@ fn raw_bytes_round_trip() {
 #[test]
 fn guide_trees_with_any_label_can_be_read_back() {
     let long = "x".repeat(1500);
-    let labels = ["a b", "c,d", "(e)", "f:1;", "'g'", "\"h", "[i]", "j'k l", &long, "plain"];
+    let labels = [
+        "a b", "c,d", "(e)", "f:1;", "'g'", "\"h", "[i]", "j'k l", &long, "plain",
+    ];
     let mut fa = String::new();
     for (i, l) in labels.iter().enumerate() {
         fa += &format!(">{l}\nMKVLAAGIVWLLCGSTH{}\n", &"ACDEFGHIKL"[i..]);
@@ -285,7 +333,10 @@ fn guide_trees_with_any_label_can_be_read_back() {
     // Quits after writing the tree.
     assert_eq!(c.run("-align f -guidetreeout t -output o").0, Some(0));
     let tree = std::fs::read_to_string(c.0.join("t")).unwrap();
-    assert!(tree.contains("'j''k l':") && tree.contains("\nplain:"), "{tree}");
+    assert!(
+        tree.contains("'j''k l':") && tree.contains("\nplain:"),
+        "{tree}"
+    );
     let out = c.output("-super7 f -guidetreein t");
     for l in labels {
         assert!(out.contains(&format!(">{l}\n")), "{l}");
@@ -294,7 +345,14 @@ fn guide_trees_with_any_label_can_be_read_back() {
 
 #[test]
 fn reference_without_aligned_pairs_scores_zero() {
-    let c = Case::new("nan", &[("x", ">a\nMK---\n>b\n---VL\n"), ("y", ">a\nMK\n>b\nMK\n"), ("l", "x\ny\n")]);
+    let c = Case::new(
+        "nan",
+        &[
+            ("x", ">a\nMK---\n>b\n---VL\n"),
+            ("y", ">a\nMK\n>b\nMK\n"),
+            ("l", "x\ny\n"),
+        ],
+    );
     let out = c.output("-qscoredir l -testdir ./ -refdir ./");
     assert!(out.contains("avgq=0.5000"), "{out}");
 }
@@ -304,7 +362,10 @@ fn super5_puts_inserts_in_the_right_columns() {
     let c = Case::new("super5", &[]);
     let fa = repo("upstream-bugs/inputs/super5_inserts.fa");
     let out = c.output(&format!("-super5 {fa} -super5_minea1 .8 -threads 1"));
-    let rows: Vec<&str> = out.lines().filter(|l| l.starts_with("WD--K-----")).collect();
+    let rows: Vec<&str> = out
+        .lines()
+        .filter(|l| l.starts_with("WD--K-----"))
+        .collect();
     // s1, s2 and s4: `E`/`S` after the 5-column insert of s0. Upstream moves s4's.
     assert_eq!(rows.len(), 3, "{out}");
 }
@@ -341,9 +402,16 @@ fn sw_scores_rna_as_dna() {
         assert_eq!(c.run(&format!("-sw {f} -log l")).0, Some(0));
         let log = std::fs::read_to_string(c.0.join("l")).unwrap();
         let from = log.find("avg length").unwrap();
-        let to = log.find("Finished").or(log.find("Elapsed")).unwrap_or(log.len());
+        let to = log
+            .find("Finished")
+            .or(log.find("Elapsed"))
+            .unwrap_or(log.len());
         // Progress lines show the memory in use.
-        log[from..to].lines().filter(|l| !l.contains("Mb ")).collect::<Vec<_>>().join("\n")
+        log[from..to]
+            .lines()
+            .filter(|l| !l.contains("Mb "))
+            .collect::<Vec<_>>()
+            .join("\n")
     };
     assert!(out("d").len() > 100);
     assert_eq!(out("d"), out("r").replace('U', "T"));

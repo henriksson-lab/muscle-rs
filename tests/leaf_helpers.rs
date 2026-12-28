@@ -253,8 +253,10 @@ fn flat_buffer_sizes_match_cpp_formulas() {
         &mut prof_mpc,
         &prof_msa1,
         &prof_msa2,
-        |mpc, pair_index| {
-            prof_pairs.push(mpc_flat_get_pair(mpc, pair_index));
+        |mpc, pair_indexes| {
+            for &pair_index in pair_indexes {
+                prof_pairs.push(mpc_flat_get_pair(mpc, pair_index));
+            }
         },
         |mpc, msa1, msa2| {
             assert_eq!(mpc.labels, vec!["p1a", "p1b", "p2a"]);
@@ -305,8 +307,10 @@ fn flat_buffer_sizes_match_cpp_formulas() {
         prof_out_file.to_str().unwrap(),
         None,
         |_hp| {},
-        |mpc, pair_index| {
-            cmd_prof_pairs.push(mpc_flat_get_pair(mpc, pair_index));
+        |mpc, pair_indexes| {
+            for &pair_index in pair_indexes {
+                cmd_prof_pairs.push(mpc_flat_get_pair(mpc, pair_index));
+            }
         },
         |_mpc, msa1, msa2| {
             let mut out = MultiSequence::default();
@@ -347,14 +351,16 @@ fn flat_buffer_sizes_match_cpp_formulas() {
         &mut profseq_mpc,
         &profseq_profile,
         &profseq_query,
-        |mpc, pair_index| {
-            profseq_pairs.push(mpc_flat_get_pair(mpc, pair_index));
-            my_sparse_mx_from_post(
-                mpc_flat_get_sparse_post(mpc, pair_index),
-                &[1.0, 0.0, 0.0, 1.0],
-                2,
-                2,
-            );
+        |mpc, pair_indexes| {
+            for &pair_index in pair_indexes {
+                profseq_pairs.push(mpc_flat_get_pair(mpc, pair_index));
+                my_sparse_mx_from_post(
+                    mpc_flat_get_sparse_post(mpc, pair_index),
+                    &[1.0, 0.0, 0.0, 1.0],
+                    2,
+                    2,
+                );
+            }
         },
     );
     assert_eq!(profseq_pairs, vec![(0, 2), (1, 2)]);
@@ -372,14 +378,16 @@ fn flat_buffer_sizes_match_cpp_formulas() {
         profseq_query_file.to_str().unwrap(),
         None,
         |_hp| {},
-        |mpc, pair_index| {
-            cmd_profseq_pairs.push(mpc_flat_get_pair(mpc, pair_index));
-            my_sparse_mx_from_post(
-                mpc_flat_get_sparse_post(mpc, pair_index),
-                &[1.0, 0.0, 0.0, 1.0],
-                2,
-                2,
-            );
+        |mpc, pair_indexes| {
+            for &pair_index in pair_indexes {
+                cmd_profseq_pairs.push(mpc_flat_get_pair(mpc, pair_index));
+                my_sparse_mx_from_post(
+                    mpc_flat_get_sparse_post(mpc, pair_index),
+                    &[1.0, 0.0, 0.0, 1.0],
+                    2,
+                    2,
+                );
+            }
         },
     );
     set_log_file_name("");
@@ -388,13 +396,6 @@ fn flat_buffer_sizes_match_cpp_formulas() {
     assert_eq!(
         sequence_get_seq_as_string(&get_global_input_seq_by_label("q1")),
         "EFIL"
-    );
-    let profseq_progress_log = std::fs::read_to_string(&progress_log_file).unwrap();
-    assert_eq!(
-        profseq_progress_log
-            .matches("100.0% Calc posteriors\n")
-            .count(),
-        2
     );
 
     let profprof_a = prof_dir.join("profprof_a.fa");
@@ -1786,10 +1787,7 @@ fn path_and_string_helpers_match_cpp_behavior() {
             .unwrap()
             .contains("Must set -warmup_pct")
     );
-    for args in [
-        ["-test", "x", "-quiet"],
-        ["-test_mega", "x", "-quiet"],
-    ] {
+    for args in [["-test", "x", "-quiet"], ["-test_mega", "x", "-quiet"]] {
         let no_output_cmd = std::process::Command::new(env!("CARGO_BIN_EXE_muscle_rs"))
             .args(args)
             .output()
@@ -3372,6 +3370,7 @@ fn fasta_and_shuffle_helpers_match_cpp_ordering() {
 
 #[test]
 fn trans_aln_paths_and_extensions_match_cpp_state_machine() {
+    set_requested_threads(Some(1));
     let mut msa = MultiSequence::default();
     multi_sequence_from_strings(
         &mut msa,
@@ -3457,13 +3456,16 @@ fn trans_aln_paths_and_extensions_match_cpp_state_machine() {
         std::env::temp_dir().join(format!("muscle_rs_transaln_out_{}.fa", std::process::id()));
     std::fs::write(&trans_input, b">f1\nATC\n>f2\nGC\n").unwrap();
     std::fs::write(&trans_ref, b">m1\nA-C\n>m2\nAGC\n").unwrap();
-    let mut trans_calls = Vec::new();
+    let trans_calls = std::sync::Mutex::new(Vec::new());
     let (cmd_ta, cmd_extended) = cmd_transaln(
         trans_input.to_str().unwrap(),
         trans_ref.to_str().unwrap(),
         trans_out.to_str().unwrap(),
         |input_label, ref_label, path| {
-            trans_calls.push((input_label.to_string(), ref_label.to_string()));
+            trans_calls
+                .lock()
+                .unwrap()
+                .push((input_label.to_string(), ref_label.to_string()));
             // The closure gets the global-input keys cmd_transaln registers
             // (input and reference may share labels).
             let (ea, p) = match (input_label, ref_label) {
@@ -3477,7 +3479,7 @@ fn trans_aln_paths_and_extensions_match_cpp_state_machine() {
         },
     );
     assert_eq!(
-        trans_calls,
+        *trans_calls.lock().unwrap(),
         [(0, 0), (0, 1), (1, 0), (1, 1)].map(|(i, r)| (
             format!("\u{1}transaln_fresh_{i}"),
             format!("\u{1}transaln_ref_{r}")
@@ -6800,7 +6802,10 @@ fn sequence_mapping_and_msa_format_helpers_match_cpp_logic() {
         sequence_get_pos_to_col("ATGCC---GT--CA"),
         vec![0, 1, 2, 3, 4, 8, 9, 12, 13]
     );
-    assert_eq!(sequence_get_col_to_pos("A-C."), vec![0, uint::MAX, 1, uint::MAX]);
+    assert_eq!(
+        sequence_get_col_to_pos("A-C."),
+        vec![0, uint::MAX, 1, uint::MAX]
+    );
     assert_eq!(sequence_copy_delete_gaps("A-C.G-"), "ACG");
     let mut seq_obj = Sequence::default();
     sequence_from_string(&mut seq_obj, "seq1", "ACGT");
@@ -8177,6 +8182,7 @@ fn sequence_mapping_and_msa_format_helpers_match_cpp_logic() {
 
 #[test]
 fn multi_sequence_string_and_length_helpers_match_cpp_logic() {
+    set_requested_threads(Some(1));
     let _guard = RNG_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -8785,7 +8791,10 @@ fn multi_sequence_string_and_length_helpers_match_cpp_logic() {
         |uc, seq_indexi, seq_indexj| {
             let labeli = u_clust_pd_get_label(uc, seq_indexi);
             let labelj = u_clust_pd_get_label(uc, seq_indexj);
-            cmd_uclustpd_calls.lock().unwrap().push((labeli.clone(), labelj.clone()));
+            cmd_uclustpd_calls
+                .lock()
+                .unwrap()
+                .push((labeli.clone(), labelj.clone()));
             if (labeli == "pd_b" && labelj == "pd_a") || (labeli == "pd_a" && labelj == "pd_b") {
                 0.25
             } else {
@@ -8801,7 +8810,12 @@ fn multi_sequence_string_and_length_helpers_match_cpp_logic() {
         std::fs::read_to_string(&uclustpd_out).unwrap(),
         "0\tpd_a\n0\tpd_b\n1\tpd_c\n"
     );
-    assert!(cmd_uclustpd_calls.lock().unwrap().contains(&("pd_b".to_string(), "pd_a".to_string())));
+    assert!(
+        cmd_uclustpd_calls
+            .lock()
+            .unwrap()
+            .contains(&("pd_b".to_string(), "pd_a".to_string()))
+    );
     std::fs::remove_file(&uclustpd_in).unwrap();
     std::fs::remove_file(&uclustpd_out).unwrap();
 
@@ -8835,7 +8849,10 @@ fn multi_sequence_string_and_length_helpers_match_cpp_logic() {
         |uc, seq_indexi, seq_indexj| {
             let labeli = u_clust_pd_get_label(uc, seq_indexi);
             let labelj = u_clust_pd_get_label(uc, seq_indexj);
-            cmd_uclustpd2_calls.lock().unwrap().push((labeli.clone(), labelj.clone()));
+            cmd_uclustpd2_calls
+                .lock()
+                .unwrap()
+                .push((labeli.clone(), labelj.clone()));
             if (labeli == "p2_b" && labelj == "p2_a") || (labeli == "p2_a" && labelj == "p2_b") {
                 0.25
             } else {
@@ -8863,7 +8880,12 @@ fn multi_sequence_string_and_length_helpers_match_cpp_logic() {
         std::fs::read_to_string(&uclustpd2_centroids).unwrap(),
         ">p2_a\nEFKLEF\n>p2_c\nPQRSWY\n"
     );
-    assert!(cmd_uclustpd2_calls.lock().unwrap().contains(&("p2_b".to_string(), "p2_a".to_string())));
+    assert!(
+        cmd_uclustpd2_calls
+            .lock()
+            .unwrap()
+            .contains(&("p2_b".to_string(), "p2_a".to_string()))
+    );
     std::fs::remove_file(&uclustpd2_in).unwrap();
     std::fs::remove_file(&uclustpd2_out1).unwrap();
     std::fs::remove_file(&uclustpd2_out2).unwrap();
@@ -10843,6 +10865,7 @@ fn super5_dupe_and_centroid_vecs_match_cpp_index_mapping() {
 
 #[test]
 fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
+    set_requested_threads(Some(1));
     let _guard = RNG_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -11017,9 +11040,12 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
 
     set_alpha_l209(ALPHA::ALPHA_Amino);
     let mut run_ec = EACluster::default();
-    let mut run_calls = Vec::new();
+    let run_calls = std::sync::Mutex::new(Vec::new());
     ea_cluster_run(&mut run_ec, &input, 0.9, |label1, label2| {
-        run_calls.push((label1.to_string(), label2.to_string()));
+        run_calls
+            .lock()
+            .unwrap()
+            .push((label1.to_string(), label2.to_string()));
         if (label1 == "seq_b" && label2 == "seq_a") || (label1 == "seq_a" && label2 == "seq_b") {
             0.95
         } else {
@@ -11033,7 +11059,12 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
         vec![vec![0, 1], vec![2]]
     );
     assert_eq!(run_ec.cluster_mfas.len(), 2);
-    assert!(run_calls.contains(&("seq_b".to_string(), "seq_a".to_string())));
+    assert!(
+        run_calls
+            .lock()
+            .unwrap()
+            .contains(&("seq_b".to_string(), "seq_a".to_string()))
+    );
 
     let mut best_ec = EACluster::default();
     best_ec.input_seqs = Some(input.clone());
@@ -11089,13 +11120,16 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
     assert_eq!(literal_best_ea, 0.95);
 
     let mut sparse_posts = Vec::new();
-    let mut dist_calls = Vec::new();
+    let dist_calls = std::sync::Mutex::new(Vec::new());
     let (ea_dist_mx, ea_rows) =
         calc_ea_dist_mx(&input, Some(&mut sparse_posts), |label1, label2, path| {
-            dist_calls.push((label1.to_string(), label2.to_string()));
+            dist_calls
+                .lock()
+                .unwrap()
+                .push((label1.to_string(), label2.to_string()));
             *path = "BB".to_string();
             let mut sparse = MySparseMx::default();
-            let n = dist_calls.len() as uint;
+            let n = dist_calls.lock().unwrap().len() as uint;
             my_sparse_mx_from_post(&mut sparse, &vec![0.0; (n * (n + 10)) as usize], n, n + 10);
             if label1 == "seq_a" && label2 == "seq_b" {
                 (0.75, Some(sparse))
@@ -11104,7 +11138,7 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
             }
         });
     assert_eq!(
-        dist_calls,
+        *dist_calls.lock().unwrap(),
         vec![
             ("seq_a".to_string(), "seq_b".to_string()),
             ("seq_a".to_string(), "seq_c".to_string()),
@@ -11129,17 +11163,20 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
     );
 
     let mut literal_sparse_posts = Vec::new();
-    let mut literal_dist_calls = Vec::new();
+    let literal_dist_calls = std::sync::Mutex::new(Vec::new());
     let (literal_ea_dist_mx, literal_ea_rows) = calc_ea_dist_mx_cpp_literal_with_pair_schedule(
         &input,
         Some(&mut literal_sparse_posts),
         true,
         &[2, 0],
         |label1, label2, path| {
-            literal_dist_calls.push((label1.to_string(), label2.to_string()));
+            literal_dist_calls
+                .lock()
+                .unwrap()
+                .push((label1.to_string(), label2.to_string()));
             *path = "BB".to_string();
             let mut sparse = MySparseMx::default();
-            let n = literal_dist_calls.len() as uint;
+            let n = literal_dist_calls.lock().unwrap().len() as uint;
             my_sparse_mx_from_post(&mut sparse, &vec![0.0; (n * (n + 20)) as usize], n, n + 20);
             if label1 == "seq_a" && label2 == "seq_b" {
                 (0.75, Some(sparse))
@@ -11151,7 +11188,7 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
         },
     );
     assert_eq!(
-        literal_dist_calls,
+        *literal_dist_calls.lock().unwrap(),
         vec![
             ("seq_b".to_string(), "seq_c".to_string()),
             ("seq_a".to_string(), "seq_b".to_string()),
@@ -11180,12 +11217,15 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
         std::process::id()
     ));
     std::fs::write(&eadist_in, b">seq_a\nAA--AA\n>seq_b\nAA-AT\n>seq_c\nGGGG\n").unwrap();
-    let mut cmd_dist_calls = Vec::new();
+    let cmd_dist_calls = std::sync::Mutex::new(Vec::new());
     let cmd_dist_mx = cmd_eadistmx(
         eadist_in.to_str().unwrap(),
         eadist_out.to_str().unwrap(),
         |label1, label2, path| {
-            cmd_dist_calls.push((label1.to_string(), label2.to_string()));
+            cmd_dist_calls
+                .lock()
+                .unwrap()
+                .push((label1.to_string(), label2.to_string()));
             *path = "BB".to_string();
             if label1 == "seq_a" && label2 == "seq_b" {
                 (0.875, None)
@@ -11195,7 +11235,7 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
         },
     );
     assert_eq!(
-        cmd_dist_calls,
+        *cmd_dist_calls.lock().unwrap(),
         vec![
             ("seq_a".to_string(), "seq_b".to_string()),
             ("seq_a".to_string(), "seq_c".to_string()),
@@ -11237,14 +11277,17 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
         b">seq_a\nEFILL\n>seq_b\nEFILM\n>seq_c\nWYVVP\n",
     )
     .unwrap();
-    let mut cmd_cluster_calls = Vec::new();
+    let cmd_cluster_calls = std::sync::Mutex::new(Vec::new());
     let (cmd_ec, cmd_cluster_files) = cmd_eacluster(
         eacluster_in.to_str().unwrap(),
         0.9,
         &eacluster_pattern,
         None,
         |label1, label2| {
-            cmd_cluster_calls.push((label1.to_string(), label2.to_string()));
+            cmd_cluster_calls
+                .lock()
+                .unwrap()
+                .push((label1.to_string(), label2.to_string()));
             if (label1 == "seq_b" && label2 == "seq_a") || (label1 == "seq_a" && label2 == "seq_b")
             {
                 0.95
@@ -11264,7 +11307,12 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
         std::fs::read_to_string(&cmd_cluster_files[1]).unwrap(),
         ">seq_c\nWYVVP\n"
     );
-    assert!(cmd_cluster_calls.contains(&("seq_b".to_string(), "seq_a".to_string())));
+    assert!(
+        cmd_cluster_calls
+            .lock()
+            .unwrap()
+            .contains(&("seq_b".to_string(), "seq_a".to_string()))
+    );
     for file_name in cmd_cluster_files {
         std::fs::remove_file(file_name).unwrap();
     }
@@ -11345,14 +11393,17 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = MegaState::default();
     MEGA_LOADED.store(false, std::sync::atomic::Ordering::Relaxed);
-    let mut cmd_mega_calls = Vec::new();
+    let cmd_mega_calls = std::sync::Mutex::new(Vec::new());
     let (cmd_mega_ec, cmd_mega_cluster_files) = cmd_eacluster(
         eacluster_mega.to_str().unwrap(),
         0.9,
         &eacluster_mega_pattern,
         None,
         |label1, label2| {
-            cmd_mega_calls.push((label1.to_string(), label2.to_string()));
+            cmd_mega_calls
+                .lock()
+                .unwrap()
+                .push((label1.to_string(), label2.to_string()));
             0.95
         },
     );
@@ -11368,7 +11419,7 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
         "ACACACACA"
     );
     assert_eq!(
-        cmd_mega_calls,
+        *cmd_mega_calls.lock().unwrap(),
         vec![("mega_b".to_string(), "mega_a".to_string())]
     );
     std::fs::remove_file(&eacluster_mega).unwrap();
@@ -11563,13 +11614,16 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
         b">seq_a\nEFKL--EFKL\n>seq_b\nEFKL-EFQI\n>seq_c\nPQRSWXYZ\n",
     )
     .unwrap();
-    let mut cmd_uclust_calls = Vec::new();
+    let cmd_uclust_calls = std::sync::Mutex::new(Vec::new());
     let (cmd_u, cmd_centroids) = cmd_uclust(
         uclust_in.to_str().unwrap(),
         uclust_out.to_str().unwrap(),
         0.9,
         |label1, label2| {
-            cmd_uclust_calls.push((label1.to_string(), label2.to_string()));
+            cmd_uclust_calls
+                .lock()
+                .unwrap()
+                .push((label1.to_string(), label2.to_string()));
             if (label1 == "seq_b" && label2 == "seq_a") || (label1 == "seq_a" && label2 == "seq_b")
             {
                 (0.95, "BBBB".to_string())
@@ -11597,7 +11651,12 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
         std::fs::read_to_string(&uclust_out).unwrap(),
         ">seq_c\nPQRSWXYZ\n>seq_b\nEFKLEFQI\n"
     );
-    assert!(cmd_uclust_calls.contains(&("seq_a".to_string(), "seq_b".to_string())));
+    assert!(
+        cmd_uclust_calls
+            .lock()
+            .unwrap()
+            .contains(&("seq_a".to_string(), "seq_b".to_string()))
+    );
     std::fs::remove_file(&uclust_in).unwrap();
     std::fs::remove_file(&uclust_out).unwrap();
 
@@ -13020,6 +13079,7 @@ fn tree_leaf_and_neighbor_accessors_match_cpp_slots() {
 
 #[test]
 fn upgma5_label_lifecycle_matches_cpp_maps() {
+    set_requested_threads(Some(1));
     let _global_guard = GLOBAL_STATE_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -13187,7 +13247,7 @@ fn upgma5_label_lifecycle_matches_cpp_maps() {
     let cmd_msa_tree_file =
         std::env::temp_dir().join(format!("muscle_rs_upgma5_msa_{}.nwk", std::process::id()));
     std::fs::write(&cmd_msa_file, b">a\nEFIL\n>b\nEFKL\n>c\nPQRS\n").unwrap();
-    let mut msa_dist_calls = Vec::new();
+    let msa_dist_calls = std::sync::Mutex::new(Vec::new());
     let expected_msa_tree = expected_cmd_tree.clone();
     let cmd_msa_log_file =
         std::env::temp_dir().join(format!("muscle_rs_upgma5_msa_{}.log", std::process::id()));
@@ -13197,7 +13257,10 @@ fn upgma5_label_lifecycle_matches_cpp_maps() {
         cmd_msa_tree_file.to_str().unwrap(),
         Some("min"),
         |seqi, seqj, col_count| {
-            msa_dist_calls.push((seqi.to_string(), seqj.to_string(), col_count));
+            msa_dist_calls
+                .lock()
+                .unwrap()
+                .push((seqi.to_string(), seqj.to_string(), col_count));
             match (seqi, seqj) {
                 ("EFKL", "EFIL") => 0.1,
                 ("PQRS", "EFIL") => 0.8,
@@ -13221,7 +13284,7 @@ fn upgma5_label_lifecycle_matches_cpp_maps() {
     assert!(cmd_msa_global_log.contains("UPGMA5(min)\n"));
     assert!(cmd_msa_global_log.ends_with("All done.\n"));
     assert_eq!(
-        msa_dist_calls,
+        *msa_dist_calls.lock().unwrap(),
         vec![
             ("EFKL".to_string(), "EFIL".to_string(), 4),
             ("PQRS".to_string(), "EFIL".to_string(), 4),
@@ -14644,6 +14707,7 @@ fn confidence_chars_and_bit_traceback_match_cpp_tables() {
 
 #[test]
 fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
+    set_requested_threads(Some(1));
     let _guard = RNG_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -15002,6 +15066,7 @@ fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
     ));
     set_log_file_name(batch_log.to_str().unwrap());
     set_quiet(false);
+    set_requested_threads(None);
     let batch_calls = std::sync::Mutex::new(Vec::new());
     let batch_m3_ptrs = std::sync::Mutex::new(Vec::new());
     let batch_ap = M3AlnParams {
@@ -16844,6 +16909,7 @@ fn high_risk_real_data_alignment_and_mega_paths() {
 
 #[test]
 fn refine_kimura_and_conf_range_helpers_match_cpp_logic() {
+    set_requested_threads(Some(1));
     let _guard = RNG_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -16910,15 +16976,18 @@ fn refine_kimura_and_conf_range_helpers_match_cpp_logic() {
     assert_eq!(dist_mx_viterbi[0][2], dist_mx_viterbi[2][0]);
     assert!((dist_mx_viterbi[0][2] - get_kimura_dist(0.0)).abs() < 1e-6);
 
-    let mut prot_dist_calls = Vec::new();
+    let prot_dist_calls = std::sync::Mutex::new(Vec::new());
     let (prot_dist_mx, prot_labels) = make_dist_mx(&ms, |seqi, seqj, col_count| {
-        prot_dist_calls.push((seqi.to_string(), seqj.to_string(), col_count));
+        prot_dist_calls
+            .lock()
+            .unwrap()
+            .push((seqi.to_string(), seqj.to_string(), col_count));
         (seqi.bytes().filter(|&c| c == b'A').count() + seqj.bytes().filter(|&c| c == b'T').count())
             as f64
     });
     assert_eq!(prot_labels, labels);
     assert_eq!(
-        prot_dist_calls,
+        *prot_dist_calls.lock().unwrap(),
         vec![
             ("AAAT".to_string(), "AAAA".to_string(), 4),
             ("----".to_string(), "AAAA".to_string(), 4),
@@ -19644,12 +19713,28 @@ fn uclust_matches_fixed_upstream_on_real_data() {
         ("BB11001", ".9", "1k99_A 2lef_A 1aab_"),
         ("BB11002", ".3", "1ycs_B 1ue9_A 1ihv_A"),
         ("BB11002", ".5", "1ycs_B 1hjd_A 1ihv_A"),
-        ("BB11002", ".7", "1ycs_B 1ov3_A 1hjd_A 1bb9_ 1pht_ 1ue9_A 1ihv_A"),
-        ("BB11002", ".9", "1ycs_B 1ov3_A 1hjd_A 1bb9_ 1pht_ 1ue9_A 1abo_A 1ihv_A"),
+        (
+            "BB11002",
+            ".7",
+            "1ycs_B 1ov3_A 1hjd_A 1bb9_ 1pht_ 1ue9_A 1ihv_A",
+        ),
+        (
+            "BB11002",
+            ".9",
+            "1ycs_B 1ov3_A 1hjd_A 1bb9_ 1pht_ 1ue9_A 1abo_A 1ihv_A",
+        ),
         ("BB11005", ".3", "1ax4_A 1ohv_A"),
         ("BB11005", ".5", "1ax4_A 1ohv_A 2gsa_A 1b8g_A 1ajs_A 1h1c_A"),
-        ("BB11005", ".7", "1ax4_A 1ohv_A 1dty_A 2gsa_A 1b8g_A 1ajs_A 1bw0_A 1d2f_A 1lc5_A 1jg8_A"),
-        ("BB11005", ".9", "1ax4_A 1ohv_A 2dkb_ 1dty_A 2gsa_A 1b8g_A 1ajs_A 1bw0_A 1b5o_A 1d2f_A 1lc5_A 1fg3_A 1jg8_A 1h1c_A"),
+        (
+            "BB11005",
+            ".7",
+            "1ax4_A 1ohv_A 1dty_A 2gsa_A 1b8g_A 1ajs_A 1bw0_A 1d2f_A 1lc5_A 1jg8_A",
+        ),
+        (
+            "BB11005",
+            ".9",
+            "1ax4_A 1ohv_A 2dkb_ 1dty_A 2gsa_A 1b8g_A 1ajs_A 1bw0_A 1b5o_A 1d2f_A 1lc5_A 1fg3_A 1jg8_A 1h1c_A",
+        ),
     ];
     let out = std::env::temp_dir().join(format!("muscle_rs_uclust_{}.fa", std::process::id()));
     for (fixture, min_ea, expected) in cases {

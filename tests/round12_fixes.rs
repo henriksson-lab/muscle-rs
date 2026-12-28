@@ -176,7 +176,10 @@ fn addconfseq_accepts_all_gap_columns() {
     let o = run(&d, &["-addconfseq", "s3.efa", "-output", "o.txt"]);
     assert!(o.status.success());
     let out = std::fs::read_to_string(d.join("o.txt")).unwrap();
-    assert!(out.contains("\n++00+\n") && out.contains("\nMK--A\n"), "{out}");
+    assert!(
+        out.contains("\n++00+\n") && out.contains("\nMK--A\n"),
+        "{out}"
+    );
 }
 
 #[test]

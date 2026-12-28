@@ -372,7 +372,13 @@ fn mega2_traceback_assert_dies_with_upstream_text() {
         *line = line
             .split('\t')
             .enumerate()
-            .map(|(i, f)| if i < 2 { f.to_string() } else { format!("{f}e20") })
+            .map(|(i, f)| {
+                if i < 2 {
+                    f.to_string()
+                } else {
+                    format!("{f}e20")
+                }
+            })
             .collect::<Vec<_>>()
             .join("\t");
     }

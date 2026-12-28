@@ -40,7 +40,7 @@ fn cmd_m3ensemble_quiet(
         myassertfail("Replicates > 0", "cmd_m3ensemble.cpp", 40);
     }
     let delta = 0.1_f32;
-    let mut out = String::new();
+    let mut replicate_params = Vec::new();
     let format_g3 = |d: f32| -> String { c_fmt_g(f64::from(d), 3) };
     for ii in 0..replicates {
         let perturb_seed = ii / 4;
@@ -75,39 +75,53 @@ fn cmd_m3ensemble_quiet(
         ap.tree_iters = 1;
         ap.kmer_dist = "66".to_string();
 
-        let mut m3 = Muscle3::default();
-        let final_msa = muscle3_run(
-            &mut m3,
-            &ap,
-            &input_seqs,
-            |u, linkage, tree| upgma5_run_l75(u, linkage, tree),
-            |pp, input, weights, tree| {
-                p_prog3_run(
-                    pp,
-                    input,
-                    weights,
-                    tree,
-                    |cm, prof_a, prof_b| nw_small3(cm, prof_a, prof_b).1,
-                    |prof_a, weight_a, prof_b, weight_b, subst_mx_letter, gap_open, path| {
-                        align_two_profs_given_path(
-                            prof_a,
-                            weight_a,
-                            prof_b,
-                            weight_b,
-                            subst_mx_letter,
-                            gap_open,
-                            path,
-                        )
-                    },
-                );
-                pp.msa.clone()
-            },
-        );
-        out.push_str(&format!(
-            "<blosum{pct_id}:{param_group}.perturb{perturb_seed}.delta{}\n",
+        let name = format!(
+            "blosum{pct_id}:{param_group}.perturb{perturb_seed}.delta{}",
             format_g3(delta)
-        ));
-        out.push_str(&msa_to_fasta_file_l112(&final_msa));
+        );
+        replicate_params.push((name, std::sync::Mutex::new(ap)));
+    }
+
+    let threads = get_requested_thread_count() as usize;
+    let msas = par_map(
+        replicate_params.len(),
+        threads,
+        |_| {},
+        |i| {
+            let ap = replicate_params[i].1.lock().unwrap();
+            let mut m3 = Muscle3::default();
+            muscle3_run(
+                &mut m3,
+                &ap,
+                &input_seqs,
+                |u, linkage, tree| upgma5_run_l75(u, linkage, tree),
+                |pp, input, weights, tree| {
+                    p_prog3_run(
+                        pp,
+                        input,
+                        weights,
+                        tree,
+                        |cm, prof_a, prof_b| nw_small3(cm, prof_a, prof_b).1,
+                        |prof_a, weight_a, prof_b, weight_b, subst_mx_letter, gap_open, path| {
+                            align_two_profs_given_path(
+                                prof_a,
+                                weight_a,
+                                prof_b,
+                                weight_b,
+                                subst_mx_letter,
+                                gap_open,
+                                path,
+                            )
+                        },
+                    );
+                    pp.msa.clone()
+                },
+            )
+        },
+    );
+    let mut out = String::new();
+    for ((name, _), msa) in replicate_params.iter().zip(&msas) {
+        out.push_str(&format!("<{name}\n{}", msa_to_fasta_file_l112(msa)));
     }
     write_output_file(output_file_name, &out);
     out

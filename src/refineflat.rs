@@ -92,7 +92,9 @@ impl CRand {
                 value >> 1
             }
             CRand::Musl(state) => {
-                *state = state.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+                *state = state
+                    .wrapping_mul(6_364_136_223_846_793_005)
+                    .wrapping_add(1);
                 (*state >> 33) as uint
             }
             CRand::Msvc(state) => {

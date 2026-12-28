@@ -217,7 +217,8 @@ impl MuscleBuilder {
         self
     }
 
-    /// Set the worker thread count used by translated parallel paths.
+    /// Set the number of worker threads. The default is the number of CPU
+    /// cores, which is also the maximum; 0 means 1.
     pub fn threads(mut self, threads: uint) -> Self {
         self.threads = Some(threads.max(1));
         self
@@ -253,7 +254,8 @@ impl MuscleBuilder {
         self
     }
 
-    /// Enable or disable translated progress output while the alignment runs.
+    /// Enable or disable progress output while the alignment runs. Warnings,
+    /// e.g. about duplicate labels, are printed on stderr in either case.
     pub fn quiet(mut self, quiet: bool) -> Self {
         self.quiet = quiet;
         self

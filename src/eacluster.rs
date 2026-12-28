@@ -46,9 +46,9 @@ pub fn ea_cluster_run<FAlignSeqPair>(
     ec: &mut EACluster,
     input_seqs: &MultiSequence,
     min_ea: f32,
-    mut align_seq_pair: FAlignSeqPair,
+    align_seq_pair: FAlignSeqPair,
 ) where
-    FAlignSeqPair: FnMut(&str, &str) -> f32,
+    FAlignSeqPair: Fn(&str, &str) -> f32 + Sync,
 {
     assert_same_labels("eacluster.cpp", 40, input_seqs);
     ea_cluster_clear(ec);
@@ -102,10 +102,10 @@ pub fn ea_cluster_get_best_centroid<FAlignSeqPair>(
     seq_index: uint,
     min_ea: f32,
     best_ea: &mut f32,
-    mut align_seq_pair: FAlignSeqPair,
+    align_seq_pair: FAlignSeqPair,
 ) -> uint
 where
-    FAlignSeqPair: FnMut(&str, &str) -> f32,
+    FAlignSeqPair: Fn(&str, &str) -> f32 + Sync,
 {
     let centroid_count = ec.centroid_seq_indexes.len() as uint;
     if centroid_count == 0 {
@@ -124,8 +124,13 @@ where
         return uint::MAX;
     }
     // C++ reads the thread count here (marks -threads used, shows the
-    // "CPU has" line); the search itself runs serially.
+    // "CPU has" line). It searches with that many threads, and the result
+    // depends on which finishes first (U229). Here the next few candidates are
+    // aligned in parallel but looked at in order.
     let _ = get_requested_thread_count();
+    let label = &input_seqs.seqs[seq_index as usize].label;
+    let top_seq = |i: usize| &input_seqs.seqs[top_seq_indexes[i] as usize];
+    let mut eas = Vec::new();
 
     *best_ea = 0.0;
     let mut best_centroid_index = uint::MAX;
@@ -135,9 +140,15 @@ where
             continue;
         }
         let top_seq_index = top_seq_indexes[top_index];
-        let label = &input_seqs.seqs[seq_index as usize].label;
-        let top_label = &input_seqs.seqs[top_seq_index as usize].label;
-        let ea = align_seq_pair(label, top_label);
+        if top_index == eas.len() {
+            par_map_ahead(
+                &mut eas,
+                top_count,
+                |i| byte_seq.len() * top_seq(i).char_vec.len(),
+                |i| align_seq_pair(label, &top_seq(i).label),
+            );
+        }
+        let ea = eas[top_index];
         if ea > min_ea && ea > *best_ea {
             *best_ea = ea;
             assert!((top_seq_index as usize) < ec.seq_index_to_centroid_index.len());
@@ -172,10 +183,10 @@ pub fn ea_cluster_get_best_centroid_cpp_literal_with_top_schedule<FAlignSeqPair>
     min_ea: f32,
     best_ea: &mut f32,
     top_index_schedule: &[uint],
-    mut align_seq_pair: FAlignSeqPair,
+    align_seq_pair: FAlignSeqPair,
 ) -> uint
 where
-    FAlignSeqPair: FnMut(&str, &str) -> f32,
+    FAlignSeqPair: Fn(&str, &str) -> f32 + Sync,
 {
     let centroid_count = ec.centroid_seq_indexes.len() as uint;
     if centroid_count == 0 {
@@ -251,9 +262,9 @@ pub fn ea_cluster_run_cpp_literal_with_top_schedules<FAlignSeqPair>(
     input_seqs: &MultiSequence,
     min_ea: f32,
     top_index_schedules: &[Vec<uint>],
-    mut align_seq_pair: FAlignSeqPair,
+    align_seq_pair: FAlignSeqPair,
 ) where
-    FAlignSeqPair: FnMut(&str, &str) -> f32,
+    FAlignSeqPair: Fn(&str, &str) -> f32 + Sync,
 {
     assert_same_labels("eacluster.cpp", 40, input_seqs);
     ea_cluster_clear(ec);
@@ -419,10 +430,10 @@ pub fn cmd_eacluster<FAlignSeqPair>(
     min_ea: f32,
     output_file_name_pattern: &str,
     force_nucleo: Option<bool>,
-    mut align_seq_pair: FAlignSeqPair,
+    align_seq_pair: FAlignSeqPair,
 ) -> (EACluster, Vec<String>)
 where
-    FAlignSeqPair: FnMut(&str, &str) -> f32,
+    FAlignSeqPair: Fn(&str, &str) -> f32 + Sync,
 {
     let input_seqs = load_input(input_file_name, false);
     let is_nucleo = force_nucleo.unwrap_or_else(|| multi_sequence_guess_is_nucleo(&input_seqs));
@@ -449,10 +460,10 @@ pub fn cmd_eacluster_cpp_literal_with_top_schedules<FAlignSeqPair>(
     output_file_name_pattern: &str,
     force_nucleo: Option<bool>,
     top_index_schedules: &[Vec<uint>],
-    mut align_seq_pair: FAlignSeqPair,
+    align_seq_pair: FAlignSeqPair,
 ) -> (EACluster, Vec<String>)
 where
-    FAlignSeqPair: FnMut(&str, &str) -> f32,
+    FAlignSeqPair: Fn(&str, &str) -> f32 + Sync,
 {
     let input_seqs = load_input(input_file_name, false);
     let is_nucleo = force_nucleo.unwrap_or_else(|| multi_sequence_guess_is_nucleo(&input_seqs));

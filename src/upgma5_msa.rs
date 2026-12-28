@@ -6,10 +6,10 @@ use crate::*;
 #[track_caller]
 pub fn make_dist_mx<FDist>(
     aln: &MultiSequence,
-    mut get_prot_dist: FDist,
+    get_prot_dist: FDist,
 ) -> (Vec<Vec<f32>>, Vec<String>)
 where
-    FDist: FnMut(&str, &str, uint) -> f64,
+    FDist: Fn(&str, &str, uint) -> f64 + Sync,
 {
     let seq_count = aln.seqs.len();
     let col_count = multi_sequence_get_col_count(aln);
@@ -21,30 +21,24 @@ where
         labels.push(aln.seqs[i].label.clone());
     }
 
-    let pair_count = (seq_count * (seq_count - 1)) / 2;
-    let mut seq_indexi = uint::MAX;
-    let mut seq_indexj = uint::MAX;
-    let mut pair_counter: uint = 0;
-    for _pair_index in 0..pair_count {
-        if seq_indexi == uint::MAX {
-            seq_indexi = 1;
-            seq_indexj = 0;
-        } else {
-            seq_indexj += 1;
-            if seq_indexj == seq_indexi {
-                seq_indexi += 1;
-                seq_indexj = 0;
-            }
-        }
-
-        let _ = progress_step(pair_counter, pair_count as uint, "Protdists");
-        pair_counter += 1;
-
-        let seqi = sequence_get_seq_as_string(&aln.seqs[seq_indexi as usize]);
-        let seqj = sequence_get_seq_as_string(&aln.seqs[seq_indexj as usize]);
-        let dij = get_prot_dist(&seqi, &seqj, col_count) as f32;
-        dist_mx[seq_indexi as usize][seq_indexj as usize] = dij;
-        dist_mx[seq_indexj as usize][seq_indexi as usize] = dij;
+    let rows: Vec<String> = aln.seqs.iter().map(sequence_get_seq_as_string).collect();
+    let pairs: Vec<(usize, usize)> = (1..seq_count)
+        .flat_map(|i| (0..i).map(move |j| (i, j)))
+        .collect();
+    let dists = par_map(
+        pairs.len(),
+        get_requested_thread_count() as usize,
+        |pair_index| {
+            let _ = progress_step(pair_index as uint, pairs.len() as uint, "Protdists");
+        },
+        |pair_index| {
+            let (i, j) = pairs[pair_index];
+            get_prot_dist(&rows[i], &rows[j], col_count) as f32
+        },
+    );
+    for ((i, j), dij) in pairs.into_iter().zip(dists) {
+        dist_mx[i][j] = dij;
+        dist_mx[j][i] = dij;
     }
 
     (dist_mx, labels)
@@ -56,11 +50,11 @@ pub fn cmd_upgma5_msa<FDist, FRunUpgma>(
     input_file_name: &str,
     output_file_name: &str,
     linkage: Option<&str>,
-    mut get_prot_dist: FDist,
+    get_prot_dist: FDist,
     mut run_upgma: FRunUpgma,
 ) -> (UPGMA5, Tree, String)
 where
-    FDist: FnMut(&str, &str, uint) -> f64,
+    FDist: Fn(&str, &str, uint) -> f64 + Sync,
     FRunUpgma: FnMut(&mut UPGMA5, &str) -> Tree,
 {
     let mut aln = MultiSequence::default();

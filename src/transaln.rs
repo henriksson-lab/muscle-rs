@@ -732,10 +732,10 @@ pub fn cmd_transaln<FAlignPairFlat>(
     input_file_name: &str,
     ref_file_name: &str,
     output_file_name: &str,
-    mut align_pair_flat: FAlignPairFlat,
+    align_pair_flat: FAlignPairFlat,
 ) -> (TransAln, MultiSequence)
 where
-    FAlignPairFlat: FnMut(&str, &str, &mut String) -> f32,
+    FAlignPairFlat: Fn(&str, &str, &mut String) -> f32 + Sync,
 {
     let mut input_seqs = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut input_seqs, input_file_name, false);
@@ -804,32 +804,54 @@ where
         init_probcons();
     }
 
-    let mut pw_paths = Vec::new();
-    let mut fresh_index_to_msa_index = Vec::new();
-    for input_seq_index in 0..input_seq_count {
-        // Use the reference row with the most letters expected to be aligned
-        // correctly (the first, for a tie). The accuracy `ea` is per letter of
-        // the shorter sequence, so on its own it would favour a short fragment.
-        // Upstream takes row `input_seq_index % ref_seq_count`, whatever it is.
-        let _ = progress_step(input_seq_index, input_seq_count, "Aligning to reference");
+    // Use the reference row with the most letters expected to be aligned
+    // correctly (the first, for a tie). The accuracy `ea` is per letter of the
+    // shorter sequence, so on its own it would favour a short fragment.
+    // Upstream takes row `input_seq_index % ref_seq_count`, whatever it is.
+    let input_lens: Vec<usize> = input_seqs.seqs.iter().map(sequence_letter_count).collect();
+    let ref_lens: Vec<usize> = ref_msa.seqs.iter().map(sequence_letter_count).collect();
+    let best_row = |input_seq_index: usize, threads: usize| {
+        let alns = par_map(
+            ref_lens.len(),
+            threads,
+            |_| {},
+            |ref_seq_index| {
+                let mut pw_path = String::new();
+                let ea = align_pair_flat(
+                    &fresh_key(input_seq_index as uint),
+                    &ref_key(ref_seq_index as uint),
+                    &mut pw_path,
+                );
+                let len = input_lens[input_seq_index].min(ref_lens[ref_seq_index]);
+                (ea * len as f32, pw_path)
+            },
+        );
         let mut best = (f32::NEG_INFINITY, 0, String::new());
-        for ref_seq_index in 0..ref_seq_count {
-            let mut pw_path = String::new();
-            let ea = align_pair_flat(
-                &fresh_key(input_seq_index),
-                &ref_key(ref_seq_index),
-                &mut pw_path,
-            );
-            let input_len = sequence_letter_count(&input_seqs.seqs[input_seq_index as usize]);
-            let ref_len = sequence_letter_count(&ref_msa.seqs[ref_seq_index as usize]);
-            let correct = ea * input_len.min(ref_len) as f32;
+        for (ref_seq_index, (correct, pw_path)) in alns.into_iter().enumerate() {
             if correct > best.0 || ref_seq_index == 0 {
-                best = (correct, ref_seq_index, pw_path);
+                best = (correct, ref_seq_index as uint, pw_path);
             }
         }
-        fresh_index_to_msa_index.push(best.1);
-        pw_paths.push(best.2);
-    }
+        (best.1, best.2)
+    };
+    // Share out the new sequences, or the rows if there are more of them.
+    let threads = if input_seq_count > 0 {
+        get_requested_thread_count() as usize
+    } else {
+        1
+    };
+    let by_row = input_lens.len() < threads;
+    let (outer, inner) = if by_row { (1, threads) } else { (threads, 1) };
+    let (fresh_index_to_msa_index, pw_paths): (Vec<uint>, Vec<String>) = par_map(
+        input_lens.len(),
+        outer,
+        |i| {
+            let _ = progress_step(i as uint, input_seq_count, "Aligning to reference");
+        },
+        |i| best_row(i, inner),
+    )
+    .into_iter()
+    .unzip();
 
     // The reference keeps its `.` gaps in the output rows, as in
     // -transalnref; the MSA path and ungapped rows treat them as gaps.

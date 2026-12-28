@@ -995,3 +995,14 @@ replicate upstream bugs; expensive checks go behind the opt-in
   alignments differ from upstream's. The log-odds matrices of a Mega file are
   weighted already: for A/A of the bundled files,
   weight x ln(P / (f x f)) is the value in the file. `-swmasm` uses them so.
+- **D228 (round 19). The steps upstream runs in parallel are parallel here
+  too**: the pairs of a profile join (`-super4/5/6/7`, `-pprog*`), the centroid
+  search of `-eacluster`, `-eadistmx`, `-upgma5_msa`, `-profalign`, `-profseq`,
+  `-m3ensemble` and `-batch`; also `-uclust` and `-transaln`. Results are taken
+  in index order, so the output does not depend on `-threads`. The searches
+  align the next few candidates ahead and drop those after the accepted one,
+  which costs some CPU time. If several items fail, the error is that of the
+  first one, as in a loop. Still serial: `-bench*`, `-sweep`, `-spatter` and
+  the cluster distances of `-super6` (D190), which draw random numbers.
+- **D229 (round 19). `muscle3_run` finds sequences by its own input**, not by
+  the global input, so that several runs can work at once.

@@ -18,7 +18,9 @@ pub fn get_fb_size(lx: uint, ly: uint) -> uint64 {
 #[track_caller]
 fn check_size(size64: uint64, lx: uint, ly: uint) -> uint64 {
     if size64 > uint64::from(uint::MAX) {
-        die(&format!("Sequences or profiles too long ({lx} x {ly} columns)"));
+        die(&format!(
+            "Sequences or profiles too long ({lx} x {ly} columns)"
+        ));
     }
     size64
 }

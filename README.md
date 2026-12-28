@@ -56,7 +56,7 @@ Examples:
 target/release/muscle_rs -msastats muscle/test_data/ref_alns/BB11001
 target/release/muscle_rs -make_a2m muscle/test_data/ref_alns/BB11001 -output out.a2m
 target/release/muscle_rs -trimtoref input.fa -output trimmed.fa
-target/release/muscle_rs -tree_subset_nodes tree.nwk -nodes nodes.tsv -output subset.nwk
+target/release/muscle_rs -tree_subset_nodes tree.nwk -nodes nodes.tsv -output subset.nwk  # nodes.tsv: node number<TAB>label
 target/release/muscle_rs -divide_tree tree.nwk -label1 A -label2 B -subtreeout sub.nwk -supertreeout super.nwk
 ```
 
@@ -172,21 +172,20 @@ sequences, `10059` residues, max length `471`).
 
 | Command | Fixture | Threads | C++ time | Rust time | Speed ratio | C++ RSS | Rust RSS | RSS ratio | Same output |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `-align` | BB11005 | 5 | 0.46s | 0.44s | 1.05x | 82.6 MiB | 56.8 MiB | 1.45x | yes |
-| `-align` | BB11007 | 5 | 0.18s | 0.22s | 0.82x | 73.5 MiB | 50.8 MiB | 1.45x | yes |
-| `-align` | RDRP25 | 1 | 6.83s | 4.72s | 1.45x | 74.3 MiB | 69.8 MiB | 1.06x | yes |
-| `-align` | RDRP25 | 5 | 1.87s | 1.26s | 1.48x | 143.6 MiB | 77.4 MiB | 1.85x | yes |
-| `-super5` | BB11005 | 1 | 3.76s | 4.04s | 0.93x | 25.5 MiB | 27.3 MiB | 0.93x | yes |
-| `-super5` | BB11005 | 5 | 1.81s | 4.01s | 0.45x | 56.3 MiB | 36.5 MiB | 1.54x | yes |
-| `-super5` | BB11007 | 1 | 1.64s | 1.77s | 0.93x | 22.4 MiB | 23.5 MiB | 0.96x | yes |
-| `-super5` | BB11007 | 5 | 0.88s | 1.75s | 0.50x | 56.3 MiB | 37.0 MiB | 1.52x | yes |
-| `-super6` | BB11005 | 1 | 1.33s | 1.47s | 0.90x | 51.4 MiB | 53.4 MiB | 0.96x | yes |
-| `-super6` | BB11005 | 5 | 0.41s | 1.34s | 0.31x | 99.2 MiB | 58.7 MiB | 1.69x | no |
-| `-super6` | BB11007 | 1 | 0.59s | 0.65s | 0.91x | 28.4 MiB | 29.7 MiB | 0.96x | yes |
-| `-super6` | BB11007 | 5 | 0.20s | 0.42s | 0.48x | 80.9 MiB | 51.3 MiB | 1.58x | yes |
+| `-align` | BB11005 | 5 | 0.49s | 0.45s | 1.09x | 82.9 MiB | 57.2 MiB | 1.45x | yes |
+| `-align` | BB11007 | 5 | 0.19s | 0.23s | 0.83x | 73.6 MiB | 51.5 MiB | 1.43x | yes |
+| `-align` | RDRP25 | 1 | 7.09s | 4.93s | 1.44x | 74.3 MiB | 69.7 MiB | 1.07x | yes |
+| `-align` | RDRP25 | 5 | 1.87s | 1.28s | 1.46x | 143.5 MiB | 76.8 MiB | 1.87x | yes |
+| `-super5` | BB11005 | 1 | 4.22s | 4.49s | 0.94x | 25.5 MiB | 27.3 MiB | 0.93x | yes |
+| `-super5` | BB11005 | 5 | 1.97s | 1.28s | 1.54x | 56.2 MiB | 86.8 MiB | 0.65x | yes |
+| `-super5` | BB11007 | 1 | 1.71s | 1.83s | 0.93x | 22.4 MiB | 23.6 MiB | 0.95x | yes |
+| `-super5` | BB11007 | 5 | 0.93s | 0.62s | 1.50x | 53.9 MiB | 59.2 MiB | 0.91x | yes |
+| `-super6` | BB11005 | 1 | 1.40s | 1.54s | 0.91x | 51.5 MiB | 53.5 MiB | 0.96x | yes |
+| `-super6` | BB11005 | 5 | 0.45s | 0.56s | 0.80x | 94.0 MiB | 88.5 MiB | 1.06x | no |
+| `-super6` | BB11007 | 1 | 0.62s | 0.68s | 0.91x | 28.4 MiB | 29.6 MiB | 0.96x | yes |
+| `-super6` | BB11007 | 5 | 0.21s | 0.26s | 0.81x | 81.7 MiB | 81.6 MiB | 1.00x | yes |
 
-`-super5` and `-super6` gain little from extra threads in muscle-rs yet, so
-upstream is faster there at `-threads 5`. Upstream `-super6` with more than
+Upstream `-super6` with more than
 one thread is not deterministic: its cluster distance step races on shared
 counters and on the random generator (U173 in [upstream-bugs/](upstream-bugs/README.md)).
 muscle-rs computes that step the way upstream does at `-threads 1`. That is why

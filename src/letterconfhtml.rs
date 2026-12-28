@@ -25,7 +25,12 @@ pub fn conf_digits(ref_seq: &Sequence, conf_seq: &Sequence) -> Vec<byte> {
         '*' | '^' => b'9',
         _ => die(&format!("Bad conf={conf}")),
     };
-    ref_seq.char_vec.iter().zip(&conf_seq.char_vec).map(digit).collect()
+    ref_seq
+        .char_vec
+        .iter()
+        .zip(&conf_seq.char_vec)
+        .map(digit)
+        .collect()
 }
 
 /// Returns the length of the intersection between two inclusive integer ranges.

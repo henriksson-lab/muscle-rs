@@ -11,10 +11,10 @@ fn format_eadistmx_g4(d: f32) -> String {
 pub fn calc_ea_dist_mx<FAlignPair>(
     sequences: &MultiSequence,
     mut sparse_post_vec: Option<&mut Vec<MySparseMx>>,
-    mut align_pair: FAlignPair,
+    align_pair: FAlignPair,
 ) -> (Vec<Vec<f32>>, String)
 where
-    FAlignPair: FnMut(&str, &str, &mut String) -> (f32, Option<MySparseMx>),
+    FAlignPair: Fn(&str, &str, &mut String) -> (f32, Option<MySparseMx>) + Sync,
 {
     let seq_count = sequences.seqs.len() as uint;
     // Dies above 92682 seqs: check before the n^2 matrix and the pair
@@ -32,43 +32,48 @@ where
     let pair_count = seq_indexes1.len() as uint;
     assert_eq!(seq_indexes2.len() as uint, pair_count);
     assert_eq!(pair_count, pair_count2);
-    // C++ eadistmx.cpp:30 reads the thread count (marks -threads used).
-    let _ = get_requested_thread_count();
+    // The progress shows the mean over the pairs that are done.
+    let label = |indexes: &[uint], i: usize| &sequences.seqs[indexes[i] as usize].label;
+    let done = std::sync::Mutex::new((0_u32, 0.0_f32));
+    let results = par_map(
+        pair_count as usize,
+        get_requested_thread_count() as usize,
+        |pair_index| {
+            let (n, sum_ea) = *done.lock().unwrap();
+            let mean_ea = if n == 0 { 0.0 } else { sum_ea / n as f32 };
+            let _ = progress_step(
+                pair_index as uint,
+                pair_count,
+                &format!(
+                    "{seq_count} consensus seqs, mean EE {}",
+                    c_fmt_g(1.0 - f64::from(mean_ea), 2)
+                ),
+            );
+        },
+        |i| {
+            let mut path = String::new();
+            let result = align_pair(label(&seq_indexes1, i), label(&seq_indexes2, i), &mut path);
+            let mut done = done.lock().unwrap();
+            done.0 += 1;
+            done.1 += result.0;
+            result
+        },
+    );
 
-    let mut sum_ea = 0.0_f32;
     let mut rows = String::new();
-    for pair_index in 0..pair_count {
-        let seq_index1 = seq_indexes1[pair_index as usize];
-        let seq_index2 = seq_indexes2[pair_index as usize];
-        let seq1 = &sequences.seqs[seq_index1 as usize];
-        let seq2 = &sequences.seqs[seq_index2 as usize];
-        let label1 = &seq1.label;
-        let label2 = &seq2.label;
-
-        let mean_ea = if pair_index == 0 {
-            0.0
-        } else {
-            sum_ea / pair_index as f32
-        };
-        let _ = progress_step(
-            pair_index,
-            pair_count,
-            &format!(
-                "{seq_count} consensus seqs, mean EE {}",
-                c_fmt_g(1.0 - f64::from(mean_ea), 2)
-            ),
-        );
-
-        let mut path = String::new();
-        let (ea, sparse_post) = align_pair(label1, label2, &mut path);
+    for (i, (ea, sparse_post)) in results.into_iter().enumerate() {
         if let Some(vec) = sparse_post_vec.as_deref_mut() {
             vec.push(sparse_post.expect("CalcEADistMx sparse post expected"));
         }
-
-        dist_mx[seq_index1 as usize][seq_index2 as usize] = ea;
-        dist_mx[seq_index2 as usize][seq_index1 as usize] = ea;
-        rows.push_str(&format!("{label1}\t{label2}\t{}\n", format_eadistmx_g4(ea)));
-        sum_ea += ea;
+        let (seq_index1, seq_index2) = (seq_indexes1[i] as usize, seq_indexes2[i] as usize);
+        dist_mx[seq_index1][seq_index2] = ea;
+        dist_mx[seq_index2][seq_index1] = ea;
+        rows.push_str(&format!(
+            "{}\t{}\t{}\n",
+            label(&seq_indexes1, i),
+            label(&seq_indexes2, i),
+            format_eadistmx_g4(ea)
+        ));
     }
     (dist_mx, rows)
 }
@@ -84,10 +89,10 @@ pub fn calc_ea_dist_mx_cpp_literal_with_pair_schedule<FAlignPair>(
     mut sparse_post_vec: Option<&mut Vec<MySparseMx>>,
     write_rows: bool,
     pair_schedule: &[uint],
-    mut align_pair: FAlignPair,
+    align_pair: FAlignPair,
 ) -> (Vec<Vec<f32>>, String)
 where
-    FAlignPair: FnMut(&str, &str, &mut String) -> (f32, Option<MySparseMx>),
+    FAlignPair: Fn(&str, &str, &mut String) -> (f32, Option<MySparseMx>) + Sync,
 {
     let seq_count = sequences.seqs.len() as uint;
     // Dies above 92682 seqs: check before the n^2 matrix and the pair
@@ -185,10 +190,10 @@ where
 pub fn cmd_eadistmx<FAlignPair>(
     input_file_name: &str,
     output_file_name: &str,
-    mut align_pair: FAlignPair,
+    align_pair: FAlignPair,
 ) -> Vec<Vec<f32>>
 where
-    FAlignPair: FnMut(&str, &str, &mut String) -> (f32, Option<MySparseMx>),
+    FAlignPair: Fn(&str, &str, &mut String) -> (f32, Option<MySparseMx>) + Sync,
 {
     assert!(!output_file_name.is_empty());
     let mut sequences = MultiSequence::default();
@@ -227,10 +232,10 @@ pub fn cmd_eadistmx_cpp_literal_with_pair_schedule<FAlignPair>(
     input_file_name: &str,
     output_file_name: &str,
     pair_schedule: &[uint],
-    mut align_pair: FAlignPair,
+    align_pair: FAlignPair,
 ) -> Vec<Vec<f32>>
 where
-    FAlignPair: FnMut(&str, &str, &mut String) -> (f32, Option<MySparseMx>),
+    FAlignPair: Fn(&str, &str, &mut String) -> (f32, Option<MySparseMx>) + Sync,
 {
     assert!(!output_file_name.is_empty());
     let mut sequences = MultiSequence::default();

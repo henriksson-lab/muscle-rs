@@ -784,7 +784,10 @@ pub fn ensemble_get_ab(e: &Ensemble, msa_index: uint, col_index: uint) -> uint {
 #[track_caller]
 fn ensemble_get_unique_ix_ab(e: &Ensemble, unique_ix: uint) -> uint {
     let ix = e.unique_ixs[unique_ix as usize];
-    if e.column_strings[ix as usize].bytes().all(|c| c == b'-' || c == b'.') {
+    if e.column_strings[ix as usize]
+        .bytes()
+        .all(|c| c == b'-' || c == b'.')
+    {
         return 0;
     }
     e.unique_ix_to_ixs[unique_ix as usize].len() as uint

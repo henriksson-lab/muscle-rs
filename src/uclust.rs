@@ -31,10 +31,10 @@ pub fn u_clust_align_seq_pair<F>(
     u: &UClust,
     seq_index1: uint,
     seq_index2: uint,
-    mut align_pair_flat: F,
+    align_pair_flat: F,
 ) -> (f32, String)
 where
-    F: FnMut(&str, &str) -> (f32, String),
+    F: Fn(&str, &str) -> (f32, String) + Sync,
 {
     let input_seqs = u
         .input_seqs
@@ -61,9 +61,9 @@ pub fn u_clust_add_seq_to_index(u: &mut UClust, seq_index: uint) {
 
 /// Search the index for an accepting centroid for `seq_index`; returns the centroid index and alignment path.
 #[track_caller]
-pub fn u_clust_search<F>(u: &UClust, seq_index: uint, mut align_pair_flat: F) -> (uint, String)
+pub fn u_clust_search<F>(u: &UClust, seq_index: uint, align_pair_flat: F) -> (uint, String)
 where
-    F: FnMut(&str, &str) -> (f32, String),
+    F: Fn(&str, &str) -> (f32, String) + Sync,
 {
     let input_seqs = u
         .input_seqs
@@ -86,13 +86,21 @@ where
     // shows the "CPU has" line the first time).
     let _ = get_requested_thread_count();
 
+    let seq_len = |i: uint| input_seqs.seqs[i as usize].char_vec.len();
+    let mut eas = Vec::new();
     let mut centroid_seq_index = uint::MAX;
     let mut found_path = String::new();
     for top_index in 0..top_count {
         let top_seq_index = top_seq_indexes[top_index];
-        let (ea, path) = u_clust_align_seq_pair(u, seq_index, top_seq_index, |label1, label2| {
-            align_pair_flat(label1, label2)
-        });
+        if top_index == eas.len() {
+            par_map_ahead(
+                &mut eas,
+                top_count,
+                |i| seq_len(seq_index) * seq_len(top_seq_indexes[i]),
+                |i| u_clust_align_seq_pair(u, seq_index, top_seq_indexes[i], &align_pair_flat),
+            );
+        }
+        let (ea, path) = std::mem::take(&mut eas[top_index]);
         if ea >= u.min_ea {
             centroid_seq_index = top_seq_index;
             found_path = path;
@@ -108,10 +116,10 @@ pub fn u_clust_run<F>(
     u: &mut UClust,
     input_seqs: &MultiSequence,
     min_ea: f32,
-    mut align_pair_flat: F,
+    align_pair_flat: F,
 ) -> String
 where
-    F: FnMut(&str, &str) -> (f32, String),
+    F: Fn(&str, &str) -> (f32, String) + Sync,
 {
     u.input_seqs = Some(input_seqs.clone());
     u.min_ea = min_ea;
@@ -252,10 +260,10 @@ pub fn cmd_uclust<FAlignPairFlat>(
     input_file_name: &str,
     output_file_name: &str,
     min_ea: f32,
-    mut align_pair_flat: FAlignPairFlat,
+    align_pair_flat: FAlignPairFlat,
 ) -> (UClust, MultiSequence)
 where
-    FAlignPairFlat: FnMut(&str, &str) -> (f32, String),
+    FAlignPairFlat: Fn(&str, &str) -> (f32, String) + Sync,
 {
     // C++ uclust.cpp: LoadInput (FASTA, or Mega for -mega / .mega).
     let input_seqs = load_input(input_file_name, false);

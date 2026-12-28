@@ -38,7 +38,11 @@ pub fn text_file_write_output(file_name: &str, data: &[u8]) {
     if file_name == "-" {
         use std::io::Write;
         let mut out = std::io::stdout().lock();
-        if out.write_all(&text_to_bytes(data)).and_then(|()| out.flush()).is_err() {
+        if out
+            .write_all(&text_to_bytes(data))
+            .and_then(|()| out.flush())
+            .is_err()
+        {
             die("Write error on stdout");
         }
         return;
