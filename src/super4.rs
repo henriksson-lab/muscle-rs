@@ -298,6 +298,11 @@ pub fn super4_delete_cluster_ms_as(s4: &mut Super4) {
 pub fn super4_get_consensus_seqs(s4: &mut Super4) {
     multi_sequence_clear(&mut s4.consensus_seqs);
     let cluster_count = s4.cluster_msas.len();
+    // Consensus sequences have no Mega profile. Upstream looks one up by the
+    // name "ClusterN", which fails, or finds an input chain of that name.
+    if cluster_count > 1 && MEGA_LOADED.load(std::sync::atomic::Ordering::Relaxed) {
+        die("-super4 does not support -mega, use -super7");
+    }
     for cluster_index in 0..cluster_count {
         let _ = progress_step(
             cluster_index as uint,

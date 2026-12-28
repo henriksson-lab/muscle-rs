@@ -250,7 +250,13 @@ where
         if mega_loaded {
             die("Must specify -guidetreein or -distmxin with mega");
         }
-        calc_guide_tree_sw_blosum62(&input_seqs, &mut guide_tree);
+        if nucleo {
+            let mut dna = input_seqs.clone();
+            rna_to_dna(&mut dna);
+            calc_guide_tree_sw_blosum62(&dna, &mut guide_tree);
+        } else {
+            calc_guide_tree_sw_blosum62(&input_seqs, &mut guide_tree);
+        }
     }
 
     // Upstream computes Nucleo and then uses the amino alphabet regardless.

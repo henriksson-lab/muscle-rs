@@ -927,3 +927,7 @@ replicate upstream bugs; expensive checks go behind the opt-in
 - **D205 (round 15). `msa_get_char` checks only its own row.** It used to
   compare the lengths of all rows for each character, which made column
   commands quadratic in the number of sequences.
+- **D210 (round 16). RNA is read as DNA for protein and BLOSUM62 distances**
+  (U198). These commands were written for proteins; on nucleotides they score
+  A, C, G and T as amino acids. That is kept, so DNA output still equals
+  upstream. *Revisit:* use a nucleotide matrix, or refuse nucleotides.

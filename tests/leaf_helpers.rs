@@ -7835,7 +7835,7 @@ fn sequence_mapping_and_msa_format_helpers_match_cpp_logic() {
         assert_eq!(label_pair_to_rows.len(), 1);
         assert_eq!(
             label_pair_to_rows
-                .get(&("s2".to_string(), "s1".to_string()))
+                .get(&("s1".to_string(), "s2".to_string()))
                 .unwrap(),
             &(AMINO_ALPHA.to_string(), AMINO_ALPHA.to_string())
         );

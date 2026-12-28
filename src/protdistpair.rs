@@ -18,6 +18,7 @@ where
     FViterbi: FnMut(&[byte], uint, &[byte], uint) -> PathInfo,
     FDist: FnMut(&str, &str, uint) -> f64,
 {
+    let (seqi, seqj) = (&*distance_letters(seqi), &*distance_letters(seqj));
     let pi = viterbi_fast_mem(seqi, li, seqj, lj);
     let (row_x, row_y) = make_aln_rows_l45(seqi, li, seqj, lj, &pi);
 

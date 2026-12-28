@@ -502,7 +502,11 @@ pub fn p_prog_join_by_precomputed_path_with_savedir(
     pp.join_msa_indexes2.push(index2);
 
     let new_msa_index = pp.input_msa_count + pp.join_index;
-    let new_msa_label = format!("Join{}", pp.join_index + 1);
+    let mut new_msa_label = format!("Join{}", pp.join_index + 1);
+    // An input file may be called "Join1" too.
+    while pp.msa_label_to_index.contains_key(&new_msa_label) {
+        new_msa_label.push('_');
+    }
     let msa_label1 = pp.msa_labels[index1 as usize].clone();
     let msa_label2 = pp.msa_labels[index2 as usize].clone();
 

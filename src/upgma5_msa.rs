@@ -69,6 +69,9 @@ where
     // e.g. a header-only record; die like -align.
     die_on_empty_seq(&aln);
     let is_nucleo = multi_sequence_guess_is_nucleo(&aln);
+    if is_nucleo {
+        rna_to_dna(&mut aln);
+    }
     set_alpha_l209(if is_nucleo {
         ALPHA::ALPHA_Nucleo
     } else {

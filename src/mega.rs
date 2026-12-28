@@ -335,6 +335,19 @@ pub fn mega_from_file(file_name: &str) {
         }
     };
 
+    // Each cell of a triangular matrix takes at least two bytes. Lines alone
+    // are not enough: they may be blank.
+    let check_matrix = |mega: &MegaState, alpha_size: uint| {
+        check_count(mega, alpha_size);
+        let size = alpha_size as usize;
+        if size > 256 {
+            let rest = &mega.lines[mega.next_line_nr as usize..];
+            if rest.iter().map(|line| line.len() + 1).sum::<usize>() < size * (size + 1) {
+                die(&format!("Unexpected end of mega file {file_name}"));
+            }
+        }
+    };
+
     let mut bad_value: Option<String> = None;
     let flds = get_next_fields(&mut local, 5);
     check(flds[0] == "mega", "expected 'mega' header");
@@ -395,7 +408,7 @@ pub fn mega_from_file(file_name: &str) {
         }
         local.log_probs_vec[feature_idx as usize] = log_probs;
 
-        check_count(&local, alpha_size);
+        check_matrix(&local, alpha_size);
         let mut log_prob_mx = vec![vec![0.0_f32; alpha_size as usize]; alpha_size as usize];
         for letter1 in 0..alpha_size {
             let flds = get_next_fields(&mut local, letter1 + 2);
@@ -420,7 +433,7 @@ pub fn mega_from_file(file_name: &str) {
 
         let flds = get_next_fields(&mut local, 1);
         check(flds[0] == "logoddsmx", "expected 'logoddsmx'");
-        check_count(&local, alpha_size);
+        check_matrix(&local, alpha_size);
         let mut log_odds_mx = vec![vec![0.0_f32; alpha_size as usize]; alpha_size as usize];
         for letter1 in 0..alpha_size {
             let flds = get_next_fields(&mut local, letter1 + 3);

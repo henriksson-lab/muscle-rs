@@ -78,6 +78,14 @@ pub fn cmd_addconfseq(
         ensemble_sort_msa(&e, ref_msa);
     }
 
+    let new_labels = [conf_label.to_string(), format!("{conf_label}2")];
+    let new_labels = &new_labels[..if confseq1 { 1 } else { 2 }];
+    if let Some(label) = new_labels.iter().find(|l| e.labels0.contains(l)) {
+        warning(&format!(
+            "Input already has a sequence >{label}, output has duplicate labels"
+        ));
+    }
+
     let msa_count = e.msas.len() as uint;
     let seq_count = ensemble_get_seq_count(&e);
     let mut out = String::new();

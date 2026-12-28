@@ -873,3 +873,35 @@ first.
 - `muscle -guide_tree_join_order FILE` on 300000 consecutive `[x]` comments:
   segfault. `GetToken` (`treefromfile.cpp`) calls itself once per comment.
   Related to U06. muscle-rs reads the file.
+
+### U198 — Protein distances ignore `U`, so RNA and DNA give different results
+- `muscle -uclustpd rna.fa -maxpd 1 -tsvout o.tsv` puts identical poly-U
+  sequences at distance −1; the same file with `T` gives 0. `-searchpd`,
+  `-protdists`, `-super6`, `-swdistmx` and `-upgma5_msa` are affected too,
+  and so would the guide tree of `-super7` be (hidden by U16).
+- Cause: `GetProtDist` and the BLOSUM62 alignment before it read nucleotides
+  as the amino acids A, C, G and T, and have no letter `U`.
+- muscle-rs computes these distances from a copy with `T` for `U` when the
+  input is nucleotide. DNA results are unchanged.
+
+### U199 — `-super4` on Mega input looks up profiles for consensus sequences
+- `muscle -super4 FILE.mega -super4_minea1 0.95 -output o.afa` dies with
+  `Mega::GetProfileByLabel(Cluster0)`. If the input chains are themselves
+  called `Cluster0`, ..., it silently uses their profiles.
+- muscle-rs dies with "-super4 does not support -mega, use -super7" when
+  there is more than one cluster, the message upstream has for `-mega`.
+
+### U200 — More `-make_substmx` counting errors
+- Pair and letter totals are 32-bit: 900 sequences of 6000 columns die with
+  `make_substmx.cpp(170) assert failed: feq(Sum, 1.0)`.
+- The same two sequences in the other order in another file count as a new
+  pair, so the matrix depends on sequence order.
+- muscle-rs uses 64-bit counts and ignores the order.
+
+### U201 — `-colscore_efa` prints `meantc nan`
+- With a reference without upper-case columns; exit 0 (division by zero).
+- muscle-rs dies with "No upper case columns in ref".
+
+### U202 — `-addconfseq` writes a duplicate label
+- When the input already has a `_conf_` row, e.g. its own output. `-efastats`
+  then rejects the file. muscle-rs writes the same output, with a warning.

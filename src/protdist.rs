@@ -122,6 +122,40 @@ pub fn get_prot_dist_l42(q_seq: &[byte], t_seq: &[byte], col_count: uint) -> f64
     tt
 }
 
+/// Writes nucleotide sequences with `T` instead of `U`. The protein distance
+/// and BLOSUM62 code reads nucleotides as the amino acids with the same
+/// letters, and has no letter `U`, so RNA would get other distances than the
+/// same sequences written as DNA. Only for copies used to compute distances.
+pub fn rna_to_dna(seqs: &mut MultiSequence) {
+    for c in seqs.seqs.iter_mut().flat_map(|seq| &mut seq.char_vec) {
+        match *c {
+            'U' => *c = 'T',
+            'u' => *c = 't',
+            _ => {}
+        }
+    }
+}
+
+/// `rna_to_dna` for one sequence, if the current alphabet is nucleotide.
+pub(crate) fn distance_letters(seq: &[byte]) -> std::borrow::Cow<'_, [byte]> {
+    let has_u = seq.iter().any(|c| c.eq_ignore_ascii_case(&b'U'));
+    let nucleo = has_u
+        && ALPHA_STATE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .alpha_size
+            == 4;
+    if !nucleo {
+        return seq.into();
+    }
+    let to_t = |&c: &byte| match c {
+        b'U' => b'T',
+        b'u' => b't',
+        _ => c,
+    };
+    seq.iter().map(to_t).collect::<Vec<_>>().into()
+}
+
 /// True if `dist` is within `max_pd`. `get_prot_dist_l42` returns -1 when two
 /// sequences share no aligned letters or are infinitely far apart; upstream
 /// compares it like a distance, so such pairs count as the closest of all.

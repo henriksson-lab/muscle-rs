@@ -244,6 +244,9 @@ pub fn cmd_swdistmx(
         die("No sequences in input file");
     }
     set_global_input_ms(&input);
+    if multi_sequence_guess_is_nucleo(&input) {
+        rna_to_dna(&mut input);
+    }
     let mut t = Tree::default();
     let (dist_mx, _log) = calc_guide_tree_sw_blosum62(&input, &mut t);
     if !guide_tree_out_file_name.is_empty() {

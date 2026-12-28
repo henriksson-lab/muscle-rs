@@ -34,6 +34,10 @@ pub fn cmd_colscore_efa(
     let ref_upper_col_count = (0..multi_sequence_get_col_count(&ref_msa))
         .filter(|&ref_col_index| msa_col_is_upper(&ref_msa, ref_col_index, max_gap_fract))
         .count() as uint;
+    // Upstream divides by zero and reports "meantc nan".
+    if ref_upper_col_count == 0 {
+        die("No upper case columns in ref");
+    }
     let ref_pos_set = ensemble_get_ref_pos_set(&e, &ref_msa, max_gap_fract);
 
     let msa_count = e.msas.len() as uint;

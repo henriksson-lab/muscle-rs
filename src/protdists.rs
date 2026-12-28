@@ -36,6 +36,9 @@ fn protdists_setup(input_file_name: &str) -> MultiSequence {
     }
     die_on_empty_seq(&input_seqs);
     let is_nucleo = multi_sequence_guess_is_nucleo(&input_seqs);
+    if is_nucleo {
+        rna_to_dna(&mut input_seqs);
+    }
     set_alpha_l209(if is_nucleo {
         ALPHA::ALPHA_Nucleo
     } else {

@@ -639,7 +639,8 @@ where
 pub fn sweeper_spatter_update_deltas_shrink(s: &mut Sweeper, shrink: f32) {
     for param_index in 0..s.param_count as usize {
         if s.spatter_deltas[param_index] > s.min_delta {
-            s.spatter_deltas[param_index] *= shrink;
+            s.spatter_deltas[param_index] =
+                (s.spatter_deltas[param_index] * shrink).max(s.min_delta);
         }
     }
 }

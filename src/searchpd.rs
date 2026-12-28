@@ -20,6 +20,10 @@ fn searchpd_setup(
     die_on_empty_seq(&db);
 
     let is_nucleo = multi_sequence_guess_is_nucleo(&query);
+    if is_nucleo {
+        rna_to_dna(&mut query);
+        rna_to_dna(&mut db);
+    }
     set_alpha_l209(if is_nucleo {
         ALPHA::ALPHA_Nucleo
     } else {

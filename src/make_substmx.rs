@@ -6,10 +6,10 @@ use crate::*;
 pub struct MakeSubstMxState {
     pub aln_count: uint,
     pub pct_id_counts: Vec<uint>,
-    pub letter_counts: Vec<uint>,
-    pub total_letters: uint,
-    pub letter_pair_counts: Vec<Vec<uint>>,
-    pub total_pairs: uint,
+    pub letter_counts: Vec<uint64>,
+    pub total_letters: uint64,
+    pub letter_pair_counts: Vec<Vec<uint64>>,
+    pub total_pairs: uint64,
     pub min_pct_id: uint,
     pub max_pct_id: uint,
 }
@@ -207,16 +207,22 @@ pub fn cmd_make_substmx(
                 if row_i.len() != row_j.len() {
                     myassertfail("SIZE(Rowi) == SIZE(Rowj)", "make_substmx.cpp", 122);
                 }
-                let key = (label_i.clone(), label_j);
+                // Upstream takes (a, b) and (b, a) for different pairs, so the
+                // sequence order in the files changed the matrix.
+                let (key, row_i, row_j) = if label_i <= label_j {
+                    ((label_i.clone(), label_j), row_i.clone(), row_j)
+                } else {
+                    ((label_j, label_i.clone()), row_j, row_i.clone())
+                };
                 let mut label_pair_to_rows = MAKE_SUBST_MX_LABEL_PAIR_TO_ROWS
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
                 if let Some((curr_row_i, _curr_row_j)) = label_pair_to_rows.get(&key) {
                     if curr_row_i.len() < col_count {
-                        label_pair_to_rows.insert(key, (row_i.clone(), row_j));
+                        label_pair_to_rows.insert(key, (row_i, row_j));
                     }
                 } else {
-                    label_pair_to_rows.insert(key, (row_i.clone(), row_j));
+                    label_pair_to_rows.insert(key, (row_i, row_j));
                 }
             }
         }
@@ -246,7 +252,7 @@ pub fn cmd_make_substmx(
     for i in 0..20 {
         let c = AMINO_ALPHA.as_bytes()[i] as char;
         let n = state.letter_counts[i];
-        let freq = f64::from(n) / f64::from(state.total_letters);
+        let freq = n as f64 / state.total_letters as f64;
         freqs[i] = freq;
         sum += freq;
         log.push_str(&format!("{c}  {:>8}  {n}\n", c_fmt_f(freq, 6)));
@@ -288,7 +294,7 @@ pub fn cmd_make_substmx(
         for j in 0..=i {
             // C++ logs the value stored in a float matrix (PairFreqMx).
             let freq_ij = f64::from(
-                (f64::from(state.letter_pair_counts[i][j]) / f64::from(state.total_pairs)) as f32,
+                (state.letter_pair_counts[i][j] as f64 / state.total_pairs as f64) as f32,
             );
             log.push_str(&format!("{freq_ij:10.5}"));
         }
@@ -305,7 +311,7 @@ pub fn cmd_make_substmx(
         let ci = AMINO_ALPHA.as_bytes()[i] as char;
         log.push(ci);
         for j in 0..=i {
-            let freq_ij = f64::from(state.letter_pair_counts[i][j]) / f64::from(state.total_pairs);
+            let freq_ij = state.letter_pair_counts[i][j] as f64 / state.total_pairs as f64;
             let score = (freq_ij / (freqs[i] * freqs[j])).log2();
             log.push_str(&format!("{:>10}", c_fmt_f(score, 6)));
         }
@@ -326,7 +332,7 @@ pub fn cmd_make_substmx(
             out.push(ci);
             for j in 0..20 {
                 let freq_ij =
-                    f64::from(state.letter_pair_counts[i][j]) / f64::from(state.total_pairs);
+                    state.letter_pair_counts[i][j] as f64 / state.total_pairs as f64;
                 let score = (freq_ij / (freqs[i] * freqs[j])).log2();
                 out.push_str(&format!("\t{}", c_fmt_f(score, 3)));
             }

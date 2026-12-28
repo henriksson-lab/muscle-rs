@@ -24,18 +24,6 @@ fn ungapped_seq_str(seq: &Sequence) -> String {
         .collect()
 }
 
-/// C++ `MSA::GetChar`, which dies on an out-of-range index.
-fn get_char(msa: &MultiSequence, seq_index: uint, col: uint) -> char {
-    let seq_count = msa.seqs.len() as uint;
-    let col_count = multi_sequence_get_col_count(msa);
-    if seq_index >= seq_count || col >= col_count {
-        die(&format!(
-            "MSA::GetChar({seq_index}/{seq_count},{col}/{col_count})"
-        ));
-    }
-    msa.seqs[seq_index as usize].char_vec[col as usize]
-}
-
 /// `cmd_qscore` with C++ `opt(verbose)`: when set, a per-column table and
 /// totals are written to the log (qscore.cpp).
 #[track_caller]
@@ -127,7 +115,7 @@ pub fn cmd_qscore_with_options(
                 let mut col = test_col_index[test_seq_index as usize];
                 let mut c_test;
                 loop {
-                    c_test = get_char(&msa_test, test_seq_index, col);
+                    c_test = msa_get_char(&msa_test, test_seq_index, col);
                     col += 1;
                     if !is_gap_char(c_test) {
                         break;
