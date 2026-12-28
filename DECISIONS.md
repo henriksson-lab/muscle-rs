@@ -142,9 +142,10 @@ replicate upstream bugs; expensive checks go behind the opt-in
   the C++ `mutable` member.** `min_std_rand` is a `Cell`, and
   `muscle3_run` advances the caller's parameters. The state therefore
   carries over between the MSAs of one benchmark run and between `-spatter`
-  evaluations, as it does upstream. `-batch` gives each worker thread its
-  own copy. Upstream shares one copy across OpenMP threads, which is a data
-  race when `-perturb` is set. With `-threads 1` the two agree.
+  evaluations, as it does upstream. Since round 19 `-batch` starts every
+  set with the given seed, so each output equals that of `-muscle3 -perturb`.
+  Upstream shares one state among the sets and threads (a data race), so its
+  output depends on the order of the sets and on `-threads`.
 - **D31 (round 2). `-blosumpct 70/80/90` still works.** Upstream has only
   the BLOSUM62 matrix and dies with `SetSubstMx_Letter_Blosum(70)`, although
   its gap-parameter table covers 70/80/90. The Rust port has all four
@@ -990,3 +991,7 @@ replicate upstream bugs; expensive checks go behind the opt-in
   `-html` and `-jalview` decide by the reference row (U224).
 - **D226 (round 19). Columns without letters have confidence 0** (U230). They
   still count as columns, and the alignments are written with them.
+- **D227 (round 19). `-mega2` applies the feature weights once** (U232), so its
+  alignments differ from upstream's. The log-odds matrices of a Mega file are
+  weighted already: for A/A of the bundled files,
+  weight x ln(P / (f x f)) is the value in the file. `-swmasm` uses them so.

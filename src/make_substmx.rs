@@ -232,7 +232,9 @@ pub fn cmd_make_substmx(
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
                 if let Some((curr_row_i, _curr_row_j)) = label_pair_to_rows.get(&key) {
-                    if curr_row_i.len() < col_count {
+                    // Keep the longest alignment of the pair. Upstream compares
+                    // with the full column count of the file, inserts included.
+                    if curr_row_i.len() < row_i.len() {
                         label_pair_to_rows.insert(key, (row_i, row_j));
                     }
                 } else {

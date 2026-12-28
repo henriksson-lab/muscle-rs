@@ -367,7 +367,15 @@ fn mega2_traceback_assert_dies_with_upstream_text() {
         .unwrap()
         .0;
     lines.truncate(third_chain);
-    set_field(&mut lines[1], 3, "1e20");
+    // Huge amino-acid log-odds scores; the weights are already in them (U232).
+    for line in &mut lines[24..44] {
+        *line = line
+            .split('\t')
+            .enumerate()
+            .map(|(i, f)| if i < 2 { f.to_string() } else { format!("{f}e20") })
+            .collect::<Vec<_>>()
+            .join("\t");
+    }
     std::fs::write(d.join("two.mega"), lines.join("\n") + "\n").unwrap();
     assert_rejected(
         &d,

@@ -41,7 +41,7 @@ pub fn divide_tree_fraction(input_tree: &Tree, fract: f64, tree1: &mut Tree, tre
     let node_count = input_tree.node_count;
     let mut best_node = uint::MAX;
     let mut best_leaf_count = uint::MAX;
-    let mut best_diff = uint::MAX;
+    let mut best_diff = (true, uint::MAX);
     let mut target_leaf_count = (f64::from(input_leaf_count) * fract + 0.5) as uint;
     if target_leaf_count == 0 {
         target_leaf_count = 1;
@@ -54,9 +54,12 @@ pub fn divide_tree_fraction(input_tree: &Tree, fract: f64, tree1: &mut Tree, tre
         } else {
             target_leaf_count - subtree_leaf_count
         };
-        if best_node == uint::MAX || diff < best_diff {
+        // Both parts need two leaves (`divide_tree`). Upstream takes the first
+        // node with the smallest difference and may then die.
+        let too_small = subtree_leaf_count < 2 || subtree_leaf_count + 2 > input_leaf_count;
+        if best_node == uint::MAX || (too_small, diff) < best_diff {
             best_node = node;
-            best_diff = diff;
+            best_diff = (too_small, diff);
             best_leaf_count = subtree_leaf_count;
         }
     }

@@ -48,6 +48,13 @@ fn cmd_m3select_quiet(
     // amino acids. Upstream scores nucleotides as amino acids here.
     die_if_nucleo(&input_seqs);
     set_global_input_ms(&input_seqs);
+    if input_seqs.seqs.len() == 1 {
+        // Nothing to align (upstream asserts), as in -muscle3.
+        if !output_file_name.is_empty() {
+            multi_sequence_write_mfa(&input_seqs, output_file_name);
+        }
+        return msa_to_fasta_file_l112(&input_seqs);
+    }
 
     let mut master_ap = M3AlnParams {
         linkage: "min".to_string(),
@@ -70,10 +77,11 @@ fn cmd_m3select_quiet(
     let thread_count = threads.unwrap_or_else(get_requested_thread_count).max(1);
 
     let next_replicate = std::sync::atomic::AtomicU32::new(0);
+    // Upstream starts at score 0 and dies if no replicate exceeds it.
     // (score, replicate index, MSA). Ties go to the lowest replicate index, so
     // the result does not depend on thread scheduling and equals the
     // single-threaded upstream order (D152).
-    let best = std::sync::Mutex::new((0.0_f32, uint::MAX, None::<MultiSequence>));
+    let best = std::sync::Mutex::new((f32::NEG_INFINITY, uint::MAX, None::<MultiSequence>));
     // Workers report panics like the calling thread (library API).
     let panics_quiet = crate::api::panics_quiet();
     std::thread::scope(|scope| {

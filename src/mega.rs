@@ -697,8 +697,9 @@ pub fn mega_get_match_score_log_odds(
         let subst_mx = &mega.log_odds_mx_vec[i];
         let letter_x = prof_col_x[i] as usize;
         let letter_y = prof_col_y[i] as usize;
-        let letter_pair_score = subst_mx[letter_x][letter_y];
-        score += letter_pair_score * mega.weights[i];
+        // The weights are already applied to the log-odds matrices of the file
+        // (as `MASMCol::SetScoreVec` notes); upstream applies them again here.
+        score += subst_mx[letter_x][letter_y];
     }
     score
 }

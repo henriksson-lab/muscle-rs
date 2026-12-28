@@ -343,5 +343,19 @@ want U230 && { G='>a\nMKVLAG\n>b\nMKVLAG\n'; printf "<good1\n$G<good2\n$G<good3\
 want U231 && { for g in - .; do printf ">a\nMKVLA${g}WQE\n>b\nMKV${g}AHWQE\n" > u231$g.afa; echo u231$g.afa > u231$g.txt
                run U231$g "$MUSCLE" -make_substmx u231$g.txt -output u231$g.mx -log u231$g.log; done
                cmp -s u231-.mx u231..mx || echo "    . and - give different matrices"; }
+want U232 && { M="$DATA/mega/BB11001.mega"; awk -F'\t' 'BEGIN{OFS=FS} NR==1{$3=2} /^chain\t/{if(++n>2) exit} {print}' "$M" > u232.mega
+               awk -F'\t' 'BEGIN{OFS=FS} NF==4 && $3 ~ /^[0-9]+$/ && $4 ~ /^0\./ && $2 ~ /[A-Z]/ && NR>1 {$4=1} {print}' u232.mega > u232w.mega
+               run U232 "$MUSCLE" -mega2 u232.mega -output u232.afa; run U232w "$MUSCLE" -mega2 u232w.mega -output u232w.afa
+               cmp -s u232.afa u232w.afa || echo "    setting the weights in the file to 1 changes the alignment"; }
+want U233 && { "$MUSCLE" -masm_train "$HERE/inputs/masm_six_letters.afa" -input "$HERE/inputs/masm_six_letters.mega" -output u233.masm >/dev/null 2>&1
+               run U233 "$MUSCLE" -swmasm u233.masm -query "$HERE/inputs/masm_six_letters.mega" -output u233.tsv; }
+want U234 && run U234 "$MUSCLE" -masm_train "$DATA/ref_alns/BB11001" -input "$DATA/mega/BB11001.mega" -output u234.masm
+want U235 && { I=ACDEFGHIKLMNPQRSTVWY; i=$(echo $I | tr A-Z a-z); printf ">a\n$I$I\n>b\nMMDEFGHIKLMNPQRSTVWY$I\n" > u235l.afa; printf ">a\nACDEF$i$i$i\n>b\nACDEF$i$i$i\n" > u235s.afa
+               printf 'u235l.afa\nu235s.afa\n' > u235.txt; echo u235s.afa > u235s.txt
+               run U235 "$MUSCLE" -make_substmx u235.txt -output u235.mx; "$MUSCLE" -make_substmx u235s.txt -output u235s.mx >/dev/null 2>&1
+               cmp -s u235.mx u235s.mx && echo "    only the short alignment was counted"; }
+want U236 && { echo '(((L4:0.1,L7:0.823):0.1,L6:0.399):0.179,(((L1:0.1,L3:0.657):0.551,(L5:2,L0:0.626):0.0907):0.1,L2:0.403):0.582);' > u236.nwk
+               run U236 "$MUSCLE" -permute_tree u236.nwk -prefix u236_; }
+# U237 is hidden behind U24.
 echo
 echo "outputs kept in $T"

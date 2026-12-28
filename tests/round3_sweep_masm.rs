@@ -118,7 +118,7 @@ fn malformed_masm_dies_with_upstream_messages() {
         ),
         (
             "col\t0\ncolfeature\t0\nfreqs\t0.9\t0.9\n",
-            "masmcol.cpp(166) assert failed: SumFreqs < 1.001",
+            "masmcol.cpp(166) assert failed: SumFreqs < 1.006",
         ),
     ];
     for (i, (body, msg)) in cases.iter().enumerate() {

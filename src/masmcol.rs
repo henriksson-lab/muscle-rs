@@ -223,8 +223,10 @@ pub fn masm_col_from_file(col: &mut MASMCol, file: &mut TextFile) {
             col.freqs_vec[feature_idx].push(freq);
             sum_freqs += freq;
         }
-        if sum_freqs.is_nan() || f64::from(sum_freqs) >= 1.001 {
-            myassertfail("SumFreqs < 1.001", "masmcol.cpp", 166);
+        // -masm_train writes 3 digits, each up to 0.5% too high. Upstream allows
+        // 0.1% and so rejects some of its own files.
+        if sum_freqs.is_nan() || f64::from(sum_freqs) >= 1.006 {
+            myassertfail("SumFreqs < 1.006", "masmcol.cpp", 166);
         }
 
         let fields = masm_read_tabbed_line(file, (alpha_size as uint).wrapping_add(1));

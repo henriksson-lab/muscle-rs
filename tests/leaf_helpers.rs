@@ -18312,7 +18312,8 @@ fn mega_accessors_and_masm_profile_calculations_match_cpp_logic() {
     );
     std::fs::remove_file(&mega_sink_log_file).unwrap();
     assert!((mega_get_ins_score(&[vec![3, 1]], 0) - 0.88).abs() < 1e-6);
-    assert!((mega_get_match_score_log_odds(&[vec![0, 1]], 0, &[vec![2, 0]], 0) - 0.9).abs() < 1e-6);
+    // 3 - 4: the weights are already in the log-odds matrices (U232).
+    assert!((mega_get_match_score_log_odds(&[vec![0, 1]], 0, &[vec![2, 0]], 0) + 1.0).abs() < 1e-6);
     assert!((mega_get_match_score(&[vec![3, 2]], 0, &[vec![1, 0]], 0) - 3.38).abs() < 1e-6);
     {
         let mut start = PAIR_HMM_START_SCORE

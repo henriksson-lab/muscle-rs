@@ -1078,3 +1078,34 @@ first.
   with `SIZE(Rowi) == SIZE(Rowj)`.
 - muscle-rs drops insert columns (lower-case letters) as a whole and treats `.`
   elsewhere as a gap.
+
+### U232 — `-mega2` applies the feature weights twice
+- The `logoddsmx` values of a Mega file are weight x ln(P/(f f)); the comment
+  in `MASMCol::SetScoreVec` says so too. `Mega::GetMatchScore_LogOdds`
+  (`mega.cpp:334`) multiplies them by the weight again.
+- On 70 pairs from the bundled files the mean core Q is 0.764 with double and
+  0.771 with single weighting; 52 alignments differ.
+
+### U233 — `-swmasm` rejects files written by `-masm_train`
+- Frequencies are written with 3 digits. Six different letters in a column give
+  6 x 0.167 = 1.002, and the reader asserts `SumFreqs < 1.001`
+  (`masmcol.cpp:166`). muscle-rs allows 1.006, the most rounding can add.
+
+### U234 — `-masm_train` does not find sequences with lower-case letters
+- `Mega::GetProfileBySeq` compares case. All bundled `ref_alns`, which mark
+  unaligned regions in lower case, fail with their own Mega files.
+
+### U235 — `-make_substmx` replaces a long alignment by a shorter one
+- When a pair of labels occurs in several files, the stored aligned length is
+  compared with the full column count of the new file, inserts included
+  (`make_substmx.cpp`). muscle-rs compares the aligned lengths.
+
+### U236 — `-permute_tree` dies on some trees of 7 or 8 leaves
+- `Need at least two nodes`: `DivideTree` with a fraction takes the first of
+  several equally good nodes, also if one side is left with a single leaf.
+  muscle-rs prefers a node with two leaves on each side.
+
+### U237 — `-m3select` dies on one sequence and when no score is positive
+- `SumWeights` assert (`profile3.cpp:75`) and `BestMSA != 0`
+  (`m3select.cpp:83`); the best score starts at 0. Upstream hides this behind
+  U24.
