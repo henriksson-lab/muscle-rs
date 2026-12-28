@@ -122,16 +122,20 @@ pub fn kmer_dist33_get_dist_mx(ms: &MultiSequence) -> Vec<Vec<f32>> {
             // C++ divides by a zero self-count (no k-mers, sequence too short)
             // and the resulting NaN later trips an assert in UPGMA5.
             for (count, idx) in [(common_countii, seq_indexi), (common_countjj, seq_indexj)] {
-                if count == 0.0 {
+                if count == 0.0 && ms.seqs[idx].char_vec.len() < 3 {
                     die(&format!(
                         "Sequence too short for kmer33 distance >{}",
                         ms.seqs[idx].label
                     ));
                 }
             }
-            let d1 = 3.0 * (common_countii - common_countij) / common_countii;
-            let d2 = 3.0 * (common_countjj - common_countij) / common_countjj;
-            let d_min = d1.min(d2);
+            let d_min = if common_countii == 0.0 || common_countjj == 0.0 {
+                3.0 // all words have wildcards: no word in common
+            } else {
+                let d1 = 3.0 * (common_countii - common_countij) / common_countii;
+                let d2 = 3.0 * (common_countjj - common_countij) / common_countjj;
+                d1.min(d2)
+            };
             dist_mx[seq_indexi][seq_indexj] = d_min;
             dist_mx[seq_indexj][seq_indexi] = d_min;
         }

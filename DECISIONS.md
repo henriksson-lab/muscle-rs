@@ -368,8 +368,9 @@ replicate upstream bugs; expensive checks go behind the opt-in
   the `-pprog`, `-pprogt`, `-pprog2` list and `-joins` checks (fewer than
   two MSAs, duplicate MSA names, amino mixed with nucleotide, bad join
   lines and join orders). A missing or empty `-joins` name dies like
-  upstream's `OpenStdioFile`. The `-pprog` and `-pprog2` lists still trim
-  lines and skip blank ones, as before.
+  upstream's `OpenStdioFile`. (Since round 22 the `-pprog` and `-pprog2`
+  lists are read like upstream's and the `-pprogt` list: spaces and blank
+  lines count.)
 - **D83 (round 3). `-eadistmx` checks its input like `-align`**: "No
   sequences in input file" and "Empty sequence >label" (upstream always
   dies in `-eadistmx`, U19).
@@ -542,7 +543,7 @@ replicate upstream bugs; expensive checks go behind the opt-in
   (Mega format only with `-mega` or a `.mega` name, else FASTA), with the
   usual "Input: …" line. A FASTA argument dies with "No features in
   FILE", naming the `-mega_msas` file, as upstream. The library function
-  `cmd_mega_msas` still uses the Mega profiles already loaded.
+  `mega_msas_from_aln` uses the Mega profiles already loaded.
 - **D123 (round 7). `%10.10s` counts bytes** in the `-swdistmx` log and
   `LogAln` (extends D111); `LogAln` labels are right-aligned, as in C.
   `ReadTabbedLine` at end of file dies with upstream's message instead of
@@ -815,7 +816,8 @@ replicate upstream bugs; expensive checks go behind the opt-in
   upstream's "pprog2.cpp:32 AssertSameSeqs dupe GSI1=N" instead of
   writing a sequence twice (extends D35). With one shrub upstream aligns
   the input without using the tree's leaves, and so does muscle-rs. Valid
-  input output is unchanged.
+  input output is unchanged. Since round 22 every `PProg::AlignAndJoin` runs
+  the checks, as upstream.
 - **D177 (round 12). Unused-option warnings for `-align -threads` and
   `-super7 -distmxin`.** `-threads` counts as used only when
   `get_requested_thread_count` runs, i.e. when MPC has two or more unique
@@ -1039,3 +1041,10 @@ replicate upstream bugs; expensive checks go behind the opt-in
   `-m3select` use the linkage `min` of a new `M3AlnParams`, while `-muscle3`,
   `-bench` and `-batch` use `biased` and read `-linkage`. A tab in a label is
   written as it is, so tabular files with such labels cannot be read again.
+- **D235 (round 22). Known differences in structure, without effect on
+  results.** The closures for `Muscle3::Run` and `PProg3::Run` are written out
+  eight times (`app.rs`, `cmd_m3ensemble.rs`, `m3select.rs`), where upstream has
+  one function. Some functions exist only for tests: `mpc_flat_consistency` and
+  `mpc_flat_cons_iter`, and the `_cpp_literal` / `_with_pair_schedule` variants
+  in `eacluster.rs`, `eadistmx.rs` and `searchpd.rs`; fixes to the functions the
+  commands use have not all been repeated there.

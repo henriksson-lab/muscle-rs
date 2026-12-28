@@ -2918,7 +2918,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
                                 // C++ PProg::AlignAndJoin checks each join
                                 // (AssertSameSeqsJoin etc.): a -guidetreein
                                 // leaf repeated in two shrubs dies there.
-                                p_prog_align_and_join_strict_with_savedir(
+                                p_prog_align_and_join_with_savedir(
                                     pp,
                                     index1,
                                     index2,
@@ -3117,17 +3117,12 @@ pub fn main_with_args(raw_args: Vec<String>) {
         );
         String::new()
     } else if let Some(input_file_name) = &cli.mega_msas {
-        // As cmd_mega_msas in mega_msas.cpp: read the -input MSA, then
-        // the sequences through LoadInput (FASTA unless -mega or .mega,
-        // so a FASTA argument dies with "No features in FILE").
-        let fasta_file_name = cli
-            .input
-            .as_deref()
-            .unwrap_or_else(|| myassertfail("optset_input", "mega_msas.cpp", 17));
-        let aln = msa_from_fasta_file_preserve_case(fasta_file_name);
-        let _input_seqs = load_input(input_file_name, cli.mega);
-        let _outputs =
-            mega_msas_from_aln(&aln, input_file_name, cli.output.as_deref().unwrap_or(""));
+        let _outputs = cmd_mega_msas(
+            input_file_name,
+            cli.mega,
+            cli.input.as_deref(),
+            cli.output.as_deref().unwrap_or(""),
+        );
         String::new()
     } else if let Some(input_file_name) = &cli.pprog {
         let (_pp, _guide_tree) = cmd_pprog(

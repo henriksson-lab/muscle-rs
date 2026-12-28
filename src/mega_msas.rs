@@ -22,10 +22,20 @@ pub fn get_feature_char(is_aa: bool, letter: uint) -> byte {
 }
 
 /// Command implementation: write a per-feature FASTA MSA for every Mega feature.
+/// `load_input` reads FASTA unless `mega` is set or the name ends in `.mega`,
+/// so a FASTA argument dies with "No features in FILE".
 #[track_caller]
-pub fn cmd_mega_msas(fasta_file_name: &str, output_prefix: &str) -> Vec<(String, Vec<byte>)> {
+pub fn cmd_mega_msas(
+    input_file_name: &str,
+    mega: bool,
+    fasta_file_name: Option<&str>,
+    output_prefix: &str,
+) -> Vec<(String, Vec<byte>)> {
+    let fasta_file_name =
+        fasta_file_name.unwrap_or_else(|| myassertfail("optset_input", "mega_msas.cpp", 17));
     let aln = msa_from_fasta_file_preserve_case(fasta_file_name);
-    mega_msas_from_aln(&aln, fasta_file_name, output_prefix)
+    let _input_seqs = load_input(input_file_name, mega);
+    mega_msas_from_aln(&aln, input_file_name, output_prefix)
 }
 
 /// Writes the per-feature MSAs for `aln` from the loaded Mega profiles;

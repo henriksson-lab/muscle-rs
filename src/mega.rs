@@ -189,7 +189,7 @@ pub fn mega_get_profile_of_row(label: &str, seq: &str) -> Option<Vec<Vec<byte>>>
     let index = by_label
         .filter(same)
         .or_else(|| mega.seq_to_idx.get(seq).map(|&i| i as usize))
-        .or_else(|| (0..mega.seqs.len()).find(same))?;
+        .or_else(|| (0..mega.seqs.len()).rev().find(same))?;
     Some(mega.profiles[index].clone())
 }
 

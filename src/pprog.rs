@@ -628,13 +628,7 @@ pub fn cmd_pprog<FAlignMSAsFlat>(
 where
     FAlignMSAsFlat: FnMut(&str, &MultiSequence, &MultiSequence, uint, &mut String) -> f32,
 {
-    let text = read_text_file_or_die(list_file_name);
-    let msa_file_names = text
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .map(ToString::to_string)
-        .collect::<Vec<_>>();
+    let msa_file_names = read_strings_from_file(list_file_name);
     if !(msa_file_names.len() > 1) {
         myassertfail("MSACount > 1", "pprog.cpp", 441);
     }

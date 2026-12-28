@@ -13926,6 +13926,13 @@ fn pprog_state_helpers_match_cpp_indexing() {
     pp_align.join_count = 2;
     pp_align.join_index = 1;
     pp_align.target_pair_count = 11;
+    let mut align_join_global = MultiSequence::default();
+    multi_sequence_from_strings(
+        &mut align_join_global,
+        &["aa".to_string(), "cc".to_string()],
+        &["AA".to_string(), "GG".to_string()],
+    );
+    set_global_input_ms(&align_join_global);
     let mut align_join_calls = Vec::new();
     p_prog_align_and_join(
         &mut pp_align,
@@ -13966,35 +13973,6 @@ fn pprog_state_helpers_match_cpp_indexing() {
     assert_eq!(pp_align.join_msa_indexes2, vec![2]);
 
     set_global_input_ms(&msa_a);
-    let mut pp_permissive = PProg::default();
-    p_prog_set_ms_as(
-        &mut pp_permissive,
-        &[msa_a.clone(), msa_c.clone()],
-        &labels[..2],
-    );
-    pp_permissive.input_msa_count = 2;
-    pp_permissive.join_count = 1;
-    pp_permissive.node_count = 3;
-    p_prog_align_and_join(
-        &mut pp_permissive,
-        0,
-        1,
-        |_label, _msa1, _msa2, _pair_count, path| {
-            *path = "BB".to_string();
-            1.0
-        },
-    );
-    assert_eq!(
-        pp_permissive.msas[2]
-            .as_ref()
-            .unwrap()
-            .seqs
-            .iter()
-            .map(|seq| seq.label.as_str())
-            .collect::<Vec<_>>(),
-        vec!["aa", "cc"]
-    );
-
     let mut pp_strict_duplicate_join = PProg::default();
     p_prog_set_ms_as(
         &mut pp_strict_duplicate_join,
@@ -14006,7 +13984,7 @@ fn pprog_state_helpers_match_cpp_indexing() {
     pp_strict_duplicate_join.node_count = 3;
     assert!(
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            p_prog_align_and_join_strict_with_savedir(
+            p_prog_align_and_join_with_savedir(
                 &mut pp_strict_duplicate_join,
                 0,
                 1,
@@ -14037,7 +14015,7 @@ fn pprog_state_helpers_match_cpp_indexing() {
     pp_strict.input_msa_count = 2;
     pp_strict.join_count = 1;
     pp_strict.node_count = 3;
-    p_prog_align_and_join_strict_with_savedir(
+    p_prog_align_and_join_with_savedir(
         &mut pp_strict,
         0,
         1,
@@ -16532,7 +16510,11 @@ fn balibase_fixture_commands_exercise_real_data_paths() {
         }
     }
     std::fs::write(&mega_msa_in, mega_fasta).unwrap();
-    let mega_outputs = cmd_mega_msas(mega_msa_in.to_str().unwrap(), &mega_prefix);
+    let mega_outputs = mega_msas_from_aln(
+        &msa_from_fasta_file_preserve_case(mega_msa_in.to_str().unwrap()),
+        "",
+        &mega_prefix,
+    );
     assert_eq!(mega_outputs.len(), 8);
     assert_eq!(mega_outputs[0].0, format!("{mega_prefix}AA"));
     assert!(mega_outputs[0].1.starts_with(b">1aab__A\n"));
@@ -18052,7 +18034,11 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
         .to_string_lossy()
         .to_string();
     std::fs::write(&mega_msa_in, b">p1\nA-C\n>p2\nDE.\n").unwrap();
-    let mega_outputs = cmd_mega_msas(mega_msa_in.to_str().unwrap(), &mega_msa_prefix);
+    let mega_outputs = mega_msas_from_aln(
+        &msa_from_fasta_file_preserve_case(mega_msa_in.to_str().unwrap()),
+        "",
+        &mega_msa_prefix,
+    );
     assert_eq!(mega_outputs.len(), 2);
     assert_eq!(mega_outputs[0].1, b">p1\nA-C\n>p2\nDE.\n");
     assert_eq!(mega_outputs[1].1, b">p1\nA-B\n>p2\nCB.\n");

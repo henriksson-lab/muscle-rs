@@ -327,3 +327,46 @@ fn mega_profiles_are_found_by_label_first() {
     assert_eq!(mega_get_profile_of_row("unknown", &seq).unwrap(), other);
     assert!(mega_get_profile_of_row(&label, "MKV").is_none());
 }
+
+#[test]
+fn sequences_of_masked_words_are_aligned() {
+    let d = case(
+        "masked",
+        &[("a", ">a\nCNXXXNHXX\n>b\nCNAAANHWW\n>c\nCNAAKNHWW\n")],
+    );
+    let o = run(&d, "-muscle3 a -kmerdist 33 -output o");
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+}
+
+#[test]
+fn swdistmx_reports_the_scaling_once() {
+    let d = case(
+        "sw",
+        &[("a", ">a\nMKVLAAGIW\n>b\nMKILAAGIW\n>c\nMRVLSAGLW\n")],
+    );
+    assert!(
+        run(&d, "-swdistmx a -log l -guidetreeout t")
+            .status
+            .success()
+    );
+    assert_eq!(text(&d, "l").matches("Re-scaling").count(), 1);
+}
+
+/// Every command that joins profiles checks the result, as upstream's
+/// `PProg::AlignAndJoin`; the lists are read as upstream does.
+#[test]
+fn pprog_lists_are_read_literally() {
+    let d = case(
+        "lists",
+        &[
+            ("a.fa", ">a\nMKVLAAGIW\n"),
+            ("b.fa", ">b\nMKILAAGIW\n"),
+            ("good", "a.fa\nb.fa\n"),
+            ("space", " a.fa\nb.fa\n"),
+        ],
+    );
+    assert!(run(&d, "-pprog good -output o").status.success());
+    let o = run(&d, "-pprog space -output o");
+    assert!(!o.status.success());
+    assert!(String::from_utf8_lossy(&o.stderr).contains("Cannot open"));
+}

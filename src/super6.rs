@@ -44,7 +44,8 @@ impl Default for Super6 {
 /// Set Super6 tunables (max PD pass1, max cluster size, target pair counts).
 #[track_caller]
 pub fn super6_set_opts(s6: &mut Super6, super6_maxpd1: Option<f64>) {
-    s6.max_pd_pass1 = super6_maxpd1.unwrap_or(1.5);
+    // `(float) optd(super6_maxpd1, DEFAULT_MAX_PD_PASS1)`
+    s6.max_pd_pass1 = f64::from(super6_maxpd1.unwrap_or(1.5) as f32);
     s6.max_cluster_size = 500;
     s6.target_pair_count_cluster_dist = 8;
     s6.target_pair_count = 2000;

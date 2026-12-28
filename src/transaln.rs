@@ -17,10 +17,6 @@ pub struct TransAln {
     pub msa_col_to_max_inserts: Vec<uint>,
     pub m_path: String,
     pub extended_msa: Option<MultiSequence>,
-    /// Treat `.` in MSA rows as a gap, like `-` (set by `-transalnref`,
-    /// whose `StripGaps` drops both). Upstream's `MakeMSAPath` and
-    /// `CopyDeleteGaps` only know `-`, so a `.` gap made it assert.
-    pub dot_is_gap: bool,
 } // original: TransAln (muscle/src/transaln.h)
 
 /// Dumps the full state of a `TransAln` (paths, inserts, alignments) for
@@ -315,7 +311,7 @@ pub fn trans_aln_make_msa_path(ta: &TransAln, msa_index: uint) -> String {
     let mut msa_path = String::new();
     for col in 0..ta.msa_col_count {
         let c = msa_seq.char_vec[col as usize];
-        if c == '-' || (ta.dot_is_gap && c == '.') {
+        if c == '-' || c == '.' {
             msa_path.push('G');
         } else {
             msa_path.push('M');
@@ -373,9 +369,7 @@ pub fn trans_aln_init(
 
         let seq = &msa.seqs[msa_index as usize];
         let mut ungapped = sequence_copy_delete_gaps(&sequence_get_seq_as_string(seq));
-        if ta.dot_is_gap {
-            ungapped.retain(|c| c != '.');
-        }
+        ungapped.retain(|c| c != '.');
         let mut ungapped_seq = Sequence::default();
         sequence_from_string(&mut ungapped_seq, &seq.label, &ungapped);
         ta.ungapped_msa_seqs.push(ungapped_seq);
@@ -856,7 +850,6 @@ where
     // The reference keeps its `.` gaps in the output rows, as in
     // -transalnref; the MSA path and ungapped rows treat them as gaps.
     let mut ta = TransAln {
-        dot_is_gap: true,
         ..TransAln::default()
     };
     trans_aln_init(

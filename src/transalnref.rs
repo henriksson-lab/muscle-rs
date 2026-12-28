@@ -129,7 +129,6 @@ where
     let pw_paths = vec![path_str_xyb];
     // StripGaps drops '.' as well as '-', so the MSA path must too.
     let mut ta = TransAln {
-        dot_is_gap: true,
         ..TransAln::default()
     };
     trans_aln_init(

@@ -32,57 +32,13 @@ pub fn p_prog_align_and_join_with_savedir<FAlignMSAsFlat>(
 ) where
     FAlignMSAsFlat: FnMut(&str, &MultiSequence, &MultiSequence, uint, &mut String) -> f32,
 {
-    p_prog_align_and_join_impl(
-        pp,
-        index1,
-        index2,
-        savedir,
-        false,
-        |label, msa1, msa2, pair_count, path| align_msas_flat(label, msa1, msa2, pair_count, path),
-    );
-}
-
-/// C++ `PProg::AlignAndJoin` diagnostic mode for command paths with global input installed.
-#[track_caller]
-pub fn p_prog_align_and_join_strict_with_savedir<FAlignMSAsFlat>(
-    pp: &mut PProg,
-    index1: uint,
-    index2: uint,
-    savedir: Option<&str>,
-    mut align_msas_flat: FAlignMSAsFlat,
-) where
-    FAlignMSAsFlat: FnMut(&str, &MultiSequence, &MultiSequence, uint, &mut String) -> f32,
-{
-    p_prog_align_and_join_impl(
-        pp,
-        index1,
-        index2,
-        savedir,
-        true,
-        |label, msa1, msa2, pair_count, path| align_msas_flat(label, msa1, msa2, pair_count, path),
-    );
-}
-
-#[track_caller]
-fn p_prog_align_and_join_impl<FAlignMSAsFlat>(
-    pp: &mut PProg,
-    index1: uint,
-    index2: uint,
-    savedir: Option<&str>,
-    strict_diagnostics: bool,
-    mut align_msas_flat: FAlignMSAsFlat,
-) where
-    FAlignMSAsFlat: FnMut(&str, &MultiSequence, &MultiSequence, uint, &mut String) -> f32,
-{
     pp.join_msa_indexes1.push(index1);
     pp.join_msa_indexes2.push(index2);
 
     let msa1 = p_prog_get_msa(pp, index1).clone();
     let msa2 = p_prog_get_msa(pp, index2).clone();
-    if strict_diagnostics {
-        assert_same_labels("pprog2.cpp", 14, &msa1);
-        assert_same_labels("pprog2.cpp", 15, &msa2);
-    }
+    assert_same_labels("pprog2.cpp", 14, &msa1);
+    assert_same_labels("pprog2.cpp", 15, &msa2);
     let _msa_label1 = pp.msa_labels[index1 as usize].clone();
     let _msa_label2 = pp.msa_labels[index2 as usize].clone();
     let progress_str = format!("Join {} / {}", pp.join_index + 1, pp.join_count);
@@ -93,12 +49,10 @@ fn p_prog_align_and_join_impl<FAlignMSAsFlat>(
     let _msa_label12 = format!("Join_{}", pp.join_index + 1);
     let mut msa12 = MultiSequence::default();
     align_ms_as_by_path(&msa1, &msa2, &path, &mut msa12);
-    if strict_diagnostics {
-        assert_seqs_eq("pprog2.cpp", 30, &msa1, &msa12);
-        assert_seqs_eq("pprog2.cpp", 31, &msa2, &msa12);
-        assert_same_seqs_join("pprog2.cpp", 32, &msa1, &msa2, &msa12);
-        assert_same_labels("pprog2.cpp", 33, &msa12);
-    }
+    assert_seqs_eq("pprog2.cpp", 30, &msa1, &msa12);
+    assert_seqs_eq("pprog2.cpp", 31, &msa2, &msa12);
+    assert_same_seqs_join("pprog2.cpp", 32, &msa1, &msa2, &msa12);
+    assert_same_labels("pprog2.cpp", 33, &msa12);
 
     if index1 >= pp.input_msa_count {
         pp.msas[index1 as usize] = None;
@@ -188,13 +142,7 @@ pub fn cmd_pprog2<FAlignMSAsFlat>(
 where
     FAlignMSAsFlat: FnMut(&str, &MultiSequence, &MultiSequence, uint, &mut String) -> f32,
 {
-    let text = read_text_file_or_die(list_file_name);
-    let msa_file_names = text
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .map(ToString::to_string)
-        .collect::<Vec<_>>();
+    let msa_file_names = read_strings_from_file(list_file_name);
     if !(msa_file_names.len() > 1) {
         myassertfail("MSACount > 1", "pprog2.cpp", 85);
     }
@@ -232,7 +180,7 @@ where
     }
 
     p_prog_run2(&mut pp, &indexes1, &indexes2, |pp, index1, index2| {
-        p_prog_align_and_join_strict_with_savedir(
+        p_prog_align_and_join_with_savedir(
             pp,
             index1,
             index2,

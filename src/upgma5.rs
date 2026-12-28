@@ -498,7 +498,6 @@ pub fn upgma5_fix_ea_dist_mx(u: &mut UPGMA5) {
 /// Linearly rescale the distance matrix to `[0, 10]`, flipping orientation if it is a similarity matrix.
 #[track_caller]
 pub fn upgma5_scale_dist_mx(u: &mut UPGMA5, input_is_similarity: bool) {
-    const SCALE: f32 = 10.0;
     // C++ reads m_DistMx[0][1] unconditionally (out of bounds for one leaf);
     // with fewer than two leaves there is nothing to scale. For one leaf
     // upstream still logs both lines; its out-of-bounds read gives 0 there.
@@ -513,6 +512,25 @@ pub fn upgma5_scale_dist_mx(u: &mut UPGMA5, input_is_similarity: bool) {
         }
         return;
     }
+    let (min_dist, max_dist, min_new_dist, max_new_dist) =
+        upgma5_scale_dists(u, input_is_similarity);
+    let _ = progress_log(&format!(
+        "Re-scaling, min {}, max {}\n",
+        upgma5_format_g(min_dist, 4),
+        upgma5_format_g(max_dist, 4)
+    ));
+    let _ = progress_log(&format!(
+        "Scaled min dist {}, max {}. scale\n",
+        upgma5_format_g(min_new_dist, 3),
+        upgma5_format_g(max_new_dist, 3)
+    ));
+}
+
+/// The calculation of [`upgma5_scale_dist_mx`]; returns the smallest and the
+/// largest distance before and after.
+#[track_caller]
+pub fn upgma5_scale_dists(u: &mut UPGMA5, input_is_similarity: bool) -> (f32, f32, f32, f32) {
+    const SCALE: f32 = 10.0;
     let mut min_dist = u.dist_mx[0][1];
     let mut max_dist = u.dist_mx[0][1];
     for i in 0..u.leaf_count as usize {
@@ -526,12 +544,6 @@ pub fn upgma5_scale_dist_mx(u: &mut UPGMA5, input_is_similarity: bool) {
             max_dist = max_dist.max(d);
         }
     }
-    let _ = progress_log(&format!(
-        "Re-scaling, min {}, max {}\n",
-        upgma5_format_g(min_dist, 4),
-        upgma5_format_g(max_dist, 4)
-    ));
-
     let mut min_new_dist = f32::MAX;
     let mut max_new_dist = f32::MAX;
     for i in 0..u.leaf_count as usize {
@@ -556,11 +568,7 @@ pub fn upgma5_scale_dist_mx(u: &mut UPGMA5, input_is_similarity: bool) {
             u.dist_mx[j][i] = new_dist;
         }
     }
-    let _ = progress_log(&format!(
-        "Scaled min dist {}, max {}. scale\n",
-        upgma5_format_g(min_new_dist, 3),
-        upgma5_format_g(max_new_dist, 3)
-    ));
+    (min_dist, max_dist, min_new_dist, max_new_dist)
 }
 
 /// CLI entry: read a distance matrix, optionally rescale, build the UPGMA tree, and save it.

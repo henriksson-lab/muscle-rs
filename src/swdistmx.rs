@@ -254,7 +254,9 @@ pub fn cmd_swdistmx(
     let labels: Vec<String> = input.seqs.iter().map(|s| s.label.clone()).collect();
     let mut u = UPGMA5::default();
     upgma5_init(&mut u, &labels, &dist_mx);
-    upgma5_scale_dist_mx(&mut u, true);
+    if u.labels.len() > 1 {
+        upgma5_scale_dists(&mut u, true);
+    }
     with_quiet(true, || upgma5_run_closest(&mut u, "avg", &mut t));
     if !guide_tree_out_file_name.is_empty() {
         tree_to_file_l13(&t, guide_tree_out_file_name);
