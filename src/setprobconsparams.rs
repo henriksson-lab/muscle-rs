@@ -141,7 +141,7 @@ pub fn init_probcons() -> bool {
     {
         set_cmd_opt_used("hmmin");
         let _ = progress_log(&format!("Reading HMM parameters from {path}\n"));
-        hmm_params_from_file(&path)
+        hmm_params_from_file_for_alpha(&path, nucleo)
     } else {
         hmm_params_from_defaults(nucleo)
     };

@@ -79,7 +79,7 @@ pub fn sequence_from_file_buffer(
             break;
         }
     }
-    seq.label = String::from_utf8_lossy(&label).into_owned();
+    seq.label = bytes_to_text(&label).into_owned();
 
     if !seq.label.starts_with('>') {
         die(&format!("Expected '>' in FASTA, got '{}'", seq.label));

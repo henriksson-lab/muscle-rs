@@ -574,6 +574,66 @@ pub fn parse_c_f32(s: &str) -> Result<f32, String> {
     parse_c_f64(s).map(|d| d as f32)
 }
 
+/// A byte that is not part of valid UTF-8 is held in a `String` as this
+/// private-use character plus the byte (0x80..=0xFF).
+const RAW_BYTE_BASE: u32 = 0x10_FF00;
+
+/// Input text as a `str`. Bytes that are not valid UTF-8 (e.g. Latin-1
+/// labels) become private-use characters U+10FF80..=U+10FFFF, which
+/// `text_to_bytes` turns back, so that they come out as they went in.
+pub fn bytes_to_text(bytes: &[u8]) -> std::borrow::Cow<'_, str> {
+    // Those characters themselves (F4 8F BE/BF ..) are also taken bytewise.
+    let has_raw_char = |s: &str| s.as_bytes().contains(&0xF4) && s.chars().any(is_raw_byte_char);
+    if let Ok(s) = std::str::from_utf8(bytes)
+        && !has_raw_char(s)
+    {
+        return s.into();
+    }
+    let raw = |b: u8| char::from_u32(RAW_BYTE_BASE + u32::from(b)).expect("valid char");
+    let mut text = String::with_capacity(bytes.len() + 16);
+    for chunk in bytes.utf8_chunks() {
+        for c in chunk.valid().chars() {
+            if is_raw_byte_char(c) {
+                text.extend(c.encode_utf8(&mut [0; 4]).bytes().map(raw));
+            } else {
+                text.push(c);
+            }
+        }
+        text.extend(chunk.invalid().iter().copied().map(raw));
+    }
+    text.into()
+}
+
+fn is_raw_byte_char(c: char) -> bool {
+    u32::from(c) >= RAW_BYTE_BASE + 0x80
+}
+
+/// Output bytes with the characters `bytes_to_text` made for invalid UTF-8
+/// turned back into the original bytes. Every writer goes through this.
+pub fn text_to_bytes(text: &[u8]) -> std::borrow::Cow<'_, [u8]> {
+    // U+10FF80..=U+10FFFF is F4 8F BE|BF 80..=BF.
+    let raw = |t: &[u8]| match *t {
+        [0xF4, 0x8F, hi @ (0xBE | 0xBF), lo, ..] => Some(((hi & 3) << 6) | (lo & 0x3F)),
+        _ => None,
+    };
+    let Some(first) = text.iter().position(|&b| b == 0xF4) else {
+        return text.into();
+    };
+    let mut out = Vec::with_capacity(text.len());
+    out.extend_from_slice(&text[..first]);
+    let mut i = first;
+    while i < text.len() {
+        if let Some(b) = raw(&text[i..]) {
+            out.push(b);
+            i += 4;
+        } else {
+            out.push(text[i]);
+            i += 1;
+        }
+    }
+    out.into()
+}
+
 /// Writes a whole output file; dies like C++ `CreateStdioFile` on failure.
 #[track_caller]
 pub fn write_output_file<P: AsRef<std::path::Path>, C: AsRef<[u8]>>(file_name: P, contents: C) {
@@ -582,7 +642,7 @@ pub fn write_output_file<P: AsRef<std::path::Path>, C: AsRef<[u8]>>(file_name: P
     if path.as_os_str().is_empty() {
         return;
     }
-    if let Err(e) = std::fs::write(path, contents) {
+    if let Err(e) = std::fs::write(path, text_to_bytes(contents.as_ref())) {
         die(&format!(
             "Cannot create {}, {}",
             path.display(),
@@ -715,21 +775,45 @@ pub fn read_stdio_file64_l435(f: &mut std::fs::File, bytes: uint64) -> Vec<byte>
     buffer
 }
 
-/// Reads the entire file (32-bit size) into a new buffer.
+/// Reads the entire (seekable) file into a new buffer.
 #[track_caller]
 pub fn read_all_stdio_file(f: &mut std::fs::File) -> Vec<byte> {
     let pos = get_stdio_file_pos64(f);
     let file_size64 = get_stdio_file_size64(f);
-    let file_size = file_size64 as uint32;
-    #[cfg(target_pointer_width = "32")]
-    if file_size as uint64 != file_size64 {
+    let Ok(file_size) = usize::try_from(file_size64) else {
         die("ReadAllStdioFile (32-bit): file too big");
-    }
+    };
     set_stdio_file_pos(f, 0);
-    let mut buffer = vec![0; file_size as usize];
-    std::io::Read::read_exact(f, &mut buffer).expect("ReadAllStdioFile failed");
+    let mut buffer = vec![0; file_size];
+    if let Err(e) = std::io::Read::read_exact(f, &mut buffer) {
+        die(&format!("ReadAllStdioFile failed, {}", errno_msg(&e)));
+    }
     set_stdio_file_pos64(f, pos);
     buffer
+}
+
+/// All bytes of `file_name`, of any size; a pipe works too.
+#[track_caller]
+pub fn read_whole_file(file_name: &str) -> Vec<byte> {
+    let mut buffer = Vec::new();
+    if let Err(e) = std::io::Read::read_to_end(&mut open_stdio_file(file_name), &mut buffer) {
+        die(&format!("Cannot read {file_name}, {}", errno_msg(&e)));
+    }
+    buffer
+}
+
+/// Dies if `file_name` is a pipe. For files that are opened more than once;
+/// the second reader would see the rest of the data, or wait forever.
+#[track_caller]
+pub fn die_if_pipe(file_name: &str) {
+    #[cfg(unix)]
+    if std::fs::metadata(file_name)
+        .is_ok_and(|m| std::os::unix::fs::FileTypeExt::is_fifo(&m.file_type()))
+    {
+        die(&format!("{file_name} is a pipe, a regular file is needed"));
+    }
+    #[cfg(not(unix))]
+    let _ = file_name;
 }
 
 /// Opens `file_name` and reads its full contents (64-bit size).
@@ -787,7 +871,7 @@ pub fn read_all_stdio_file32(file_name: &str) -> Vec<byte> {
 #[track_caller]
 pub fn write_stdio_file_l558(f: &mut std::fs::File, pos: uint32, buffer: &[byte]) {
     set_stdio_file_pos(f, pos);
-    std::io::Write::write_all(f, buffer).unwrap_or_else(|e| {
+    std::io::Write::write_all(f, &text_to_bytes(buffer)).unwrap_or_else(|e| {
         die(&format!(
             "WriteStdioFile failed, attempted {} bytes, errno={e}",
             buffer.len()
@@ -804,7 +888,7 @@ pub fn write_stdio_file_str(f: &mut std::fs::File, s: &str) {
 /// Writes `buffer` to `f`, panicking on partial writes.
 #[track_caller]
 pub fn write_stdio_file_l578(f: &mut std::fs::File, buffer: &[byte]) {
-    std::io::Write::write_all(f, buffer).unwrap_or_else(|e| {
+    std::io::Write::write_all(f, &text_to_bytes(buffer)).unwrap_or_else(|e| {
         die(&format!(
             "WriteStdioFile failed, attempted {} bytes, errno={e}",
             buffer.len()
@@ -815,7 +899,7 @@ pub fn write_stdio_file_l578(f: &mut std::fs::File, buffer: &[byte]) {
 /// 64-bit variant: writes `buffer` to `f`, panicking on partial writes.
 #[track_caller]
 pub fn write_stdio_file64(f: &mut std::fs::File, buffer: &[byte]) {
-    std::io::Write::write_all(f, buffer).unwrap_or_else(|e| {
+    std::io::Write::write_all(f, &text_to_bytes(buffer)).unwrap_or_else(|e| {
         die(&format!(
             "WriteStdioFile failed, attempted {} bytes, errno={e}",
             buffer.len()
@@ -860,7 +944,7 @@ pub fn read_line_stdio_file_l605(f: &mut std::fs::File, bytes: uint32) -> Option
     if line.last() == Some(&b'\n') || line.last() == Some(&b'\r') {
         line.pop();
     }
-    Some(String::from_utf8_lossy(&line).into_owned())
+    Some(bytes_to_text(&line).into_owned())
 }
 
 /// Reads one tab-delimited line of `field_count` fields, or an empty vector on EOF.
@@ -886,7 +970,7 @@ pub fn read_line_stdio_file_l650(f: &mut std::fs::File) -> Option<String> {
         match std::io::Read::read(f, &mut buf) {
             Ok(0) => {
                 if !line.is_empty() {
-                    return Some(String::from_utf8_lossy(&line).into_owned());
+                    return Some(bytes_to_text(&line).into_owned());
                 }
                 return None;
             }
@@ -896,7 +980,7 @@ pub fn read_line_stdio_file_l650(f: &mut std::fs::File) -> Option<String> {
                     continue;
                 }
                 if c == b'\n' {
-                    return Some(String::from_utf8_lossy(&line).into_owned());
+                    return Some(bytes_to_text(&line).into_owned());
                 }
                 line.push(c);
             }
@@ -1039,7 +1123,7 @@ pub fn pf(s: &str) -> String {
 #[track_caller]
 pub fn pf_file(f: Option<&mut std::fs::File>, s: &str) {
     if let Some(f) = f {
-        std::io::Write::write_all(f, s.as_bytes()).expect("Pf write failed");
+        std::io::Write::write_all(f, &text_to_bytes(s.as_bytes())).expect("Pf write failed");
     }
 }
 
@@ -1110,7 +1194,7 @@ pub fn log(s: &str) {
         // Like C++ vfprintf/fflush: write errors (disk full, EFBIG, ...) are
         // ignored. Panicking here would also re-enter the log via the panic
         // hook while this lock is held.
-        let _ = file.write_all(s.as_bytes());
+        let _ = file.write_all(&text_to_bytes(s.as_bytes()));
         let _ = file.flush();
     }
 }
@@ -1131,7 +1215,7 @@ fn log_fatal(s: &str) {
             }
         };
         if let Some(file) = guard.as_mut() {
-            let _ = file.write_all(s.as_bytes());
+            let _ = file.write_all(&text_to_bytes(s.as_bytes()));
             let _ = file.flush();
         }
         return;
@@ -1144,7 +1228,7 @@ fn log_fatal(s: &str) {
 pub(crate) fn eprint_ignore_errors(s: &str) {
     use std::io::Write;
     let mut err = std::io::stderr().lock();
-    let _ = err.write_all(s.as_bytes());
+    let _ = err.write_all(&text_to_bytes(s.as_bytes()));
     let _ = err.flush();
 }
 
@@ -1152,7 +1236,7 @@ pub(crate) fn eprint_ignore_errors(s: &str) {
 pub(crate) fn eprintln_ignore_errors(s: &str) {
     use std::io::Write;
     let mut err = std::io::stderr().lock();
-    let _ = err.write_all(s.as_bytes());
+    let _ = err.write_all(&text_to_bytes(s.as_bytes()));
     let _ = err.write_all(b"\n");
     let _ = err.flush();
 }
@@ -1693,11 +1777,11 @@ pub fn secs_to_hhmmss(secs: uint) -> String {
 }
 
 /// The first `max_bytes` bytes of `s`, as C++ `string::substr(0, n)` or a
-/// printf precision would take them. A multi-byte character cut in the
-/// middle becomes U+FFFD (lossy), so this never panics.
+/// printf precision would take them. A multi-byte character may be cut in the
+/// middle (see `bytes_to_text`).
 pub fn c_truncate_bytes(s: &str, max_bytes: usize) -> String {
-    let b = s.as_bytes();
-    String::from_utf8_lossy(&b[..b.len().min(max_bytes)]).into_owned()
+    let b = text_to_bytes(s.as_bytes());
+    bytes_to_text(&b[..b.len().min(max_bytes)]).into_owned()
 }
 
 /// C printf `%{width}.{precision}s`: at most `precision` bytes of `s`,
@@ -2159,7 +2243,7 @@ pub fn pr(s: &str) -> String {
 #[track_caller]
 pub fn pr_file(f: Option<&mut std::fs::File>, s: &str) {
     if let Some(f) = f {
-        std::io::Write::write_all(f, s.as_bytes()).expect("Pr write failed");
+        std::io::Write::write_all(f, &text_to_bytes(s.as_bytes())).expect("Pr write failed");
     }
 }
 
@@ -3234,7 +3318,7 @@ pub fn get_args_from_file(file_name: &str) -> Vec<String> {
     let bytes = std::fs::read(file_name)
         .unwrap_or_else(|e| die(&format!("Cannot open {file_name}, {}", errno_msg(&e))));
     // C++ ReadLineStdioFile drops every '\r'.
-    let text = String::from_utf8_lossy(&bytes).replace('\r', "");
+    let text = bytes_to_text(&bytes).replace('\r', "");
     let mut args = Vec::new();
     for line in text.lines() {
         let line = match line.find('#') {

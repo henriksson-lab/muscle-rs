@@ -39,9 +39,11 @@ replicate upstream bugs; expensive checks go behind the opt-in
 
 - **D6. `\r` is stripped from labels.** Upstream keeps it, which writes CRLF
   junk into output labels. This is a deliberate divergence.
-- **D7. Labels are Rust `String`s.** Invalid UTF-8 in labels, in both FASTA
-  and mega files, becomes U+FFFD; upstream passes the raw bytes through.
-  *Revisit:* store labels as `Vec<u8>`. This touches much of the code.
+- **D7. Labels are Rust `String`s.** Bytes that are not valid UTF-8 (e.g.
+  Latin-1 labels) are held as private-use characters U+10FF80..U+10FFFF and
+  written as the original bytes, as upstream does (since round 16; they became
+  U+FFFD before, which lost names and made different labels equal). Library
+  users see those characters; `text_to_bytes` converts them.
 - **D8. Residue bytes ≥ 0x80 are rejected at load.** Upstream has undefined
   behaviour here.
 - **D9. `-` means stdin only for the readers that support it.** As
@@ -916,7 +918,8 @@ replicate upstream bugs; expensive checks go behind the opt-in
 - **D202 (round 15). Upstream bugs found in copied code are now fixed even
   where upstream runs to completion** (U180-U189). This changes output from
   upstream for `-make_substmx` with `-minpctid`, `-letterconf` with
-  `-max_gap_fract` below 1, `-super7` on nucleotides, `-addconfseq`
+  `-max_gap_fract` below 1, `-super5` when a cluster has members with inserts
+  of different lengths (U180), `-super7` on nucleotides, `-addconfseq`
   hundredths digits such as 0.29, and inputs with unknown protein distances.
 - **D203 (round 15). `main_with_args` needs a large stack for very deep
   trees.** Only `main()` starts the 1 GiB thread (D10); this is documented
@@ -942,3 +945,15 @@ replicate upstream bugs; expensive checks go behind the opt-in
   *Revisit:* preselect rows by k-mers for large references.
 - **D213 (round 16). `-eesort` ranks by the best query** (U206). Same result as
   upstream for one query.
+- **D214 (round 16). More upstream bugs fixed where upstream runs to
+  completion** (U209-U211). `-uclust` now clusters; `-hmmin` for the wrong
+  alphabet dies; labels that Newick can't hold unquoted are quoted in guide
+  trees, others are written as before.
+- **D215 (round 16). Left as upstream.** `-guidetreeout` has no leaf for
+  duplicate sequences, which were removed before the tree was built, so
+  `-super7 -guidetreein` rejects such a tree. `-perm` breaks ties by label.
+  Sequences that differ only in T/U are not duplicates. The refinement random
+  stream runs on between the replicates of `-stratified`.
+- **D216 (round 16). Files that are opened twice may not be pipes.** EFA input
+  and the reference of `-letterconf` die with "is a pipe, a regular file is
+  needed" (U213).

@@ -121,7 +121,7 @@ pub fn read_pfam_regions(file_name: &str) {
         die(&format!("Read error {file_name}: {e}"));
     }
     close_stdio_file(Some(f));
-    let contents = String::from_utf8_lossy(&bytes);
+    let contents = bytes_to_text(&bytes);
     for line in contents.lines() {
         let fields = split(line, '\t');
         if fields.len() != 6 {

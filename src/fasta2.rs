@@ -82,8 +82,8 @@ pub fn get_fasta_seq(file: &mut TextFile, delete_gaps: bool) -> Option<(String, 
             continue;
         }
         return Some((
-            String::from_utf8_lossy(&label).into_owned(),
-            String::from_utf8_lossy(&seq).into_owned(),
+            bytes_to_text(&label).into_owned(),
+            bytes_to_text(&seq).into_owned(),
         ));
     }
 }

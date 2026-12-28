@@ -37,12 +37,12 @@ fn assert_dies_with(o: &Output, msg: &str) {
 fn read_strings_from_file_keeps_utf8() {
     let d = tmp_dir("rsff");
     let f = d.join("list.txt");
-    // CRLF, non-ASCII UTF-8, a blank line, and an invalid byte (U+FFFD).
+    // CRLF, non-ASCII UTF-8, a blank line, and an invalid byte.
     let mut b = "s\u{e9}q.afa\r\n\u{3b2}2\n\nab".as_bytes().to_vec();
     b.extend_from_slice(b"\xffc");
     std::fs::write(&f, b).unwrap();
     let lines = muscle_rs::read_strings_from_file(f.to_str().unwrap());
-    assert_eq!(lines, vec!["s\u{e9}q.afa", "\u{3b2}2", "", "ab\u{fffd}c"]);
+    assert_eq!(lines, vec!["s\u{e9}q.afa", "\u{3b2}2", "", "ab\u{10ffff}c"]);
 }
 
 #[test]
@@ -51,7 +51,7 @@ fn c_string_truncation_counts_bytes() {
     let s = format!("{}\u{e9}x", "a".repeat(19));
     assert_eq!(
         muscle_rs::c_truncate_bytes(&s, 20),
-        format!("{}\u{fffd}", "a".repeat(19))
+        format!("{}\u{10ffc3}", "a".repeat(19))
     );
     assert_eq!(muscle_rs::c_truncate_bytes("ab", 20), "ab");
     // %8.8s pads by bytes: "\u{e9}" is two bytes, so six spaces.

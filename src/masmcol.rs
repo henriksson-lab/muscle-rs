@@ -271,7 +271,7 @@ pub(crate) fn masm_read_line(file: &mut TextFile) -> Option<String> {
             Some(c) => line.push(c),
         }
     }
-    Some(String::from_utf8_lossy(&line).into_owned())
+    Some(bytes_to_text(&line).into_owned())
 }
 
 /// C++ `ReadTabbedLine`: read one line and split it on tabs; die unless it

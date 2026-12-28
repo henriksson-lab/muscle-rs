@@ -727,9 +727,14 @@ first.
   an upstream build with both races fixed whenever no random sampling
   happens (D190).
 
-### U180 — `-transaln` misaligns added sequences when their insert lengths differ
-- Input `inputs/transaln_add.fa`, reference `inputs/transaln_ref.afa`. Not
-  visible in upstream as is, because `-transaln` always dies first (U11).
+### U180 — `-super5` and `-transaln` misalign added sequences when their insert lengths differ
+- `muscle -super5 inputs/super5_inserts.fa -super5_minea1 .8 -output o.afa`:
+  insert letters of cluster members end up in the wrong columns. In 60 random
+  families the output was wrong every time, and fixing it always gave more
+  identical pairs (7% more in total). With the default `-super5_minea1` it
+  needs near-identical sequences with different inserts.
+- `-transaln` with input `inputs/transaln_add.fa` and reference
+  `inputs/transaln_ref.afa` has the same problem, hidden by U11.
 - Result with U11 out of the way: `f2`, identical to reference row `r2`,
   gets its `C` in an insert column: `MKVLSAGIVWLLC-----ASTHDEFKNPQY`
   against `MKVLSAGIVWLL-----CASTHDEFKNPQY`.
@@ -794,7 +799,8 @@ first.
 - muscle-rs applies it. The default (1) gives upstream's output.
 
 ### U187 — `-consseq` would write `A` for an all-wildcard column
-- Hidden by U13. `GetConsChar` starts with letter 0 as the best and never
+- Hidden by U13 there; the consensus sequences of `-super4` and `-super5` use
+  the same code. `GetConsChar` starts with letter 0 as the best and never
   replaces it when no letter was counted.
 - muscle-rs writes `X`, or `N` for nucleotides.
 
@@ -939,3 +945,32 @@ first.
 ### U208 — `-profseq` reads an empty weight vector
 - Hidden by U55. `ProfSeq` never fills `MPCFlat::m_Weights`, which `BuildPost`
   reads (`buildpostflat.cpp:40`): segfault. muscle-rs sets the weights to 1.
+
+### U209 — `-uclust` does not cluster
+- `muscle -uclust inputs/uclust_similar.fa -minea 0.9 -output o.fa` on six
+  sequences with at most 3 substitutions in 120: six centroids. `-eacluster`
+  finds one cluster.
+- Cause: `cmd_uclust` never calls `InitProbcons`, so all HMM scores are 0.
+- muscle-rs finds one centroid.
+
+### U210 — `-hmmin` accepts parameters for the wrong alphabet
+- `muscle -align protein.fa -hmmin nt.hmm -output o.afa` (`nt.hmm` from
+  `-hmmdump`/`-hmmout` on nucleotides): exit 0, different alignment, no
+  warning. `HMMParams::FromFile` never compares with the input's alphabet.
+- muscle-rs dies.
+
+### U211 — Guide trees with unusual labels can't be read back
+- `-guidetreeout` writes labels without quotes, so one with a space, comma,
+  colon, semicolon or parenthesis gives a file that `-guidetreein` rejects.
+  Labels over 1022 bytes are written but not read.
+- muscle-rs quotes such labels.
+
+### U212 — Average Q is NaN if one reference has no aligned pair
+- `QScorer::Run` divides by `m_TotalPairs` = 0 (`-qscoredir`, `-qscore2`,
+  `-bench`, `-sweep`), and one such reference spoils the average. `-qscore`
+  gives 0 for the same file. muscle-rs uses 0.
+
+### U213 — Input that is opened twice can't be a pipe
+- `cat x.efa | muscle -efastats /dev/stdin` dies with "Invalid EFA, must start
+  with '<'". `-letterconf` with a FIFO as `-ref` hangs.
+- muscle-rs says that a regular file is needed.

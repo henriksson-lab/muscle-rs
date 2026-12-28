@@ -266,6 +266,8 @@ where
     } else {
         set_alpha_l209(ALPHA::ALPHA_Amino);
     }
+    // Upstream forgets this, so it aligns with all-zero HMM parameters.
+    init_probcons();
 
     let mut u = UClust::default();
     u_clust_run(&mut u, &input_seqs, min_ea, |label1, label2| {

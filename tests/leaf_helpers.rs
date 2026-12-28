@@ -1567,7 +1567,7 @@ fn path_and_string_helpers_match_cpp_behavior() {
             .lines()
             .filter(|line| line.starts_with('>'))
             .count(),
-        3
+        2
     );
     assert!(uclust_text.starts_with(">AB000906.1_Infectious_flacherie_virus_A\n"));
     let uclust_no_output_cmd = std::process::Command::new(env!("CARGO_BIN_EXE_muscle_rs"))
@@ -2662,9 +2662,6 @@ fn text_file_character_and_generic_token_reads_match_cpp_state() {
     let sparse_name = sparse_stdio.to_str().unwrap();
     let mut sparse = open_stdio_file(sparse_name);
     assert_eq!(get_stdio_file_size32(&mut sparse), 3);
-    set_stdio_file_pos64(&mut sparse, 1);
-    assert_eq!(read_all_stdio_file(&mut sparse), b"xyz");
-    assert_eq!(get_stdio_file_pos64(&mut sparse), 1);
     drop(sparse);
     assert_eq!(read_all_stdio_file32(sparse_name), b"xyz");
     std::fs::remove_file(&one_byte_stdio).unwrap();
@@ -19622,62 +19619,38 @@ fn original_cpp_derep_matches_rust_on_real_data() {
 }
 
 #[test]
-fn original_cpp_uclust_matches_rust_on_real_data() {
-    let _global_guard = GLOBAL_STATE_TEST_LOCK
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some(cpp_bin) = original_muscle_bin() else {
-        eprintln!("skipping uclust parity test: C++ binary unavailable");
-        return;
-    };
-
-    let root = std::env::temp_dir().join(format!("muscle_rs_uclust_parity_{}", std::process::id()));
-    std::fs::create_dir_all(&root).unwrap();
-
+fn uclust_matches_fixed_upstream_on_real_data() {
+    // Centroids from upstream with the missing InitProbcons() call added (U209).
     let cases = [
-        ("muscle/test_data/fa/BB11001", "50"),
-        ("muscle/test_data/fa/BB11001", "70"),
-        ("muscle/test_data/fa/BB11001", "90"),
-        ("muscle/test_data/fa/BB11002", "50"),
-        ("muscle/test_data/fa/BB11002", "70"),
-        ("muscle/test_data/fa/BB11002", "90"),
-        ("muscle/test_data/fa/BB11005", "70"),
+        ("BB11001", ".3", "1k99_A 1j46_A"),
+        ("BB11001", ".5", "1k99_A 1j46_A"),
+        ("BB11001", ".7", "1k99_A 1j46_A"),
+        ("BB11001", ".9", "1k99_A 2lef_A 1aab_"),
+        ("BB11002", ".3", "1ycs_B 1ue9_A 1ihv_A"),
+        ("BB11002", ".5", "1ycs_B 1hjd_A 1ihv_A"),
+        ("BB11002", ".7", "1ycs_B 1ov3_A 1hjd_A 1bb9_ 1pht_ 1ue9_A 1ihv_A"),
+        ("BB11002", ".9", "1ycs_B 1ov3_A 1hjd_A 1bb9_ 1pht_ 1ue9_A 1abo_A 1ihv_A"),
+        ("BB11005", ".3", "1ax4_A 1ohv_A"),
+        ("BB11005", ".5", "1ax4_A 1ohv_A 2gsa_A 1b8g_A 1ajs_A 1h1c_A"),
+        ("BB11005", ".7", "1ax4_A 1ohv_A 1dty_A 2gsa_A 1b8g_A 1ajs_A 1bw0_A 1d2f_A 1lc5_A 1jg8_A"),
+        ("BB11005", ".9", "1ax4_A 1ohv_A 2dkb_ 1dty_A 2gsa_A 1b8g_A 1ajs_A 1bw0_A 1b5o_A 1d2f_A 1lc5_A 1fg3_A 1jg8_A 1h1c_A"),
     ];
-    for (fixture, pct) in cases {
-        let tag = std::path::Path::new(fixture)
-            .file_name()
-            .unwrap()
-            .to_string_lossy()
-            .replace('.', "_");
-        let cpp_out = root.join(format!("cpp_{tag}_{pct}.fa"));
-        let rust_out = root.join(format!("rust_{tag}_{pct}.fa"));
-        run_cpp_cli(
-            &cpp_bin,
-            &[
-                "-uclust",
-                fixture,
-                "-minpctid",
-                pct,
-                "-output",
-                cpp_out.to_str().unwrap(),
-                "-quiet",
-            ],
-        );
+    let out = std::env::temp_dir().join(format!("muscle_rs_uclust_{}.fa", std::process::id()));
+    for (fixture, min_ea, expected) in cases {
         run_rust_cli(&[
             "-uclust",
-            fixture,
-            "-minpctid",
-            pct,
+            &format!("muscle/test_data/fa/{fixture}"),
+            "-minea",
+            min_ea,
             "-output",
-            rust_out.to_str().unwrap(),
+            out.to_str().unwrap(),
             "-quiet",
         ]);
-        assert_eq!(
-            std::fs::read_to_string(&cpp_out).unwrap(),
-            std::fs::read_to_string(&rust_out).unwrap(),
-            "uclust output for {fixture} minpctid={pct} differs",
-        );
+        let text = std::fs::read_to_string(&out).unwrap();
+        let labels: Vec<&str> = text.lines().filter_map(|l| l.strip_prefix('>')).collect();
+        assert_eq!(labels.join(" "), expected, "{fixture} minea={min_ea}");
     }
+    std::fs::remove_file(&out).unwrap();
 }
 
 #[test]

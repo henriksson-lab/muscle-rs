@@ -332,6 +332,12 @@ pub fn cmd_sw(input_file_name: &str) -> String {
         die(&format!("{seq_count} seqs"));
     }
 
+    // BLOSUM62 has no letter U: score RNA as DNA, show it as it is.
+    let mut scored = input.clone();
+    if multi_sequence_is_mostly_nucleo(&input) {
+        rna_to_dna(&mut scored);
+    }
+
     let open = -5.0_f32;
     let ext = -1.0_f32;
     let pair_count = pair_count_of(seq_count as usize);
@@ -349,8 +355,13 @@ pub fn cmd_sw(input_file_name: &str) -> String {
 
             let seq_j = &input.seqs[j as usize];
             let label_j = seq_j.label.clone();
-            let (score, loi, loj, _leni, _lenj, path) =
-                sw_fast_seqs_blosum62(&mut mem, seq_i, seq_j, open, ext);
+            let (score, loi, loj, _leni, _lenj, path) = sw_fast_seqs_blosum62(
+                &mut mem,
+                &scored.seqs[i as usize],
+                &scored.seqs[j as usize],
+                open,
+                ext,
+            );
 
             out.push('\n');
             if !path.is_empty() {

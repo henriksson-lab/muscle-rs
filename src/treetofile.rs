@@ -17,6 +17,21 @@ pub fn tree_get_any_non_leaf_node(t: &Tree) -> uint {
     NULL_NEIGHBOR
 }
 
+/// `name` as written to a Newick file: quoted, with quotes doubled, if it
+/// would not be read back as it is. Upstream never quotes.
+pub fn newick_label(name: &str) -> std::borrow::Cow<'_, str> {
+    let plain = !name.is_empty()
+        && !name.starts_with(['\'', '"', '['])
+        && !name
+            .bytes()
+            .any(|c| b"():;,".contains(&c) || is_c_space(c));
+    if plain {
+        name.into()
+    } else {
+        format!("'{}'", name.replace('\'', "''")).into()
+    }
+}
+
 /// Write tree `t` to `file_name` in Newick format.
 #[track_caller]
 pub fn tree_to_file_l13(t: &Tree, file_name: &str) {
@@ -42,7 +57,7 @@ pub fn tree_to_text_file(t: &Tree, file_name: &str) {
         text_file_write_output(file_name, &file.data);
         return;
     }
-    if let Err(e) = std::fs::write(file_name, &file.data) {
+    if let Err(e) = std::fs::write(file_name, text_to_bytes(&file.data)) {
         die(&format!(
             "Cannot open '{}' errno={}\n",
             file_name,
@@ -94,7 +109,7 @@ pub fn tree_to_file_node_unrooted(t: &Tree, file: &mut TextFile, node_index: uin
     }
 
     if t.node_count == 1 || neighbor_count == 1 {
-        text_file_put_string(file, t.names[i].as_deref().unwrap_or(""));
+        text_file_put_string(file, &newick_label(t.names[i].as_deref().unwrap_or("")));
     } else {
         tree_to_file_node_unrooted(
             t,
@@ -142,7 +157,7 @@ pub fn tree_to_file_node_rooted(t: &Tree, file: &mut TextFile, node_index: uint)
     }
 
     if is_leaf {
-        text_file_put_string(file, t.names[i].as_deref().unwrap_or(""));
+        text_file_put_string(file, &newick_label(t.names[i].as_deref().unwrap_or("")));
     } else {
         tree_to_file_node_rooted(t, file, t.neighbor2[i]);
         text_file_put_string(file, ",\n");

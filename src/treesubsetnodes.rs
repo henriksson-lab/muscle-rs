@@ -12,7 +12,7 @@ pub fn ints_from_file(file_name: &str) -> (Vec<uint>, Vec<String>) {
         .unwrap_or_else(|e| die(&format!("Cannot open {}, {}", file_name, errno_msg(&e))));
     // C++ ReadLineStdioFile(string): split on '\n', drop every '\r'.
     let bytes: Vec<u8> = bytes.into_iter().filter(|&b| b != b'\r').collect();
-    let text = String::from_utf8_lossy(&bytes);
+    let text = bytes_to_text(&bytes);
     let mut ints = Vec::new();
     let mut labels = Vec::new();
     progress(&format!("Reading {file_name}..."));

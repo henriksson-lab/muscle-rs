@@ -514,6 +514,19 @@ fn is_cpp_option_name(name: &str) -> bool {
         || STR_OPT_NAMES.contains(&name)
 }
 
+/// `print!` with labels in their original bytes (`text_to_bytes`).
+fn print_stdout(s: &str) {
+    use std::io::Write;
+    let mut out = std::io::stdout().lock();
+    if out
+        .write_all(&text_to_bytes(s.as_bytes()))
+        .and_then(|()| out.flush())
+        .is_err()
+    {
+        die("Write error on stdout");
+    }
+}
+
 /// Rewrites Rust-only hyphenated option aliases (e.g. `--strip-gappy-cols`)
 /// to the C++ underscore spelling, walking the arguments like C++
 /// `MyCmdLine` (the argument after a value option is its value and is left
@@ -1070,7 +1083,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
             stderr,
         } => {
             if !stdout.is_empty() {
-                print!("{stdout}");
+                print_stdout(&stdout);
             }
             if !stderr.is_empty() {
                 crate::myutils::eprint_ignore_errors(&stderr);
@@ -3429,7 +3442,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
         String::new()
     };
     if !out.is_empty() {
-        print!("{out}");
+        print_stdout(&out);
     }
     if cmd_count == 1 {
         check_used_opts(false);

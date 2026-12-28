@@ -498,7 +498,9 @@ pub fn q_scorer_run_l346(
     q_scorer_do_ref_cols(qs);
     q_scorer_set_test_col_to_best_ref_col(qs);
 
-    qs.q = (qs.correct_pairs as f32) / (qs.total_pairs as f32);
+    // A reference without an aligned pair scores 0, as in -qscore. Upstream
+    // divides by zero, which makes every average over it NaN.
+    qs.q = (qs.correct_pairs as f32) / (qs.total_pairs.max(1) as f32);
     qs.tc = (qs.correct_cols as f32) / (qs.ref_aligned_col_count as f32);
     true
 }

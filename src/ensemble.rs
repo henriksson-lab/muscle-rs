@@ -139,7 +139,7 @@ pub fn ensemble_from_efa(e: &mut Ensemble, file_name: &str) {
                 if let Some(&b) = line.iter().find(|&&b| b >= 0x80) {
                     die(&format!(
                         "Invalid non-ASCII byte 0x{b:02x} in sequence >{}",
-                        String::from_utf8_lossy(label)
+                        bytes_to_text(label)
                     ));
                 }
             }
@@ -147,7 +147,7 @@ pub fn ensemble_from_efa(e: &mut Ensemble, file_name: &str) {
     }
     let strings: Vec<String> = lines
         .iter()
-        .map(|line| String::from_utf8_lossy(line).into_owned())
+        .map(|line| bytes_to_text(line).into_owned())
         .collect();
 
     let mut msa_strings = Vec::<String>::new();
@@ -209,6 +209,7 @@ pub fn set_ensemble_path_opts(basename: bool, intsuffix: bool) {
 /// Loads an Ensemble, auto-detecting EFA (`<`-prefixed) vs. a list of MSA file paths.
 #[track_caller]
 pub fn ensemble_from_file(e: &mut Ensemble, file_name: &str) {
+    die_if_pipe(file_name);
     let c = read_first_char(file_name);
     if c == '<' {
         ensemble_from_efa(e, file_name);
@@ -826,6 +827,7 @@ pub fn ensemble_get_dispersion(e: &Ensemble, max_gap_fract: f64) -> (f64, f64) {
             let msa_j = &e.msas[j as usize];
             let name_j = &e.msa_names[j as usize];
             q_scorer_run_l337(&mut qs, name_i, msa_i, msa_j);
+            let no_pairs_ij = qs.total_pairs == 0;
             let qij = qs.q as f64;
             let tcij = qs.tc as f64;
 
@@ -833,9 +835,11 @@ pub fn ensemble_get_dispersion(e: &Ensemble, max_gap_fract: f64) -> (f64, f64) {
             let qji = qs.q as f64;
             let tcji = qs.tc as f64;
 
+            // Without aligned pairs there is no dispersion (upstream: Q is NaN).
+            let no_pairs = no_pairs_ij || qs.total_pairs == 0;
             let q = (qij + qji) / 2.0;
             let tc = (tcij + tcji) / 2.0;
-            if !(0.0..=1.0).contains(&q) {
+            if no_pairs || !(0.0..=1.0).contains(&q) {
                 myassertfail("Q >= 0 && Q <= 1", "ensemble.cpp", 779);
             }
             if !(0.0..=1.0).contains(&tc) {

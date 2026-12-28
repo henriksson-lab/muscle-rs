@@ -38,7 +38,7 @@ pub fn text_file_write_output(file_name: &str, data: &[u8]) {
     if file_name == "-" {
         use std::io::Write;
         let mut out = std::io::stdout().lock();
-        if out.write_all(data).and_then(|()| out.flush()).is_err() {
+        if out.write_all(&text_to_bytes(data)).and_then(|()| out.flush()).is_err() {
             die("Write error on stdout");
         }
         return;
@@ -119,7 +119,7 @@ pub fn text_file_get_line(file: &mut TextFile, bytes: uint) -> Option<String> {
             continue;
         }
         if c == b'\n' {
-            return Some(String::from_utf8_lossy(&line).into_owned());
+            return Some(bytes_to_text(&line).into_owned());
         }
         if line.len() < bytes as usize - 1 {
             line.push(c);
@@ -214,15 +214,15 @@ pub fn text_file_get_token(file: &mut TextFile, bytes: uint, char_tokens: &str) 
             ));
         }
         match text_file_get_char(file) {
-            None => return Some(String::from_utf8_lossy(&token).into_owned()),
+            None => return Some(bytes_to_text(&token).into_owned()),
             Some(next) => {
                 c = next;
                 if char_tokens.as_bytes().contains(&c) {
                     file.pushed_back = Some(c);
-                    return Some(String::from_utf8_lossy(&token).into_owned());
+                    return Some(bytes_to_text(&token).into_owned());
                 }
                 if is_c_space(c) {
-                    return Some(String::from_utf8_lossy(&token).into_owned());
+                    return Some(bytes_to_text(&token).into_owned());
                 }
             }
         }

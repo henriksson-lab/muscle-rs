@@ -355,9 +355,9 @@ pub fn upgma5_get_label_index(u: &UPGMA5, label: &str) -> uint {
 #[track_caller]
 pub fn upgma5_read_dist_mx(u: &mut UPGMA5, file_name: &str) {
     let _ = progress("Reading dist mx...");
-    let bytes = read_all_stdio_file(&mut open_stdio_file(file_name));
+    let bytes = read_whole_file(file_name);
     // ReadLineStdioFile drops every '\r', not only a trailing one.
-    let text = String::from_utf8_lossy(&bytes).replace('\r', "");
+    let text = bytes_to_text(&bytes).replace('\r', "");
     u.labels.clear();
     u.label_to_index.clear();
     for line in text.lines() {
@@ -405,9 +405,9 @@ pub fn upgma5_read_dist_mx(u: &mut UPGMA5, file_name: &str) {
 #[track_caller]
 pub fn upgma5_read_dist_mx2(u: &mut UPGMA5, file_name: &str) {
     let _ = progress("Reading dist mx (reseek format)...");
-    let bytes = read_all_stdio_file(&mut open_stdio_file(file_name));
+    let bytes = read_whole_file(file_name);
     // ReadLineStdioFile drops every '\r', not only a trailing one.
-    let text = String::from_utf8_lossy(&bytes).replace('\r', "");
+    let text = bytes_to_text(&bytes).replace('\r', "");
     let mut lines = text.lines();
 
     let hdr = lines

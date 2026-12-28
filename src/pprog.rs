@@ -48,7 +48,7 @@ pub fn read_strings_from_file(file_name: &str) -> Vec<String> {
     // so non-ASCII text and paths survive.
     read_byte_lines_from_file(file_name)
         .iter()
-        .map(|line| String::from_utf8_lossy(line).into_owned())
+        .map(|line| bytes_to_text(line).into_owned())
         .collect()
 }
 
@@ -88,7 +88,7 @@ pub fn read_text_file_or_die(file_name: &str) -> String {
     }
     let bytes = std::fs::read(file_name)
         .unwrap_or_else(|e| die(&format!("Cannot open {file_name}, {}", errno_msg(&e))));
-    String::from_utf8_lossy(&bytes).into_owned()
+    bytes_to_text(&bytes).into_owned()
 }
 
 /// Swaps `X` and `Y` columns of a `B/X/Y` PProg path (leaving `B` unchanged).

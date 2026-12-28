@@ -251,7 +251,7 @@ pub fn cmd_newbench_pfamgroups(
         if segment_index + 1 == segment_count && line_bytes.is_empty() {
             break;
         }
-        let line = String::from_utf8_lossy(&line_bytes).into_owned();
+        let line = bytes_to_text(&line_bytes).into_owned();
         lines.push(line.clone());
         let (dom_str, pfs) = parse_line(&line);
         for pf in pfs {

@@ -204,7 +204,9 @@ if want U173; then
     echo "[U173] skipped (MUSCLE_OMP not set)"
   fi
 fi
-# U180, U185 and U187 are hidden behind U11, U24 and U13; see README.md.
+# U185 and U187 are hidden behind U24 and U13; see README.md.
+want U180 && { run U180 "$MUSCLE" -super5 "$HERE/inputs/super5_inserts.fa" -super5_minea1 .8 -output u180.afa -threads 1
+               awk '/^>/{if(s)print s,l;l=$0;s="";next}{s=s $0}END{print s,l}' u180.afa | sort -k2 | cut -c1-20 | sed 's/^/    /'; }
 want U181 && { run U181 "$MUSCLE" -uclustpd "$HERE/inputs/protdist_allx.fa" -maxpd 0.5 -tsvout u181.tsv
                tr '\t\n' '= ' < u181.tsv | sed 's/^/    /'; echo
                run U181b "$MUSCLE" -upgma5_msa "$HERE/inputs/protdist_nooverlap.afa" -output u181.nwk
@@ -279,5 +281,17 @@ want U202 && { { echo '<one'; cat "$DATA/ref_alns/BB11001"; } > u202.efa
 want U203 && { run U203 "$MUSCLE" -profalign "$HERE/inputs/nt_gapped_a.afa" -input2 "$HERE/inputs/nt_gapped_b.afa" -output u203.afa
                cmp -s u203.afa "$HERE/inputs/nt_gapped_expected.afa" || echo "    not the alignment of the nucleotide model"; }
 # U204-U208 are hidden behind U11, U24, U25, U56 and U55; see README.md.
+want U209 && { run U209 "$MUSCLE" -uclust "$HERE/inputs/uclust_similar.fa" -minea 0.9 -output u209.fa
+               echo "    centroids: $(grep -c '>' u209.fa)"; }
+want U210 && { "$MUSCLE" -align "$HERE/inputs/super7_nt.fa" -hmmout u210_nt.hmm -output u210_nt.afa >/dev/null 2>&1
+               [ -s u210_nt.hmm ] || "$MUSCLE" -super5 "$HERE/inputs/super7_nt.fa" -hmmout u210_nt.hmm -output u210_nt.afa >/dev/null 2>&1
+               run U210 "$MUSCLE" -align "$DATA/fa/BB11001" -hmmin u210_nt.hmm -output u210.afa; }
+want U211 && { printf '>a b\nMKVLAAGIV\n>c\nMKVIAAGIV\n>d\nMKVIAGIV\n' > u211.fa
+               "$MUSCLE" -align u211.fa -guidetreeout u211.nwk -output u211.afa >/dev/null 2>&1
+               run U211 "$MUSCLE" -super7 u211.fa -guidetreein u211.nwk -output u211b.afa; }
+want U212 && { mkdir -p u212; printf '>a\nMK---\n>b\n---VL\n' > u212/x; awk '/^>/{print;next}{print toupper($0)}' "$DATA/ref_alns/BB11001" > u212/y
+               printf 'x\ny\n' > u212.txt; run U212 "$MUSCLE" -qscoredir u212.txt -testdir u212/ -refdir u212/ -output u212.tsv
+               grep -a -i nan u212.tsv U212.plain.out | head -2 | sed 's/^/    /'; }
+want U213 && { cat "$HERE/inputs/conf_29of100.efa" | "$MUSCLE" -efastats /dev/stdin -log u213.log 2>&1 | grep -a 'Invalid EFA' | sed 's/^/[U213] /'; }
 echo
 echo "outputs kept in $T"

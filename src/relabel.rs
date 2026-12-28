@@ -18,7 +18,7 @@ pub fn cmd_relabel(
         die(&format!("Read error {labels2_file_name}: {e}"));
     }
     close_stdio_file(Some(labels_file));
-    let labels_text = String::from_utf8_lossy(&labels_bytes);
+    let labels_text = bytes_to_text(&labels_bytes);
     let mut old_label_to_new_label = std::collections::BTreeMap::<String, String>::new();
     let mut _label_count = 0_u32;
     for line in labels_text.lines() {

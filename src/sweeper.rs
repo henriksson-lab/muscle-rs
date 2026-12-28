@@ -273,7 +273,7 @@ pub fn sweeper_run1(s: &mut Sweeper, param_values: &[f32], q: f64, tc: f64) -> S
             .append(true)
             .open(name)
             .unwrap_or_else(|e| write_err(e));
-        file.write_all(fev.as_bytes())
+        file.write_all(&text_to_bytes(fev.as_bytes()))
             .unwrap_or_else(|e| write_err(e));
         file.flush().unwrap_or_else(|e| write_err(e));
     }

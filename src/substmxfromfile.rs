@@ -12,7 +12,7 @@ pub fn read_subst_mx_letter_from_file(file_name: &str) -> [[f32; 20]; 20] {
     std::io::Read::read_to_end(&mut f, &mut bytes)
         .unwrap_or_else(|e| die(&format!("Cannot read {file_name}, {}", errno_msg(&e))));
     // C++ ReadLineStdioFile drops every '\r'.
-    let text = String::from_utf8_lossy(&bytes).replace('\r', "");
+    let text = bytes_to_text(&bytes).replace('\r', "");
     let lines: Vec<&str> = text.lines().collect();
     if lines.is_empty() {
         myassertfail("Ok", "substmxfromfile.cpp", 13);

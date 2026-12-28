@@ -214,3 +214,136 @@ fn bench_sample_can_take_any_set() {
     }
     assert_eq!(seen.len(), 6);
 }
+
+#[test]
+fn uclust_finds_similar_sequences() {
+    let c = Case::new("uclust", &[]);
+    let fa = repo("upstream-bugs/inputs/uclust_similar.fa");
+    assert_eq!(c.output(&format!("-uclust {fa} -minea 0.9")).matches('>').count(), 1);
+}
+
+#[test]
+fn hmmin_must_fit_the_alphabet() {
+    let aa = ">a\nMKVLAAGIVWLL\n>b\nMKVLAGIVWLF\n>c\nMKVIAGIVWLL\n";
+    let c = Case::new("hmmin", &[("aa", aa), ("nt", &dna_family())]);
+    for x in ["aa", "nt"] {
+        let (code, err) = c.run(&format!("-super5 {x} -hmmout {x}.hmm -output o"));
+        assert_eq!(code, Some(0), "{err}");
+        c.output(&format!("-align {x} -hmmin {x}.hmm"));
+    }
+    for cmd in ["-align", "-super5"] {
+        c.dies(&format!("{cmd} aa -hmmin nt.hmm -output o"), "sequences are amino acid");
+        c.dies(&format!("{cmd} nt -hmmin aa.hmm -output o"), "sequences are nucleotide");
+    }
+}
+
+#[test]
+fn labels_that_are_not_utf8_are_written_unchanged() {
+    let c = Case::new("latin1", &[]);
+    // Latin-1, valid UTF-8, and the characters used for raw bytes themselves.
+    let labels: [&[u8]; 4] = [b"M\xfcller", b"M\xf6ller", "Mäller".as_bytes(), b"x\xf4\x8f\xbf\xbf\xf4"];
+    let mut fa = Vec::new();
+    for l in labels {
+        fa.extend([b">", l, b"\nMKVLAAGIVWLLCGSTH\n"].concat());
+    }
+    std::fs::write(c.0.join("f"), &fa).unwrap();
+    let (code, err) = c.run("-align f -output o -guidetreeout t");
+    assert_eq!(code, Some(0), "{err}");
+    assert!(!err.contains("duplicate label"), "{err}");
+    let out = std::fs::read(c.0.join("o")).unwrap();
+    for l in labels {
+        let line = [b">", l, b"\n"].concat();
+        assert!(out.windows(line.len()).any(|w| w == line), "{l:?}");
+    }
+}
+
+#[test]
+fn raw_bytes_round_trip() {
+    use muscle_rs::{bytes_to_text, text_to_bytes};
+    let mut x = 1u32;
+    for len in 0..2000usize {
+        let bytes: Vec<u8> = (0..len % 40)
+            .map(|_| {
+                x = x.wrapping_mul(1_103_515_245).wrapping_add(12345);
+                [b'a', 0xC3, 0xBC, 0xF4, 0x8F, 0xBE, 0xBF, 0x80, 0xFF, 0xE9][(x >> 16) as usize % 10]
+            })
+            .collect();
+        let text = bytes_to_text(&bytes);
+        assert_eq!(text_to_bytes(text.as_bytes()), bytes);
+    }
+}
+
+#[test]
+fn guide_trees_with_any_label_can_be_read_back() {
+    let long = "x".repeat(1500);
+    let labels = ["a b", "c,d", "(e)", "f:1;", "'g'", "\"h", "[i]", "j'k l", &long, "plain"];
+    let mut fa = String::new();
+    for (i, l) in labels.iter().enumerate() {
+        fa += &format!(">{l}\nMKVLAAGIVWLLCGSTH{}\n", &"ACDEFGHIKL"[i..]);
+    }
+    let c = Case::new("labels", &[("f", &fa)]);
+    // Quits after writing the tree.
+    assert_eq!(c.run("-align f -guidetreeout t -output o").0, Some(0));
+    let tree = std::fs::read_to_string(c.0.join("t")).unwrap();
+    assert!(tree.contains("'j''k l':") && tree.contains("\nplain:"), "{tree}");
+    let out = c.output("-super7 f -guidetreein t");
+    for l in labels {
+        assert!(out.contains(&format!(">{l}\n")), "{l}");
+    }
+}
+
+#[test]
+fn reference_without_aligned_pairs_scores_zero() {
+    let c = Case::new("nan", &[("x", ">a\nMK---\n>b\n---VL\n"), ("y", ">a\nMK\n>b\nMK\n"), ("l", "x\ny\n")]);
+    let out = c.output("-qscoredir l -testdir ./ -refdir ./");
+    assert!(out.contains("avgq=0.5000"), "{out}");
+}
+
+#[test]
+fn super5_puts_inserts_in_the_right_columns() {
+    let c = Case::new("super5", &[]);
+    let fa = repo("upstream-bugs/inputs/super5_inserts.fa");
+    let out = c.output(&format!("-super5 {fa} -super5_minea1 .8 -threads 1"));
+    let rows: Vec<&str> = out.lines().filter(|l| l.starts_with("WD--K-----")).collect();
+    // s1, s2 and s4: `E`/`S` after the 5-column insert of s0. Upstream moves s4's.
+    assert_eq!(rows.len(), 3, "{out}");
+}
+
+#[test]
+fn upgma5_reads_pipes_and_rejects_directories() {
+    use std::io::Write;
+    let mx = "distmx\t3\n0\ta\n1\tb\n2\tc\n1\t0\t0.1\n2\t0\t0.5\n2\t1\t0.6\n";
+    let c = Case::new("upgma5", &[("m", mx)]);
+    let (code, err) = c.run("-upgma5 m -reseek -output o1");
+    c.dies("-upgma5 . -output o", "Cannot read .");
+    if cfg!(unix) && code == Some(0) {
+        let mut p = std::process::Command::new(env!("CARGO_BIN_EXE_muscle_rs"))
+            .current_dir(&c.0)
+            .args(["-upgma5", "/dev/stdin", "-reseek", "-output", "o2"])
+            .stdin(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        p.stdin.take().unwrap().write_all(mx.as_bytes()).unwrap();
+        assert!(p.wait().unwrap().success());
+        let read = |f: &str| std::fs::read(c.0.join(f)).unwrap();
+        assert_eq!(read("o1"), read("o2"));
+    }
+    assert_eq!(code, Some(0), "{err}");
+}
+
+#[test]
+fn sw_scores_rna_as_dna() {
+    let dna = dna_family();
+    let c = Case::new("swrna", &[("d", &dna), ("r", &dna.replace('T', "U"))]);
+    // The alignments and scores go to the log only; skip its header and footer.
+    let out = |f: &str| {
+        assert_eq!(c.run(&format!("-sw {f} -log l")).0, Some(0));
+        let log = std::fs::read_to_string(c.0.join("l")).unwrap();
+        let from = log.find("avg length").unwrap();
+        let to = log.find("Finished").or(log.find("Elapsed")).unwrap_or(log.len());
+        log[from..to].to_string()
+    };
+    assert!(out("d").len() > 100);
+    assert_eq!(out("d"), out("r").replace('U', "T"));
+}

@@ -37,14 +37,7 @@ pub fn tree_get_token(file: &mut TextFile, bytes: uint) -> (NEWICKTOKENTYPE, Str
         }
 
         let tt = match c {
-            b'\'' => {
-                c = text_file_get_char_x(file);
-                NEWICKTOKENTYPE::NTT_SingleQuotedString
-            }
-            b'"' => {
-                c = text_file_get_char_x(file);
-                NEWICKTOKENTYPE::NTT_DoubleQuotedString
-            }
+            b'\'' | b'"' => return tree_get_quoted_token(file, c, bytes),
             b'[' => NEWICKTOKENTYPE::NTT_Comment,
             _ => NEWICKTOKENTYPE::NTT_String,
         };
@@ -57,13 +50,13 @@ pub fn tree_get_token(file: &mut TextFile, bytes: uint) -> (NEWICKTOKENTYPE, Str
                 } else {
                     die(&format!(
                         "Tree::GetToken: input buffer too small, token so far='{}'",
-                        String::from_utf8_lossy(&token)
+                        bytes_to_text(&token)
                     ));
                 }
             }
 
             let Some(next) = text_file_get_char(file) else {
-                return (tt, String::from_utf8_lossy(&token).into_owned());
+                return (tt, bytes_to_text(&token).into_owned());
             };
             c = next;
 
@@ -73,29 +66,13 @@ pub fn tree_get_token(file: &mut TextFile, bytes: uint) -> (NEWICKTOKENTYPE, Str
                         file.pushed_back = Some(c);
                         return (
                             NEWICKTOKENTYPE::NTT_String,
-                            String::from_utf8_lossy(&token).into_owned(),
+                            bytes_to_text(&token).into_owned(),
                         );
                     }
                     if is_c_space(c) {
                         return (
                             NEWICKTOKENTYPE::NTT_String,
-                            String::from_utf8_lossy(&token).into_owned(),
-                        );
-                    }
-                }
-                NEWICKTOKENTYPE::NTT_SingleQuotedString => {
-                    if c == b'\'' {
-                        return (
-                            NEWICKTOKENTYPE::NTT_String,
-                            String::from_utf8_lossy(&token).into_owned(),
-                        );
-                    }
-                }
-                NEWICKTOKENTYPE::NTT_DoubleQuotedString => {
-                    if c == b'"' {
-                        return (
-                            NEWICKTOKENTYPE::NTT_String,
-                            String::from_utf8_lossy(&token).into_owned(),
+                            bytes_to_text(&token).into_owned(),
                         );
                     }
                 }
@@ -107,6 +84,44 @@ pub fn tree_get_token(file: &mut TextFile, bytes: uint) -> (NEWICKTOKENTYPE, Str
                 _ => die(&format!("Tree::GetToken, invalid TT={:?}", tt)),
             }
         }
+    }
+}
+
+/// Read the rest of a token that started with `quote`. A doubled quote stands
+/// for the quote itself, and the token may be empty; upstream has neither.
+#[track_caller]
+fn tree_get_quoted_token(
+    file: &mut TextFile,
+    quote: u8,
+    bytes: uint,
+) -> (NEWICKTOKENTYPE, String) {
+    let mut token = Vec::new();
+    loop {
+        let Some(c) = text_file_get_char(file) else {
+            die(&format!(
+                "Tree::GetToken: missing closing quote, token so far='{}'",
+                c_truncate_bytes(&bytes_to_text(&token), 64)
+            ));
+        };
+        if c == quote {
+            match text_file_get_char(file) {
+                Some(next) if next == quote => {}
+                next => {
+                    file.pushed_back = next;
+                    return (
+                        NEWICKTOKENTYPE::NTT_String,
+                        bytes_to_text(&token).into_owned(),
+                    );
+                }
+            }
+        }
+        if token.len() >= bytes as usize - 2 {
+            die(&format!(
+                "Tree::GetToken: input buffer too small, token so far='{}'",
+                bytes_to_text(&token)
+            ));
+        }
+        token.push(c);
     }
 }
 
@@ -172,7 +187,8 @@ pub fn tree_get_group_from_file(
     let mut stack: Vec<Frame> = Vec::new();
     let mut node_index = node_index;
     'group: loop {
-        let (ntt, token) = tree_get_token(file, 1024);
+        // Upstream allows 1022 bytes, less than some of the labels it writes.
+        let (ntt, token) = tree_get_token(file, 1 << 20);
 
         // Group is either leaf name or (left, right).
         let mut ret = if ntt == NEWICKTOKENTYPE::NTT_String {

@@ -270,7 +270,7 @@ fn mega_read_lines(file_name: &str) -> Vec<String> {
         .split(|&b| b == b'\n')
         .map(|line| {
             let line: Vec<u8> = line.iter().copied().filter(|&b| b != b'\r').collect();
-            String::from_utf8_lossy(&line).into_owned()
+            bytes_to_text(&line).into_owned()
         })
         .collect();
     // A final piece with no characters means the file ended at a newline.

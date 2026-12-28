@@ -388,6 +388,23 @@ pub fn hmm_params_from_file(file_name: &str) -> HMMParams {
     hmm_params_from_strings(&lines)
 }
 
+/// `hmm_params_from_file` for `-hmmin`: dies if the file is for the other
+/// alphabet. Upstream then silently uses the wrong table entries.
+#[track_caller]
+pub fn hmm_params_from_file_for_alpha(file_name: &str, nucleo: bool) -> HMMParams {
+    let params = hmm_params_from_file(file_name);
+    let name = |nt| if nt { "nucleotide" } else { "amino acid" };
+    let file_nucleo = params.alpha == NT_ALPHA;
+    if file_nucleo != nucleo {
+        die(&format!(
+            "{file_name} has {} HMM parameters, sequences are {}",
+            name(file_nucleo),
+            name(nucleo)
+        ));
+    }
+    params
+}
+
 /// Parses HMM parameters from a list of text lines.
 #[track_caller]
 pub fn hmm_params_from_strings(lines: &[String]) -> HMMParams {

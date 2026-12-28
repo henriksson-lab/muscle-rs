@@ -55,6 +55,7 @@ pub fn cmd_letterconf(
     jalview_file_name: &str,
     max_gap_fract: f64,
 ) -> MultiSequence {
+    die_if_pipe(ref_file_name);
     let ref_msa = msa_from_fasta_file_l95(ref_file_name);
     let ref_pc = msa_from_fasta_file_preserve_case(ref_file_name);
     let ref_seq_count = ref_msa.seqs.len() as uint;
@@ -94,6 +95,7 @@ pub fn cmd_addletterconfseq(
     output_file_name: &str,
     max_gap_fract: f64,
 ) -> String {
+    die_if_pipe(ref_file_name);
     let ref_msa = msa_from_fasta_file_l95(ref_file_name);
     let ref_pc = msa_from_fasta_file_preserve_case(ref_file_name);
     let ref_seq_count = ref_msa.seqs.len() as uint;
