@@ -31,28 +31,29 @@ pub fn kmer_dist66_seq_to_kmer(seq: &[byte]) -> uint {
 }
 
 /// Builds the 6-mer histogram for `seq` over the 6^6 reduced alphabet.
+/// Upstream counts in bytes, which wrap at 256.
 #[track_caller]
-pub fn kmer_dist66_count_kmers(seq: &[byte]) -> Vec<byte> {
-    let mut kmer_to_count = vec![0u8; DICT_SIZE_66];
+pub fn kmer_dist66_count_kmers(seq: &[byte]) -> Vec<uint> {
+    let mut kmer_to_count = vec![0u32; DICT_SIZE_66];
     for i in 0..seq.len() {
         if i + 5 >= seq.len() {
             break;
         }
         let kmer = kmer_dist66_seq_to_kmer(&seq[i..]);
         assert!((kmer as usize) < DICT_SIZE_66);
-        kmer_to_count[kmer as usize] = kmer_to_count[kmer as usize].wrapping_add(1);
+        kmer_to_count[kmer as usize] += 1;
     }
     kmer_to_count
 }
 
 /// Sums the per-kmer minimum across two histograms (number of shared 6-mers).
 #[track_caller]
-pub fn kmer_dist66_get_common_kmer_count(kmer_to_count1: &[byte], kmer_to_count2: &[byte]) -> uint {
+pub fn kmer_dist66_get_common_kmer_count(kmer_to_count1: &[uint], kmer_to_count2: &[uint]) -> uint {
     assert!(kmer_to_count1.len() >= DICT_SIZE_66);
     assert!(kmer_to_count2.len() >= DICT_SIZE_66);
     let mut sum = 0;
     for kmer in 0..DICT_SIZE_66 {
-        sum += uint::from(std::cmp::min(kmer_to_count1[kmer], kmer_to_count2[kmer]));
+        sum += kmer_to_count1[kmer].min(kmer_to_count2[kmer]);
     }
     sum
 }

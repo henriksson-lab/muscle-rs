@@ -287,3 +287,27 @@ pub fn multi_sequence_get_min_seq_length(ms: &MultiSequence) -> uint {
     }
     min_seq_length
 }
+
+static INPUT_ORDER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Sets `-input_order` for `apply_input_order`.
+pub fn set_input_order_enabled(enabled: bool) {
+    INPUT_ORDER.store(enabled, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// With `-input_order`, puts the rows of the final `msa` in the order of
+/// `input`, for commands that join several alignments. Upstream orders only
+/// the rows within each of them.
+pub fn apply_input_order(msa: &mut MultiSequence, input: &MultiSequence) {
+    if !INPUT_ORDER.load(std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    let rank: std::collections::HashMap<&str, usize> = input
+        .seqs
+        .iter()
+        .enumerate()
+        .map(|(i, seq)| (seq.label.as_str(), i))
+        .collect();
+    msa.seqs
+        .sort_by_key(|seq| rank.get(seq.label.as_str()).copied().unwrap_or(usize::MAX));
+}

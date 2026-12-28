@@ -43,6 +43,14 @@ where
     // options (-linkage, -kmerdist, -perturb, -blosumparamset, ...).
     let mut ap = M3AlnParams::default();
     set_from_cmd_line(&mut ap);
+    // A parameter that is not in the grid keeps its command-line or default
+    // value; upstream uses FLT_MAX.
+    if gap_open == f32::MAX {
+        gap_open = ap.gap_open;
+    }
+    if center == f32::MAX {
+        center = ap.center;
+    }
     m3_aln_params_update_mx(&mut ap, subst_mx_letter, gap_open, center);
     if let Some(tree_iters) = tree_iters {
         ap.tree_iters = tree_iters;

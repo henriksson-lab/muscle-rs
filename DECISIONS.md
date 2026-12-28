@@ -963,3 +963,9 @@ replicate upstream bugs; expensive checks go behind the opt-in
   upstream passes a constant `IsNucleo = false` to the check in `-muscle3`.
 - **D218 (round 17). Command-line arguments and file names may be any bytes**
   on Unix, like labels (D7).
+- **D219 (round 17). Options that upstream ignores or half applies** (U214-U218).
+  `-super4 -perm all` writes four files as `-super5` does. `-input_order`
+  orders the whole output of `-super4`, `-super6` and `-super7`. A `-gridspec`
+  without `gapopen` or `center` uses the command-line or default value.
+  `-hmmout` includes `-s_is` etc. `-build_guide_tree`, empty upstream, dies.
+  Not changed: `-cmp_ref_msas -max_gap_fract` has no effect.

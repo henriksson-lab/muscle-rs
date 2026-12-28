@@ -539,11 +539,15 @@ where
         die("-super4 does not support -mega, use -super7");
     }
 
+    let tp = tree_perm.unwrap_or(TREEPERM::TP_None);
+    if tp == TREEPERM::TP_All && !output_file_name.contains('@') {
+        die("Must be '@' in output filename with -perm all");
+    }
+
     // C++ super4.cpp: LoadInput.
     let input_seqs = load_input(input_file_name, mega);
 
     let nucleo = force_nucleo.unwrap_or_else(|| multi_sequence_guess_is_nucleo(&input_seqs));
-    let tp = tree_perm.unwrap_or(TREEPERM::TP_None);
     set_alpha_l209(if nucleo {
         ALPHA::ALPHA_Nucleo
     } else {
@@ -553,7 +557,23 @@ where
 
     let mut s4 = Super4::default();
     let log = run_super4(&mut s4, &input_seqs, tp);
-    multi_sequence_write_mfa(&s4.final_msa, output_file_name);
+    if tp == TREEPERM::TP_All {
+        // One file per tree as -super5; upstream writes one empty file.
+        let seed = perturb_seed().unwrap_or(0);
+        for (perm, msa) in [
+            (TREEPERM::TP_None, &mut s4.final_msa_none),
+            (TREEPERM::TP_ABC, &mut s4.final_msa_abc),
+            (TREEPERM::TP_ACB, &mut s4.final_msa_acb),
+            (TREEPERM::TP_BCA, &mut s4.final_msa_bca),
+        ] {
+            apply_input_order(msa, &input_seqs);
+            let file_name = make_replicate_file_name(output_file_name, perm, seed);
+            multi_sequence_write_mfa(msa, &file_name);
+        }
+    } else {
+        apply_input_order(&mut s4.final_msa, &input_seqs);
+        multi_sequence_write_mfa(&s4.final_msa, output_file_name);
+    }
     (s4, log)
 }
 

@@ -273,6 +273,7 @@ where
         ..Super7::default()
     };
     let mut log = run_super7(&mut s7, &input_seqs, &guide_tree, shrub_size);
+    apply_input_order(&mut s7.final_msa, &input_seqs);
     multi_sequence_write_mfa(&s7.final_msa, output_file_name);
     let done_msg = "Done.\n";
     let _ = progress_log(done_msg);

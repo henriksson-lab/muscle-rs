@@ -293,5 +293,13 @@ want U212 && { mkdir -p u212; printf '>a\nMK---\n>b\n---VL\n' > u212/x; awk '/^>
                printf 'x\ny\n' > u212.txt; run U212 "$MUSCLE" -qscoredir u212.txt -testdir u212/ -refdir u212/ -output u212.tsv
                grep -a -i nan u212.tsv U212.plain.out | head -2 | sed 's/^/    /'; }
 want U213 && { cat "$HERE/inputs/conf_29of100.efa" | "$MUSCLE" -efastats /dev/stdin -log u213.log 2>&1 | grep -a 'Invalid EFA' | sed 's/^/[U213] /'; }
+want U214 && { run U214 "$MUSCLE" -super4 "$DATA/fa/BB11001" -perm all -output u214.afa
+               echo "    output bytes: $(wc -c < u214.afa)"; }
+# U215 and U218 are hidden behind U24.
+want U216 && { "$MUSCLE" -super5 "$DATA/fa/BB11001" -hmmout u216_a.hmm -output u216.afa >/dev/null 2>&1
+               run U216 "$MUSCLE" -super5 "$DATA/fa/BB11001" -m_is .06 -hmmout u216_b.hmm -output u216.afa
+               cmp -s u216_a.hmm u216_b.hmm && echo "    same -hmmout file with and without -m_is .06"; }
+want U217 && { run U217 "$MUSCLE" -super4 "$DATA/fa/BB11005" -input_order -output u217.afa -threads 1
+               [ "$(grep '>' u217.afa)" = "$(grep '>' "$DATA/fa/BB11005")" ] || echo "    rows are not in input order"; }
 echo
 echo "outputs kept in $T"

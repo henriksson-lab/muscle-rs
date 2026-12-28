@@ -36,6 +36,13 @@ where
         }
     }
 
+    // As in sweeper_get_score_l12.
+    if gap_open == f32::MAX {
+        gap_open = ap.gap_open;
+    }
+    if center == f32::MAX {
+        center = ap.center;
+    }
     m3_aln_params_update_mx(ap, subst_mx_letter, gap_open, center);
     let (q, tc) = run_bench(ap);
     out.push_str(&format!(

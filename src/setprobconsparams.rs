@@ -114,6 +114,13 @@ pub fn randomchaintree_enabled() -> bool {
     enabled
 }
 
+/// The `-perturb` seed, if given.
+pub fn perturb_seed() -> Option<uint> {
+    *PERTURB_SEED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// One-shot initialization of ProbCons HMM parameters from defaults for the active alphabet.
 #[track_caller]
 pub fn init_probcons() -> bool {
@@ -159,7 +166,14 @@ pub fn init_probcons() -> bool {
             hmm_params_perturb_probs(&mut hp, seed);
         }
     }
-    // Mirror C++ setprobconsparams.cpp:37-38: optional dump after perturb.
+    {
+        let (s_is, s_il, m_is, m_il, is_is, il_il) = *HMM_CMD_LINE_UPDATE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        hmm_params_cmd_line_update(&mut hp, s_is, s_il, m_is, m_il, is_is, il_il);
+    }
+    // Written after -s_is etc. are applied, so that -hmmin gives the same
+    // parameters again. Upstream writes the file before.
     if let Some(path) = HMMOUT_PATH
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -167,12 +181,6 @@ pub fn init_probcons() -> bool {
     {
         set_cmd_opt_used("hmmout");
         let _ = hmm_params_to_file(&hp, &path);
-    }
-    {
-        let (s_is, s_il, m_is, m_il, is_is, il_il) = *HMM_CMD_LINE_UPDATE
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        hmm_params_cmd_line_update(&mut hp, s_is, s_il, m_is, m_il, is_is, il_il);
     }
     hmm_params_to_pair_hmm(&hp);
     *INIT_PROBCONS_DONE

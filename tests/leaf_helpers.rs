@@ -1789,7 +1789,6 @@ fn path_and_string_helpers_match_cpp_behavior() {
     for args in [
         ["-test", "x", "-quiet"],
         ["-test_mega", "x", "-quiet"],
-        ["-build_guide_tree", "x", "-quiet"],
     ] {
         let no_output_cmd = std::process::Command::new(env!("CARGO_BIN_EXE_muscle_rs"))
             .args(args)
@@ -14327,7 +14326,7 @@ fn kmer33_helpers_match_amino_mapping_and_counts() {
     let counts = kmer_dist33_count_kmers(b"ACDEFGH");
     assert_eq!(counts[kmer_dist33_seq_to_kmer(b"ACD") as usize], 1);
     assert_eq!(counts[kmer_dist33_seq_to_kmer(b"CDE") as usize], 1);
-    assert_eq!(counts.iter().map(|x| uint::from(*x)).sum::<uint>(), 2);
+    assert_eq!(counts.iter().sum::<uint>(), 5);
 
     let counts2 = kmer_dist33_count_kmers(b"ACDACDH");
     assert_eq!(kmer_dist33_get_common_kmer_count(&counts, &counts2), 1);
@@ -14343,7 +14342,8 @@ fn kmer33_helpers_match_amino_mapping_and_counts() {
     let dist_mx = kmer_dist33_get_dist_mx(&ms);
     assert_eq!(dist_mx[0][0], 0.0);
     assert_eq!(dist_mx[0][2], 0.0);
-    assert!((dist_mx[0][1] - 1.5).abs() < 1e-6);
+    // One of the five 3-mers is shared.
+    assert!((dist_mx[0][1] - 2.4).abs() < 1e-6);
     assert_eq!(dist_mx[1][0], dist_mx[0][1]);
 }
 
@@ -14365,7 +14365,7 @@ fn kmer66_helpers_match_six_group_mapping_and_counts() {
     let counts = kmer_dist66_count_kmers(b"ACDEFGH");
     assert_eq!(counts[kmer_dist66_seq_to_kmer(b"ACDEFG") as usize], 1);
     assert_eq!(counts[kmer_dist66_seq_to_kmer(b"CDEFGH") as usize], 1);
-    assert_eq!(counts.iter().map(|x| uint::from(*x)).sum::<uint>(), 2);
+    assert_eq!(counts.iter().sum::<uint>(), 2);
 
     let counts2 = kmer_dist66_count_kmers(b"ACDEFGACDEFG");
     assert_eq!(counts2[kmer_dist66_seq_to_kmer(b"ACDEFG") as usize], 2);
@@ -17548,7 +17548,7 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
         vec!["m0".to_string(), "m1".to_string(), "m2".to_string()]
     );
     assert_eq!(m3_upgma_calls[0].0, "biased");
-    assert!((m3_upgma_calls[0].1[0][1] - 1.5).abs() < 1e-6);
+    assert!((m3_upgma_calls[0].1[0][1] - 2.4).abs() < 1e-6);
     assert!((m3_upgma_calls[1].1[0][1] - get_kimura_dist(4.0 / 7.0)).abs() < 1e-6);
     muscle3_ap.kmer_dist = "bad".to_string();
     assert!(

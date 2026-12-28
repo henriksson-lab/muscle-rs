@@ -978,3 +978,29 @@ first.
 - `cat x.efa | muscle -efastats /dev/stdin` dies with "Invalid EFA, must start
   with '<'". `-letterconf` with a FIFO as `-ref` hangs.
 - muscle-rs says that a regular file is needed.
+
+### U214 — `-super4 -perm all` writes an empty file
+- `muscle -super4 seqs.fa -perm all -output o.afa`: exit 0, 0 bytes. All four
+  alignments are computed (`super4.cpp:315`), but `m_FinalMSA` is written.
+- muscle-rs writes one file per tree and needs `@` in the name, as `-super5`.
+
+### U215 — `-sweep`/`-spatter` use FLT_MAX for a parameter missing from the grid
+- `-gridspec gapopen,-5,-4,-8,3` leaves `center` at `FLT_MAX`
+  (`sweep.cpp:12`, `spatter.cpp:19`), so every grid point gets the same poor
+  score. Hidden by U24. `-center` on the command line is ignored.
+- muscle-rs uses the command-line or default value.
+
+### U216 — `-hmmout` leaves out `-s_is`, `-s_il`, `-m_is`, `-m_il`, `-is_is`, `-il_il`
+- `setprobconsparams.cpp:37` writes the file before `CmdLineUpdate`. Aligning
+  with `-hmmin` on that file does not give the same alignment again.
+- muscle-rs writes the parameters that are used.
+
+### U217 — `-input_order` is ignored for most of the output of `-super4`, `-super6`, `-super7`
+- Only the rows within each cluster or shrub are ordered, without a warning.
+- muscle-rs orders the whole alignment.
+
+### U218 — k-mer counting errors in `-muscle3`
+- Hidden by U24. Counts are bytes and wrap at 256 (`kmerdist33.cpp`,
+  `kmerdist66.cpp`): a 261-residue homopolymer has no k-mers. `KmerDist33`
+  uses the loop limit for 6-mers and skips the last three 3-mers.
+- muscle-rs uses 32-bit counts and all 3-mers (`-kmerdist 33`).

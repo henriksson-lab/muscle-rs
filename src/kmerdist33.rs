@@ -53,30 +53,32 @@ pub fn kmer_dist33_seq_to_kmer(seq: &[byte]) -> uint {
 }
 
 /// Builds the 3-mer histogram for `seq` over the 20^3 amino-acid alphabet.
+/// Upstream counts in bytes, which wrap at 256.
 #[track_caller]
-pub fn kmer_dist33_count_kmers(seq: &[byte]) -> Vec<byte> {
-    let mut kmer_to_count = vec![0u8; DICT_SIZE_33];
+pub fn kmer_dist33_count_kmers(seq: &[byte]) -> Vec<uint> {
+    let mut kmer_to_count = vec![0u32; DICT_SIZE_33];
     for i in 0..seq.len() {
-        if i + 5 >= seq.len() {
+        // Upstream has `i + 5` as for 6-mers and misses the last three.
+        if i + 2 >= seq.len() {
             break;
         }
         let kmer = kmer_dist33_seq_to_kmer(&seq[i..]);
         if kmer as usize >= DICT_SIZE_33 {
             continue;
         }
-        kmer_to_count[kmer as usize] = kmer_to_count[kmer as usize].wrapping_add(1);
+        kmer_to_count[kmer as usize] += 1;
     }
     kmer_to_count
 }
 
 /// Sums the per-kmer minimum across two histograms (number of shared 3-mers).
 #[track_caller]
-pub fn kmer_dist33_get_common_kmer_count(kmer_to_count1: &[byte], kmer_to_count2: &[byte]) -> uint {
+pub fn kmer_dist33_get_common_kmer_count(kmer_to_count1: &[uint], kmer_to_count2: &[uint]) -> uint {
     assert!(kmer_to_count1.len() >= DICT_SIZE_33);
     assert!(kmer_to_count2.len() >= DICT_SIZE_33);
     let mut sum = 0;
     for kmer in 0..DICT_SIZE_33 {
-        sum += uint::from(std::cmp::min(kmer_to_count1[kmer], kmer_to_count2[kmer]));
+        sum += kmer_to_count1[kmer].min(kmer_to_count2[kmer]);
     }
     sum
 }

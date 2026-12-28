@@ -339,7 +339,8 @@ where
     let mut s6 = Super6::default();
     super6_set_opts(&mut s6, super6_maxpd1);
     let log = run_super6(&mut s6, &input_seqs);
-    let final_msa = p_prog_get_final_msa(&s6.pp).clone();
+    let mut final_msa = p_prog_get_final_msa(&s6.pp).clone();
+    apply_input_order(&mut final_msa, &input_seqs);
     multi_sequence_write_mfa(&final_msa, output_file_name);
     (s6, log)
 }

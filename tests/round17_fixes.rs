@@ -96,3 +96,89 @@ fn muscle3_tools_refuse_nucleotides() {
         assert!(err.contains("assert failed: !IsNucleo"), "{args}: {err}");
     }
 }
+
+/// Three groups of similar proteins, interleaved.
+fn three_families() -> String {
+    let groups = [
+        "MKVLAAGIVWLLCGSTHDEFRNPQYWMKTAYIAKQRQ",
+        "GGHHWWPPSSTTNNQQDDEEKKRRMMLLIIVVFFYYC",
+        "PQRSTVWYACDEFGHIKLMNPQRSTVWYACDEFGHIK",
+    ];
+    let mut fa = String::new();
+    for i in 0..4 {
+        for (g, s) in groups.iter().enumerate() {
+            let mut s = s.to_string();
+            s.replace_range(i * 3..=i * 3, "A");
+            fa += &format!(">g{g}_{i}\n{s}\n");
+        }
+    }
+    fa
+}
+
+fn labels(fa: &str) -> Vec<&str> {
+    fa.lines().filter(|l| l.starts_with('>')).collect()
+}
+
+#[test]
+fn super4_perm_all_writes_four_files() {
+    let fa = three_families();
+    let d = case("perm", &[("f", fa.as_bytes())]);
+    let o = run(&d, "-super4 f -perm all -output o");
+    assert_eq!(o.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("Must be '@' in output filename"));
+    assert!(run(&d, "-super4 f -perm all -output @.afa").status.success());
+    for perm in ["none", "abc", "acb", "bca"] {
+        assert!(run(&d, &format!("-super4 f -perm {perm} -output one")).status.success());
+        assert_eq!(text(&d, &format!("{perm}.0.afa")), text(&d, "one"), "{perm}");
+        assert_eq!(labels(&text(&d, "one")).len(), 12);
+    }
+}
+
+#[test]
+fn input_order_applies_to_the_whole_output() {
+    let fa = three_families();
+    let d = case("order", &[("f", fa.as_bytes())]);
+    for cmd in ["-align", "-super4", "-super5", "-super6", "-super7"] {
+        let extra = if cmd == "-super7" { "-shrub_size 4" } else { "" };
+        let o = run(&d, &format!("{cmd} f {extra} -input_order -output o"));
+        assert!(o.status.success(), "{cmd}");
+        assert_eq!(labels(&text(&d, "o")), labels(&fa), "{cmd}");
+    }
+}
+
+#[test]
+fn hmmout_includes_command_line_transitions() {
+    let fa = three_families();
+    let d = case("hmmout", &[("f", fa.as_bytes())]);
+    assert!(run(&d, "-super5 f -m_is .06 -m_il .03 -is_is .7 -hmmout h -output a").status.success());
+    assert!(run(&d, "-super5 f -hmmin h -output b").status.success());
+    assert!(run(&d, "-super5 f -output c").status.success());
+    // Normalised: 0.06 / 1.14.
+    assert!(text(&d, "h").contains("T.M_IS\t0.052632"), "{}", text(&d, "h"));
+    assert_eq!(text(&d, "a"), text(&d, "b"));
+}
+
+#[test]
+fn sweep_uses_defaults_for_parameters_missing_from_the_grid() {
+    let r = ">a\nMKVLAAGIVWLLCG\n>b\nMKV-AAGIVW-LCG\n>c\nMRVLAAG-VWLLCG\n";
+    let d = case("sweep", &[("x", r.as_bytes()), ("l", b"x\n")]);
+    let fev = |grid: &str, opts: &str| {
+        let o = run(&d, &format!("-sweep l -refdir ./ -gridspec {grid} {opts} -fev o"));
+        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+        let text = text(&d, "o");
+        let q = |l: &str| l.split('\t').filter(|f| f.starts_with("score=")).collect::<String>();
+        text.lines().map(q).collect::<Vec<_>>()
+    };
+    let both = fev("gapopen,-6,-7,-6,2/center,0.5,0.5,0.6,2", "");
+    let only_gap = fev("gapopen,-6,-7,-6,2", "-center 0.5");
+    assert_eq!(only_gap[0], both[0]);
+    let only_center = fev("center,0.5,0.5,0.6,2", "-gapopen -6");
+    assert_eq!(only_center[0], both[0]);
+}
+
+#[test]
+fn kmer_counts_do_not_wrap() {
+    let seq = [b'A'; 261];
+    assert_eq!(muscle_rs::kmer_dist66_count_kmers(&seq).iter().max(), Some(&256));
+    assert_eq!(muscle_rs::kmer_dist33_count_kmers(&seq).iter().max(), Some(&259));
+}

@@ -41,7 +41,7 @@ Generate resampled ensemble from existing ensemble by sampling columns
 with replacement:
     muscle -resample ensemble.efa -output resampled.efa
 
-    -maxgapfract F
+    -max_gap_fract F
        Maximum fraction of gaps in a column (F=0..1, default 0.5).
 
     -minconf CC

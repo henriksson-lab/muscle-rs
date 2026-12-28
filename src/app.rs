@@ -1163,6 +1163,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
     set_hmmout_path(cli.hmmout.clone());
     set_hmm_cmd_line_update(cli.s_is, cli.s_il, cli.m_is, cli.m_il, cli.is_is, cli.il_il);
     set_randomchaintree_enabled(cli.randomchaintree);
+    set_input_order_enabled(cli.input_order);
     set_qscorer_bysequence(cli.bysequence);
     set_sequence_accs(cli.accs);
     set_ensemble_path_opts(cli.basename, cli.intsuffix);
@@ -3283,7 +3284,8 @@ pub fn main_with_args(raw_args: Vec<String>) {
         let _ = cmd_swsimple2();
         String::new()
     } else if cli.build_guide_tree.is_some() {
-        cmd_build_guide_tree()
+        // The upstream command is `#if 0`: it does nothing and exits 0.
+        die("-build_guide_tree is not implemented")
     } else if cli.test.is_some() {
         // C++ cmd_test is enumpaths.cpp (paths go to the log only).
         let _ = cmd_test_l117();
