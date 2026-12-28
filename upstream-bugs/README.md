@@ -478,8 +478,6 @@ clear.
   underflow as U22.
 - `GetProtDistPairFromMFA` (`protdistpair.cpp:46`) passes `Li` where `Lj` is
   meant. It has no callers.
-- `searchpd` / `uclustpd` treat the "no overlap" distance of −1 as
-  `<= MaxPD`, so it counts as a hit.
 - `TraceBackFlat` (`tracebackflat.cpp`) loops forever on an unexpected
   traceback byte. This can only be reached through an internal bug.
 
@@ -727,3 +725,90 @@ first.
   an upstream build with both races fixed whenever no random sampling
   happens (D190).
 
+### U180 — `-transaln` misaligns added sequences when their insert lengths differ
+- Input `inputs/transaln_add.fa`, reference `inputs/transaln_ref.afa`. Not
+  visible in upstream as is, because `-transaln` always dies first (U11).
+- Result with U11 out of the way: `f2`, identical to reference row `r2`,
+  gets its `C` in an insert column: `MKVLSAGIVWLLC-----ASTHDEFKNPQY`
+  against `MKVLSAGIVWLL-----CASTHDEFKNPQY`.
+- Cause: `TransAln::MakeTPath2` (`transaln.cpp`) appends the padding for
+  other sequences' longer inserts after the column character, while
+  `MakeMPath` puts the insert columns before it.
+- muscle-rs pads before the column.
+
+### U181 — Protein distance −1 ("no distance") counts as the closest distance
+- `GetProtDist` returns −1 if two rows share no aligned letters, or if the
+  estimate diverges. Callers compare or average it like a distance.
+- `muscle -uclustpd inputs/protdist_allx.fa -maxpd 0.5 -tsvout o.tsv`: the
+  all-`X` first sequence becomes a centroid that takes all six, mostly
+  unrelated, sequences. `-searchpd` lists such pairs as hits with distance
+  −1.
+- `muscle -upgma5_msa inputs/protdist_nooverlap.afa -output o.nwk`: joins two
+  fragments that do not overlap first, at distance 0, and writes a negative
+  branch length.
+- By reading, `-super6` also averages −1 into its cluster distances.
+- muscle-rs: not a hit; in distance matrices, farther than every known
+  distance (D201).
+
+### U182 — `-super7 -guidetreein` silently drops sequences missing from the tree
+- `muscle -super7 fa/BB11005 -guidetreein inputs/super7_13of14.nwk
+  -shrub_size 4 -output o.afa` writes 13 of the 14 sequences, exit 0.
+- Cause: `Super7::MapLabels` checks that each leaf has a sequence, not that
+  each sequence has a leaf.
+- muscle-rs dies with "Sequence not found in guide tree >label".
+
+### U183 — `-ref` with a different number of sequences than the ensemble
+- `muscle -addconfseq e.efa -ref inputs/ref_3of4.afa -output o` (also
+  `-colscore_efa`), where `e.efa` holds four sequences: ASan reports a
+  container-overflow; the plain build dies with an unrelated label message.
+- With `inputs/ref_5of4.afa`: bus error or segfault; ASan:
+  heap-buffer-overflow in `MSA::GetSeqName`.
+- Cause: `Ensemble::SortMSA` loops over the ensemble's sequence count, and
+  `CheckRefMSA` compares the reference's count with itself.
+- muscle-rs dies with "SortMSA, different nr seqs".
+
+### U184 — `-make_substmx -minpctid/-maxpctid` does not exclude anything
+- `muscle -make_substmx list.txt -minpctid 100 -maxpctid 100 -output o` on
+  `ref_alns/BB11005`, which has no such pair, writes the same matrix as
+  without the filter.
+- Cause: `AddRows` (`make_substmx.cpp`) calls `AddPair` for every column
+  before the identity check, and again for the pairs that pass it.
+- muscle-rs counts only the pairs in range, once, and dies if there are none.
+  Unfiltered matrices are unchanged; the logged counts are half as large.
+
+### U185 — `-spatter` explores only its first seed
+- Found by reading `sweeper.cpp`; upstream dies earlier (U24).
+- `SpatterIter` advances with `k %= K`, which never moves off 0;
+  `GetDistinctTopIndexes` keeps one candidate beyond the score-drop limit;
+  the minimum distance is tested with factor 0.9 but multiplied by 0.8, so
+  it can fall below its end value.
+- muscle-rs cycles through the seeds and applies both limits.
+
+### U186 — `-letterconf` / `-addletterconfseq` ignore `-max_gap_fract`
+- `muscle -letterconf e.efa -ref ref_alns/BB11001 -max_gap_fract 0 -output o`
+  gives the same output as `-max_gap_fract 1`.
+- Cause: `GetLetterConfsVec` takes the value but never sets
+  `QScorer::m_MaxGapFract`.
+- muscle-rs applies it. The default (1) gives upstream's output.
+
+### U187 — `-consseq` would write `A` for an all-wildcard column
+- Hidden by U13. `GetConsChar` starts with letter 0 as the best and never
+  replaces it when no letter was counted.
+- muscle-rs writes `X`, or `N` for nucleotides.
+
+### U188 — `-super7` aligns nucleotides with the amino acid alphabet
+- `muscle -super7 inputs/super7_nt.fa -guidetreein t.nwk -output o.afa`,
+  with `t.nwk` from `-align -guidetreeout`, differs from `-align` even though
+  all sequences fit in one shrub. Without `-guidetreein` it dies (U16).
+- Cause: `cmd_super7` computes `Nucleo`, ignores it and calls
+  `SetAlpha(ALPHA_Amino)`.
+- muscle-rs uses the detected alphabet, as `-super4/5/6` do.
+
+### U189 — Small reporting errors
+- `-uclustpd` "avg size" uses integer division (`UClustPD::LogStats`).
+- `-addconfseq` truncates the hundredths digit: 29 of 100 replicates is
+  written as `2`, `8` (`inputs/conf_29of100.efa`; `ConfToChar2`).
+- `-m3refine` logs `Path01` in place of `Path02` and `Path12`.
+- `PProg::AlignNewToPending` shows the wrong MSA name in its progress line:
+  it uses the position in the pending list as the MSA index.
+- All four are corrected in muscle-rs.

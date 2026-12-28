@@ -898,4 +898,25 @@ replicate upstream bugs; expensive checks go behind the opt-in
   in upstream's `-threads 1` order, giving upstream's `-threads 1` matrix
   at any thread count. Revisit if this step is ever parallelised: the
   random draws would have to be taken in pair order first.
-
+- **D200 (round 15). A private `rand()` stream.** Refinement draws from C
+  `rand()` (seed 1) in upstream. muscle-rs called the platform's `rand()`,
+  whose state is shared with a program using the library: the host's calls
+  changed our alignments, and ours its numbers. `CRand` now implements the
+  macOS, glibc, musl and Microsoft generators, so output still equals an
+  upstream binary built on the same platform. Other platforms get the glibc
+  stream, which may differ from their own `rand()`. *Revisit:* add their
+  generator if that matters.
+- **D201 (round 15). Unknown protein distances (U181).** −1 is never a hit
+  in `-searchpd` / `-uclustpd` / `-super6` clustering; averages skip it; and
+  in distance matrices for trees (`-upgma5_msa`, `-super6`) it becomes twice
+  the largest known distance (1 if none is known), so those pairs join last.
+  The factor two is arbitrary; any larger value gives the same join order
+  with complete linkage. `-protdists` still prints −1, meaning "none".
+- **D202 (round 15). Upstream bugs found in copied code are now fixed even
+  where upstream runs to completion** (U180-U189). This changes output from
+  upstream for `-make_substmx` with `-minpctid`, `-letterconf` with
+  `-max_gap_fract` below 1, `-super7` on nucleotides, `-addconfseq`
+  hundredths digits such as 0.29, and inputs with unknown protein distances.
+- **D203 (round 15). `main_with_args` needs a large stack for very deep
+  trees.** Only `main()` starts the 1 GiB thread (D10); this is documented
+  on the function rather than starting a thread inside a library call.

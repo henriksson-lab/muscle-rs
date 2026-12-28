@@ -204,5 +204,30 @@ if want U173; then
     echo "[U173] skipped (MUSCLE_OMP not set)"
   fi
 fi
+# U180, U185 and U187 are hidden behind U11, U24 and U13; see README.md.
+want U181 && { run U181 "$MUSCLE" -uclustpd "$HERE/inputs/protdist_allx.fa" -maxpd 0.5 -tsvout u181.tsv
+               tr '\t\n' '= ' < u181.tsv | sed 's/^/    /'; echo
+               run U181b "$MUSCLE" -upgma5_msa "$HERE/inputs/protdist_nooverlap.afa" -output u181.nwk
+               tr -d '\n' < u181.nwk | sed 's/^/    /'; echo; }
+want U182 && { run U182 "$MUSCLE" -super7 "$DATA/fa/BB11005" -guidetreein "$HERE/inputs/super7_13of14.nwk" -shrub_size 4 -output u182.afa
+               echo "    sequences in: $(grep -c '>' "$DATA/fa/BB11005"), out: $(grep -c '>' u182.afa)"; }
+want U183 && { "$MUSCLE" -align "$DATA/fa/BB11001" -stratified -output u183.efa >/dev/null 2>&1
+               for r in 3of4 5of4; do
+                 run U183_$r "$MUSCLE" -addconfseq u183.efa -ref "$HERE/inputs/ref_$r.afa" -output o.efa
+                 asan U183_$r "$MUSCLE_ASAN" -addconfseq u183.efa -ref "$HERE/inputs/ref_$r.afa" -output o.efa
+               done; }
+want U184 && { echo "$DATA/ref_alns/BB11005" > u184.txt
+               run U184 "$MUSCLE" -make_substmx u184.txt -output u184_all.mx
+               run U184b "$MUSCLE" -make_substmx u184.txt -minpctid 100 -maxpctid 100 -output u184_100.mx
+               cmp u184_all.mx u184_100.mx && echo "    same matrix with and without the filter"; }
+want U186 && { "$MUSCLE" -align "$DATA/fa/BB11001" -stratified -output u186.efa >/dev/null 2>&1
+               for g in 0 1; do run U186_$g "$MUSCLE" -letterconf u186.efa -ref "$DATA/ref_alns/BB11001" -max_gap_fract $g -output u186_$g; done
+               cmp u186_0 u186_1 && echo "    same output for -max_gap_fract 0 and 1"; }
+want U188 && { "$MUSCLE" -align "$HERE/inputs/super7_nt.fa" -output u188_t.afa -guidetreeout u188.nwk >/dev/null 2>&1
+               "$MUSCLE" -align "$HERE/inputs/super7_nt.fa" -output u188_align.afa >/dev/null 2>&1
+               run U188 "$MUSCLE" -super7 "$HERE/inputs/super7_nt.fa" -guidetreein u188.nwk -output u188.afa
+               cmp u188.afa u188_align.afa; }
+want U189 && { run U189 "$MUSCLE" -addconfseq "$HERE/inputs/conf_29of100.efa" -output u189.efa
+               sed -n '2,5p' u189.efa | tr '\n' ' ' | sed 's/^/    /'; echo; }
 echo
 echo "outputs kept in $T"
