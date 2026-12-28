@@ -39,3 +39,13 @@ fn input_order_holds_for_identical_sequences() {
         assert!(!String::from_utf8_lossy(&o.stderr).contains("not used"), "{cmd}");
     }
 }
+
+#[test]
+fn eacluster_early_stop_is_computed_in_double() {
+    // At -minea 0.3 upstream's `BestEA < MinEA - 0.3` is `0 < 1.2e-8`; in f32
+    // it was `0 < 0`. Upstream finds 25 clusters.
+    let d = case("minea", &[]);
+    let fa = format!("{}/tests/data/eacluster_minea03.fa", env!("CARGO_MANIFEST_DIR"));
+    assert!(run(&d, &format!("-eacluster {fa} -minea 0.3 -output c@.afa -threads 1")).status.success());
+    assert_eq!(std::fs::read_dir(&d).unwrap().count(), 25);
+}

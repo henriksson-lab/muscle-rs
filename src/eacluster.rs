@@ -146,14 +146,14 @@ where
             best_centroid_index = centroid_index;
         }
         if *best_ea >= min_ea {
-            if *best_ea > 0.9 {
+            if f64::from(*best_ea) > 0.9 {
                 done = true;
             }
-            if *best_ea - ea > 0.3 {
+            if f64::from(*best_ea - ea) > 0.3 {
                 done = true;
             }
         }
-        if *best_ea < min_ea - 0.3 && top_index > 20 {
+        if f64::from(*best_ea) < f64::from(min_ea) - 0.3 && top_index > 20 {
             done = true;
         }
     }
@@ -230,14 +230,14 @@ where
             best_centroid_index = centroid_index;
         }
         if *best_ea >= min_ea {
-            if *best_ea > 0.9 {
+            if f64::from(*best_ea) > 0.9 {
                 done = true;
             }
-            if *best_ea - ea > 0.3 {
+            if f64::from(*best_ea - ea) > 0.3 {
                 done = true;
             }
         }
-        if *best_ea < min_ea - 0.3 && top_index > 20 {
+        if f64::from(*best_ea) < f64::from(min_ea) - 0.3 && top_index > 20 {
             done = true;
         }
     }

@@ -11446,16 +11446,17 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
     );
     assert_eq!(ees, vec![0.125, 10.0, 1234.0]);
     assert_eq!(order, vec![2, 1, 0]);
+    // The threads make these calls in any order.
+    let mut eesort_calls = eesort_calls.into_inner().unwrap();
+    eesort_calls.sort();
     assert_eq!(
-        *eesort_calls
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner),
+        eesort_calls,
         vec![
             ("q1".to_string(), "db_a".to_string()),
-            ("q2".to_string(), "db_a".to_string()),
             ("q1".to_string(), "db_b".to_string()),
-            ("q2".to_string(), "db_b".to_string()),
             ("q1".to_string(), "db_c".to_string()),
+            ("q2".to_string(), "db_a".to_string()),
+            ("q2".to_string(), "db_b".to_string()),
             ("q2".to_string(), "db_c".to_string()),
         ]
     );

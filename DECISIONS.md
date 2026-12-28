@@ -976,3 +976,6 @@ replicate upstream bugs; expensive checks go behind the opt-in
 - **D221 (round 17). `-uclustpd`, `-uclustpd2` and `-super6` compute the
   distances of one search in parallel** when the sequences are long enough to
   pay for the threads. Ties go to the first centroid, as with one thread.
+- **D222 (round 18). `%g` follows the C standard.** The macOS C library prints
+  an exact tie such as 1005 with `%.3g` as `1.00e+03`; muscle-rs prints
+  `1e+03`, as glibc does. Seen only in progress and log text.
