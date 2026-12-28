@@ -201,6 +201,16 @@ pub fn multi_sequence_guess_is_nucleo(ms: &MultiSequence) -> bool {
     nucleo_count * 100 > 75 * letter_count
 }
 
+/// Dies like `-muscle3` (`M3AlnParams::SetFromCmdLine`) if `ms` is nucleotide:
+/// the muscle3 parameters are for amino acids. Upstream passes a constant
+/// `false` in several commands and scores nucleotides as amino acids.
+#[track_caller]
+pub fn die_if_nucleo(ms: &MultiSequence) {
+    if multi_sequence_is_mostly_nucleo(ms) {
+        myassertfail("!IsNucleo", "m3alnparams.cpp", 141);
+    }
+}
+
 /// True if more than 75% of all letters are nucleotides. Unlike
 /// `multi_sequence_guess_is_nucleo` this draws no random numbers.
 pub fn multi_sequence_is_mostly_nucleo(ms: &MultiSequence) -> bool {

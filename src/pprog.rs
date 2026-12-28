@@ -59,7 +59,7 @@ pub fn read_byte_lines_from_file(file_name: &str) -> Vec<Vec<u8>> {
     if file_name.is_empty() {
         die("Missing input file name");
     }
-    let bytes = std::fs::read(file_name)
+    let bytes = std::fs::read(os_path(file_name))
         .unwrap_or_else(|e| die(&format!("Cannot open {file_name}, {}", errno_msg(&e))));
     let mut lines = Vec::new();
     let mut line: Vec<u8> = Vec::new();
@@ -86,7 +86,7 @@ pub fn read_text_file_or_die(file_name: &str) -> String {
     if file_name.is_empty() {
         die("Missing input file name");
     }
-    let bytes = std::fs::read(file_name)
+    let bytes = std::fs::read(os_path(file_name))
         .unwrap_or_else(|e| die(&format!("Cannot open {file_name}, {}", errno_msg(&e))));
     bytes_to_text(&bytes).into_owned()
 }

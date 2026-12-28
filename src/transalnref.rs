@@ -59,7 +59,20 @@ where
     // path. Upstream keeps the gaps there and asserts NF + NI == FreshL.
     seqs_to_add.seqs[0].char_vec = a_str.chars().collect();
 
-    let pi = viterbi_fast_mem(r_str.as_bytes(), lr, a_str.as_bytes(), la);
+    // BLOSUM62 has no letter U: align RNA as DNA (U198).
+    let nucleo = {
+        let mut pair = seqs_to_add.clone();
+        pair.seqs.push(row_r.clone());
+        multi_sequence_is_mostly_nucleo(&pair)
+    };
+    let scored = |s: &str| {
+        if nucleo {
+            s.replace('U', "T").replace('u', "t")
+        } else {
+            s.to_string()
+        }
+    };
+    let pi = viterbi_fast_mem(scored(&r_str).as_bytes(), lr, scored(&a_str).as_bytes(), la);
     let path_str = pi.path;
     let pair_col_count = path_str.len() as uint;
     let mut pos_r = 0usize;

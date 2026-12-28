@@ -14828,10 +14828,10 @@ fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
     std::fs::create_dir_all(&fa_dir).unwrap();
     let names_file = bench_dir.join("names.txt");
     std::fs::write(&names_file, b"one.fa\ntwo.fa\n").unwrap();
-    std::fs::write(ref_dir.join("one.fa"), b">a\nA-C\n>b\nATC\n").unwrap();
-    std::fs::write(ref_dir.join("two.fa"), b">c\nGG-\n").unwrap();
-    std::fs::write(fa_dir.join("one.fa"), b">a\nA-C\n>b\nATC\n").unwrap();
-    std::fs::write(fa_dir.join("two.fa"), b">c\nGG-\n").unwrap();
+    std::fs::write(ref_dir.join("one.fa"), b">a\nA-C\n>b\nMWC\n").unwrap();
+    std::fs::write(ref_dir.join("two.fa"), b">c\nGG-\n>d\nWK-\n").unwrap();
+    std::fs::write(fa_dir.join("one.fa"), b">a\nA-C\n>b\nMWC\n").unwrap();
+    std::fs::write(fa_dir.join("two.fa"), b">c\nGG-\n>d\nWK-\n").unwrap();
 
     let mut loaded_bench = Bench::default();
     let mut ref_dir_s = ref_dir.to_str().unwrap().to_string();
@@ -14963,7 +14963,7 @@ fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
     std::fs::create_dir_all(&batch_out).unwrap();
     let batch_list = batch_root.join("batch.txt");
     std::fs::write(&batch_list, b"case1.fa\ncase2.fa\n").unwrap();
-    std::fs::write(batch_in.join("case1.fa"), b">s1\nA-C\n>s2\nAG-\n").unwrap();
+    std::fs::write(batch_in.join("case1.fa"), b">s1\nA-C\n>s2\nMW-\n").unwrap();
     std::fs::write(batch_in.join("case2.fa"), b">t1\n-PQ\n>t2\nR-S\n").unwrap();
 
     let saved_argv_for_batch = G_ARGV
@@ -15025,7 +15025,7 @@ fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
     assert_eq!(
         batch_calls,
         vec![
-            ("avg".to_string(), "AC".to_string(), "AG".to_string()),
+            ("avg".to_string(), "AC".to_string(), "MW".to_string()),
             ("avg".to_string(), "PQ".to_string(), "RS".to_string()),
         ]
     );
@@ -15047,7 +15047,7 @@ fn cmp_msa_colors_and_pfam_line_parser_match_cpp_logic() {
     assert_eq!(batch_outputs.len(), 2);
     assert_eq!(
         std::fs::read_to_string(batch_out.join("case1.fa")).unwrap(),
-        ">s1\nAC\n>s2\nAG\n"
+        ">s1\nAC\n>s2\nMW\n"
     );
     assert_eq!(
         std::fs::read_to_string(batch_out.join("case2.fa")).unwrap(),
@@ -15983,7 +15983,7 @@ fn sweep_specs_and_gap_stripping_match_cpp_logic() {
     let sweep_names = sweep_root.join("names.txt");
     let sweep_fev = sweep_root.join("sweep.fev");
     std::fs::write(&sweep_names, b"case.fa\n").unwrap();
-    std::fs::write(sweep_ref_dir.join("case.fa"), b">s1\nA-C\n>s2\nAG-\n").unwrap();
+    std::fs::write(sweep_ref_dir.join("case.fa"), b">s1\nA-C\n>s2\nMW-\n").unwrap();
     let mut sweep_calls = Vec::new();
     let mut saw_streamed_sweep_fev = false;
     let (sweep_s, sweep_bench, sweep_log, sweep_fev_text) = cmd_sweep(
@@ -16043,7 +16043,7 @@ fn sweep_specs_and_gap_stripping_match_cpp_logic() {
     let spatter_output1 = spatter_root.join("warmup.fev");
     let spatter_fev = spatter_root.join("spatter.fev");
     std::fs::write(&spatter_names, b"case.fa\n").unwrap();
-    std::fs::write(spatter_ref_dir.join("case.fa"), b">s1\nA-C\n>s2\nAG-\n").unwrap();
+    std::fs::write(spatter_ref_dir.join("case.fa"), b">s1\nA-C\n>s2\nMW-\n").unwrap();
     reset_rand(1);
     let mut spatter_calls = 0;
     let mut saw_streamed_spatter_output1 = false;

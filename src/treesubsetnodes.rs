@@ -8,7 +8,7 @@ pub fn ints_from_file(file_name: &str) -> (Vec<uint>, Vec<String>) {
     if file_name.is_empty() {
         die("Missing input file name");
     }
-    let bytes = std::fs::read(file_name)
+    let bytes = std::fs::read(os_path(file_name))
         .unwrap_or_else(|e| die(&format!("Cannot open {}, {}", file_name, errno_msg(&e))));
     // C++ ReadLineStdioFile(string): split on '\n', drop every '\r'.
     let bytes: Vec<u8> = bytes.into_iter().filter(|&b| b != b'\r').collect();

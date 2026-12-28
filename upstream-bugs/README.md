@@ -885,7 +885,8 @@ first.
 - `muscle -uclustpd rna.fa -maxpd 1 -tsvout o.tsv` puts identical poly-U
   sequences at distance −1; the same file with `T` gives 0. `-searchpd`,
   `-protdists`, `-super6`, `-swdistmx` and `-upgma5_msa` are affected too,
-  and so would the guide tree of `-super7` be (hidden by U16).
+  and so would the guide tree of `-super7` (hidden by U16) and the
+  alignment of `-transalnref` (U36) be.
 - Cause: `GetProtDist` and the BLOSUM62 alignment before it read nucleotides
   as the amino acids A, C, G and T, and have no letter `U`.
 - muscle-rs computes these distances from a copy with `T` for `U` when the
@@ -941,6 +942,9 @@ first.
 - Hidden by U24 and U56. Neither command checks the alphabet: with those two
   fixed, nucleotide input succeeds, whereas `-muscle3 nt.fa` dies with
   `!IsNucleo`. muscle-rs dies with the same message in all three.
+- `-m3refine`, `-profprof3`, `-bench`, `-batch`, `-sweep` and `-spatter` pass
+  a constant `false` as `IsNucleo` (e.g. `m3refine.cpp:156`) with the same
+  result; `muscle -m3refine nt.afa -output o.afa` shows it in stock upstream.
 
 ### U208 — `-profseq` reads an empty weight vector
 - Hidden by U55. `ProfSeq` never fills `MPCFlat::m_Weights`, which `BuildPost`

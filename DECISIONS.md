@@ -940,8 +940,9 @@ replicate upstream bugs; expensive checks go behind the opt-in
   random positions that hits a gap moves on to the next letter of that row, so
   the random draws, and all results on ungapped input, are unchanged.
 - **D212 (round 16). `-transaln` aligns each new sequence to every reference
-  row** and uses the one with the highest expected accuracy (U204); the first
-  one wins a tie. This costs one pair alignment per new sequence and row.
+  row** and uses the one with the most letters expected to be aligned
+  correctly, i.e. expected accuracy times the shorter length (U204); the first
+  one wins a tie. Accuracy alone would pick short fragments (round 17). This costs one pair alignment per new sequence and row.
   *Revisit:* preselect rows by k-mers for large references.
 - **D213 (round 16). `-eesort` ranks by the best query** (U206). Same result as
   upstream for one query.
@@ -957,3 +958,8 @@ replicate upstream bugs; expensive checks go behind the opt-in
 - **D216 (round 16). Files that are opened twice may not be pipes.** EFA input
   and the reference of `-letterconf` die with "is a pipe, a regular file is
   needed" (U213).
+- **D217 (round 17). The muscle3 tools refuse nucleotides** (U207): also
+  `-m3refine`, `-profprof3`, `-bench`, `-batch`, `-sweep` and `-spatter`, where
+  upstream passes a constant `IsNucleo = false` to the check in `-muscle3`.
+- **D218 (round 17). Command-line arguments and file names may be any bytes**
+  on Unix, like labels (D7).

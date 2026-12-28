@@ -57,7 +57,7 @@ pub fn tree_to_text_file(t: &Tree, file_name: &str) {
         text_file_write_output(file_name, &file.data);
         return;
     }
-    if let Err(e) = std::fs::write(file_name, text_to_bytes(&file.data)) {
+    if let Err(e) = std::fs::write(os_path(file_name), text_to_bytes(&file.data)) {
         die(&format!(
             "Cannot open '{}' errno={}\n",
             file_name,

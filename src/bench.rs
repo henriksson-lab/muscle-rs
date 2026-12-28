@@ -78,6 +78,7 @@ pub fn bench_load_q2(b: &mut Bench, file_name: &str, fa_dir: &str, ref_dir: &str
         let input_file_name = format!("{fa_dir}{ref_name}");
         let mut ms = MultiSequence::default();
         multi_sequence_load_mfa_l8(&mut ms, &input_file_name, true);
+        die_if_nucleo(&ms);
         b.inputs.push(ms);
     }
 }
@@ -104,6 +105,7 @@ pub fn bench_load(b: &mut Bench, file_name: &str, ref_dir: &str) {
 
         let mut ms = MultiSequence::default();
         multi_sequence_load_mfa_l8(&mut ms, &ref_file_name, true);
+        die_if_nucleo(&ms);
         b.inputs.push(ms);
     }
 }

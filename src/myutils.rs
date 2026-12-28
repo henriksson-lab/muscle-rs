@@ -278,7 +278,7 @@ pub fn get_elapsed_secs() -> uint {
 /// Returns true if `file_name` refers to an existing filesystem entry.
 #[track_caller]
 pub fn stdio_file_exists(file_name: &str) -> bool {
-    std::fs::metadata(file_name).is_ok()
+    std::fs::metadata(os_path(file_name)).is_ok()
 }
 
 /// C++ `GetPct(x, y)`: 100*x/y, 0 when y == 0.
@@ -385,11 +385,11 @@ pub fn read_dir_l261(dir_name: &str) -> Vec<String> {
     }
 
     let mut names = vec![".".to_string(), "..".to_string()];
-    let entries = std::fs::read_dir(dir_name)
+    let entries = std::fs::read_dir(os_path(dir_name))
         .unwrap_or_else(|_| die(&format!("Directory not found '{}'", dir_name)));
     for entry in entries {
         let entry = entry.expect("failed to read directory entry");
-        names.push(entry.file_name().to_string_lossy().to_string());
+        names.push(os_str_to_text(&entry.file_name()));
     }
 
     let mut file_names = Vec::new();
@@ -409,11 +409,11 @@ pub fn read_dir_l291(dir_name: &str) -> Vec<String> {
     let mut file_names = Vec::new();
     file_names.push(".".to_string());
     file_names.push("..".to_string());
-    let entries = std::fs::read_dir(dir_name)
+    let entries = std::fs::read_dir(os_path(dir_name))
         .unwrap_or_else(|_| die(&format!("Directory not found '{}'", dir_name)));
     for entry in entries {
         let entry = entry.expect("failed to read directory entry");
-        file_names.push(entry.file_name().to_string_lossy().to_string());
+        file_names.push(os_str_to_text(&entry.file_name()));
     }
     file_names.sort();
     file_names
@@ -604,6 +604,25 @@ pub fn bytes_to_text(bytes: &[u8]) -> std::borrow::Cow<'_, str> {
     text.into()
 }
 
+/// A command-line argument or file name as text, see `bytes_to_text`.
+pub fn os_str_to_text(s: &std::ffi::OsStr) -> String {
+    #[cfg(unix)]
+    return bytes_to_text(std::os::unix::ffi::OsStrExt::as_bytes(s)).into_owned();
+    #[cfg(not(unix))]
+    s.to_string_lossy().into_owned()
+}
+
+/// The path for a file name held as text, the reverse of `os_str_to_text`.
+pub fn os_path<P: AsRef<std::path::Path> + ?Sized>(name: &P) -> std::path::PathBuf {
+    let path = name.as_ref();
+    #[cfg(unix)]
+    if let Some(s) = path.to_str() {
+        let bytes = text_to_bytes(s.as_bytes()).into_owned();
+        return <std::ffi::OsString as std::os::unix::ffi::OsStringExt>::from_vec(bytes).into();
+    }
+    path.to_path_buf()
+}
+
 fn is_raw_byte_char(c: char) -> bool {
     u32::from(c) >= RAW_BYTE_BASE + 0x80
 }
@@ -642,7 +661,7 @@ pub fn write_output_file<P: AsRef<std::path::Path>, C: AsRef<[u8]>>(file_name: P
     if path.as_os_str().is_empty() {
         return;
     }
-    if let Err(e) = std::fs::write(path, text_to_bytes(contents.as_ref())) {
+    if let Err(e) = std::fs::write(os_path(path), text_to_bytes(contents.as_ref())) {
         die(&format!(
             "Cannot create {}, {}",
             path.display(),
@@ -657,7 +676,7 @@ pub fn open_stdio_file(file_name: &str) -> std::fs::File {
     if file_name.is_empty() {
         die("Missing input file name");
     }
-    let f = std::fs::File::open(file_name)
+    let f = std::fs::File::open(os_path(file_name))
         .unwrap_or_else(|e| die(&format!("Cannot open {file_name}, {}", errno_msg(&e))));
     FILE_TO_FILE_NAME
         .lock()
@@ -677,7 +696,7 @@ pub fn create_stdio_file(file_name: &str) -> Option<std::fs::File> {
         .write(true)
         .create(true)
         .truncate(true)
-        .open(file_name)
+        .open(os_path(file_name))
         .unwrap_or_else(|e| die(&format!("Cannot create {file_name}, {}", errno_msg(&e))));
     FILE_TO_FILE_NAME
         .lock()
@@ -807,7 +826,7 @@ pub fn read_whole_file(file_name: &str) -> Vec<byte> {
 #[track_caller]
 pub fn die_if_pipe(file_name: &str) {
     #[cfg(unix)]
-    if std::fs::metadata(file_name)
+    if std::fs::metadata(os_path(file_name))
         .is_ok_and(|m| std::os::unix::fs::FileTypeExt::is_fifo(&m.file_type()))
     {
         die(&format!("{file_name} is a pipe, a regular file is needed"));
@@ -851,7 +870,7 @@ pub fn read_all_stdio_file64_l476(f: &mut std::fs::File) -> Vec<byte> {
 /// Opens `file_name`, truncates the probed size to 32 bits, and reads that many bytes.
 #[track_caller]
 pub fn read_all_stdio_file32(file_name: &str) -> Vec<byte> {
-    let mut f = std::fs::File::open(file_name)
+    let mut f = std::fs::File::open(os_path(file_name))
         .unwrap_or_else(|_| die(&format!("ReadAllStdioFile:Cannot open {file_name}")));
     let file_size = std::io::Seek::seek(&mut f, std::io::SeekFrom::End(0))
         .unwrap_or_else(|_| die(&format!("ReadAllStdioFile:Error seeking {file_name}")))
@@ -1165,7 +1184,7 @@ pub fn set_log_file_name(file_name: &str) {
         return;
     }
     // die() logs, so the log mutex must not be held here.
-    let file = std::fs::File::create(file_name)
+    let file = std::fs::File::create(os_path(file_name))
         .unwrap_or_else(|e| die(&format!("Cannot create {file_name}, {}", errno_msg(&e))));
     *G_LOG_FILE
         .lock()
@@ -1728,12 +1747,12 @@ pub fn mylistdir_l1096(dir_name: &str) -> Vec<String> {
     file_names.push(".".to_string());
     file_names.push("..".to_string());
 
-    let Ok(entries) = std::fs::read_dir(dir_name) else {
+    let Ok(entries) = std::fs::read_dir(os_path(dir_name)) else {
         return Vec::new();
     };
     for entry in entries {
         let entry = entry.expect("failed to read directory entry");
-        let file_name = entry.file_name().to_string_lossy().to_string();
+        let file_name = os_str_to_text(&entry.file_name());
         file_names.push(file_name);
     }
 
@@ -1746,11 +1765,11 @@ pub fn mylistdir_l1122(dir_name: &str) -> Vec<String> {
     let mut file_names = Vec::new();
     file_names.push(".".to_string());
     file_names.push("..".to_string());
-    let entries = std::fs::read_dir(dir_name)
+    let entries = std::fs::read_dir(os_path(dir_name))
         .unwrap_or_else(|_| die(&format!("Directory not found: {dir_name}")));
     for entry in entries {
         let entry = entry.expect("failed to read directory entry");
-        file_names.push(entry.file_name().to_string_lossy().to_string());
+        file_names.push(os_str_to_text(&entry.file_name()));
     }
     file_names
 }
@@ -1787,7 +1806,7 @@ pub fn c_truncate_bytes(s: &str, max_bytes: usize) -> String {
 /// C printf `%{width}.{precision}s`: at most `precision` bytes of `s`,
 /// right-aligned to `width` bytes (padding counts bytes, as C does).
 pub fn c_fmt_s(s: &str, width: usize, precision: usize) -> String {
-    let n = s.len().min(precision);
+    let n = text_to_bytes(s.as_bytes()).len().min(precision);
     let mut out = " ".repeat(width.saturating_sub(n));
     out.push_str(&c_truncate_bytes(s, precision));
     out
@@ -3315,7 +3334,7 @@ pub fn get_args_from_file(file_name: &str) -> Vec<String> {
     if file_name.is_empty() {
         die("Missing input file name");
     }
-    let bytes = std::fs::read(file_name)
+    let bytes = std::fs::read(os_path(file_name))
         .unwrap_or_else(|e| die(&format!("Cannot open {file_name}, {}", errno_msg(&e))));
     // C++ ReadLineStdioFile drops every '\r'.
     let text = bytes_to_text(&bytes).replace('\r', "");

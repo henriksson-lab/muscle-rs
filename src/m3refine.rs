@@ -172,6 +172,7 @@ where
     if !multi_sequence_is_aligned(&msa) {
         myassertfail("MSA.IsAligned()", "m3refine.cpp", 131);
     }
+    die_if_nucleo(&msa);
     let seq_count = msa.seqs.len() as uint;
 
     let mut labels = Vec::new();

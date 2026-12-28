@@ -134,7 +134,7 @@ pub fn write_letter_conf_html(file_name: &str, ref_msa: &MultiSequence, conf_aln
                 ref_label
             ));
         }
-        max_label_length = max_label_length.max(label.len());
+        max_label_length = max_label_length.max(text_to_bytes(label.as_bytes()).len());
         labels.push(label);
     }
 
@@ -147,7 +147,7 @@ pub fn write_letter_conf_html(file_name: &str, ref_msa: &MultiSequence, conf_aln
         for seq_index in 0..seq_count {
             let label = &labels[seq_index];
             out.push_str("<span class=\"StyleL\">");
-            for _k in label.len()..max_label_length {
+            for _k in text_to_bytes(label.as_bytes()).len()..max_label_length {
                 out.push_str("&nbsp;");
             }
             out.push_str(label);

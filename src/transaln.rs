@@ -807,8 +807,10 @@ where
     let mut pw_paths = Vec::new();
     let mut fresh_index_to_msa_index = Vec::new();
     for input_seq_index in 0..input_seq_count {
-        // Use the most similar reference row (the first, for a tie). Upstream
-        // takes row `input_seq_index % ref_seq_count`, whatever it is.
+        // Use the reference row with the most letters expected to be aligned
+        // correctly (the first, for a tie). The accuracy `ea` is per letter of
+        // the shorter sequence, so on its own it would favour a short fragment.
+        // Upstream takes row `input_seq_index % ref_seq_count`, whatever it is.
         let _ = progress_step(input_seq_index, input_seq_count, "Aligning to reference");
         let mut best = (f32::NEG_INFINITY, 0, String::new());
         for ref_seq_index in 0..ref_seq_count {
@@ -818,8 +820,11 @@ where
                 &ref_key(ref_seq_index),
                 &mut pw_path,
             );
-            if ea > best.0 || ref_seq_index == 0 {
-                best = (ea, ref_seq_index, pw_path);
+            let input_len = sequence_letter_count(&input_seqs.seqs[input_seq_index as usize]);
+            let ref_len = sequence_letter_count(&ref_msa.seqs[ref_seq_index as usize]);
+            let correct = ea * input_len.min(ref_len) as f32;
+            if correct > best.0 || ref_seq_index == 0 {
+                best = (correct, ref_seq_index, pw_path);
             }
         }
         fresh_index_to_msa_index.push(best.1);
@@ -848,4 +853,11 @@ where
     // C++ writes with MultiSequence::WriteMFA (SeqToFasta, 80 columns).
     multi_sequence_write_mfa(&extended_msa, output_file_name);
     (ta, extended_msa)
+}
+
+fn sequence_letter_count(seq: &Sequence) -> usize {
+    seq.char_vec
+        .iter()
+        .filter(|&&c| c != '-' && c != '.')
+        .count()
 }

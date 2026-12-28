@@ -38,6 +38,8 @@ where
     let mut msa2 = MultiSequence::default();
     multi_sequence_load_mfa_l8(&mut msa1, input_file_name, false);
     multi_sequence_load_mfa_l8(&mut msa2, input_file_name2, false);
+    die_if_nucleo(&msa1);
+    die_if_nucleo(&msa2);
     // Upstream crashes on an empty file.
     if msa1.seqs.is_empty() {
         die(&format!("No sequences in {input_file_name}"));

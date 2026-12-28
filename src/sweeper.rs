@@ -271,7 +271,7 @@ pub fn sweeper_run1(s: &mut Sweeper, param_values: &[f32], q: f64, tc: f64) -> S
             |e: std::io::Error| -> ! { die(&format!("Cannot write {name}, {}", errno_msg(&e))) };
         let mut file = std::fs::OpenOptions::new()
             .append(true)
-            .open(name)
+            .open(os_path(name))
             .unwrap_or_else(|e| write_err(e));
         file.write_all(&text_to_bytes(fev.as_bytes()))
             .unwrap_or_else(|e| write_err(e));

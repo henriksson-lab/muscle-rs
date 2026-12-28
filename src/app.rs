@@ -999,7 +999,7 @@ pub fn main() {
     crate::myutils::install_cli_panic_hook();
     // `std::env::args()` panics on non-UTF-8 arguments; C++ accepts any bytes.
     let raw_args: Vec<String> = std::env::args_os()
-        .map(|a| a.to_string_lossy().into_owned())
+        .map(|a| os_str_to_text(&a))
         .collect();
     // Tree walks (e.g. Newick output) recurse once per nesting level, like
     // C++; run on a large stack so deep caterpillar trees do not overflow

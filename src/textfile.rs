@@ -73,7 +73,7 @@ pub fn text_file_read_input(file_name: &str) -> std::io::Result<Vec<u8>> {
         std::io::Read::read_to_end(&mut std::io::stdin(), &mut data)?;
         Ok(data)
     } else {
-        std::fs::read(file_name)
+        std::fs::read(os_path(file_name))
     }
 }
 

@@ -46,9 +46,7 @@ fn cmd_m3select_quiet(
     die_on_empty_seq(&input_seqs);
     // As -muscle3 (M3AlnParams::SetFromCmdLine): these parameters are for
     // amino acids. Upstream scores nucleotides as amino acids here.
-    if multi_sequence_is_mostly_nucleo(&input_seqs) {
-        myassertfail("!IsNucleo", "m3alnparams.cpp", 141);
-    }
+    die_if_nucleo(&input_seqs);
     set_global_input_ms(&input_seqs);
 
     let mut master_ap = M3AlnParams {
