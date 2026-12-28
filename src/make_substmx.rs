@@ -26,8 +26,12 @@ pub static MAKE_SUBST_MX_STATE: std::sync::Mutex<MakeSubstMxState> =
         max_pct_id: 100,
     });
 
+/// Rows are shared: a copy per pair took gigabytes for a few MB of input.
 pub static MAKE_SUBST_MX_LABEL_PAIR_TO_ROWS: std::sync::Mutex<
-    std::collections::BTreeMap<(String, String), (String, String)>,
+    std::collections::BTreeMap<
+        (String, String),
+        (std::sync::Arc<str>, std::sync::Arc<str>),
+    >,
 > = std::sync::Mutex::new(std::collections::BTreeMap::new());
 
 /// Return a copy of `row_in` containing only uppercase letters and gap characters.
@@ -198,12 +202,15 @@ pub fn cmd_make_substmx(
             myassertfail("IsAligned()", "multisequence.cpp", 144);
         }
         let col_count = multi_sequence_get_col_count(&msa) as usize;
+        let rows: Vec<std::sync::Arc<str>> = (0..seq_count)
+            .map(|i| delete_not_upper(&msa_get_row_str(&msa, i as uint)).into())
+            .collect();
         for i in 0..seq_count {
             let label_i = msa.seqs[i].label.clone();
-            let row_i = delete_not_upper(&msa_get_row_str(&msa, i as uint));
+            let row_i = rows[i].clone();
             for j in 0..i {
                 let label_j = msa.seqs[j].label.clone();
-                let row_j = delete_not_upper(&msa_get_row_str(&msa, j as uint));
+                let row_j = rows[j].clone();
                 if row_i.len() != row_j.len() {
                     myassertfail("SIZE(Rowi) == SIZE(Rowj)", "make_substmx.cpp", 122);
                 }

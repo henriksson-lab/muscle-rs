@@ -7837,7 +7837,7 @@ fn sequence_mapping_and_msa_format_helpers_match_cpp_logic() {
             label_pair_to_rows
                 .get(&("s1".to_string(), "s2".to_string()))
                 .unwrap(),
-            &(AMINO_ALPHA.to_string(), AMINO_ALPHA.to_string())
+            &(AMINO_ALPHA.into(), AMINO_ALPHA.into())
         );
     }
     let subst_text = std::fs::read_to_string(&subst_out).unwrap();
