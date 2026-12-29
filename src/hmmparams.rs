@@ -105,23 +105,6 @@ pub fn hmm_params_get_probs(params: &HMMParams) -> HMMParams {
     probs
 }
 
-/// Literal compatibility helper for C++ `HMMParams::GetProbs`.
-///
-/// The original logged-input branch calls `ProbsToScores(*this, Probs)`, so it
-/// validates the logged source as probabilities and aborts before producing
-/// output. Keep this separate from `hmm_params_get_probs`, which preserves the
-/// usable Rust score-to-probability conversion expected by callers.
-#[track_caller]
-pub fn hmm_params_get_probs_cpp_literal(params: &HMMParams) -> HMMParams {
-    let probs = if params.logs {
-        hmm_params_probs_to_scores(params)
-    } else {
-        params.clone()
-    };
-    hmm_params_assert_probs_valid(&probs);
-    probs
-}
-
 /// Converts `params` to either probability or score representation.
 ///
 /// C++ `HMMParams::FromParams(..., false)` calls `GetProbs` instead of
@@ -133,17 +116,6 @@ pub fn hmm_params_from_params(params: &HMMParams, as_probs: bool) -> HMMParams {
     } else {
         hmm_params_get_scores(params)
     }
-}
-
-/// Literal compatibility helper for C++ `HMMParams::FromParams`.
-///
-/// Both C++ branches call `Params.GetProbs(...)`; the `as_probs == false`
-/// branch therefore still returns probability-shaped data for probability
-/// input, and inherits the logged-input assert behavior above.
-#[track_caller]
-pub fn hmm_params_from_params_cpp_literal(params: &HMMParams, as_probs: bool) -> HMMParams {
-    let _ = as_probs;
-    hmm_params_get_probs_cpp_literal(params)
 }
 
 /// Returns `params` as log scores, converting from probabilities if needed.

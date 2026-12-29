@@ -1387,14 +1387,6 @@ pub fn html_text(text: &str) -> String {
         .replace('>', "&gt;")
 }
 
-/// C++-literal `Die_` process helper for entrypoint/subprocess parity.
-#[track_caller]
-pub fn die_cpp_literal(msg: &str) -> ! {
-    let text = log_fatal_context(msg);
-    eprintln_ignore_errors(&text);
-    std::process::exit(1);
-}
-
 /// Logs `msg` as a warning and returns the formatted string.
 #[track_caller]
 pub fn warning(msg: &str) -> String {
@@ -3323,13 +3315,6 @@ pub fn cmd_line_err(msg: &str) -> ! {
 #[track_caller]
 pub fn cmd_line_err_text(msg: &str) -> String {
     format!("\n\nInvalid command line\n{msg}\n\n")
-}
-
-/// C++-literal command-line error process exit.
-#[track_caller]
-pub fn cmd_line_err_cpp_literal(msg: &str) -> ! {
-    eprint_ignore_errors(&cmd_line_err_text(msg));
-    std::process::exit(1);
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -248,16 +248,13 @@ pub fn mpc_flat_init_dist_mx(mpc: &mut MPCFlat) {
 
 /// Run the configured number of consistency iterations over all pairs.
 #[track_caller]
-pub fn mpc_flat_consistency<FConsPair>(mpc: &mut MPCFlat, mut cons_pair: FConsPair)
-where
-    FConsPair: FnMut(&mut MPCFlat, uint),
-{
+pub fn mpc_flat_consistency(mpc: &mut MPCFlat) {
     let seq_count = mpc_flat_get_seq_count(mpc);
     if seq_count < 3 {
         return;
     }
     for iter in 0..mpc.consistency_iter_count {
-        mpc_flat_cons_iter(mpc, iter, |mpc, pair_index| cons_pair(mpc, pair_index));
+        mpc_flat_cons_iter(mpc, iter);
     }
 }
 

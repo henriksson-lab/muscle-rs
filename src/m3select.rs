@@ -169,33 +169,7 @@ fn m3select_run_replicate(
     ap.kmer_dist = "66".to_string();
 
     let mut m3 = Muscle3::default();
-    let final_msa = muscle3_run(
-        &mut m3,
-        &ap,
-        input_seqs,
-        |u, linkage, tree| upgma5_run_l75(u, linkage, tree),
-        |pp, input, weights, tree| {
-            p_prog3_run(
-                pp,
-                input,
-                weights,
-                tree,
-                |cm, prof_a, prof_b| nw_small3(cm, prof_a, prof_b).1,
-                |prof_a, weight_a, prof_b, weight_b, subst_mx_letter, gap_open, path| {
-                    align_two_profs_given_path(
-                        prof_a,
-                        weight_a,
-                        prof_b,
-                        weight_b,
-                        subst_mx_letter,
-                        gap_open,
-                        path,
-                    )
-                },
-            );
-            pp.msa.clone()
-        },
-    );
+    let final_msa = muscle3_run(&mut m3, &ap, input_seqs);
     let mut prof = Profile3::default();
     profile3_from_msa(
         &mut prof,

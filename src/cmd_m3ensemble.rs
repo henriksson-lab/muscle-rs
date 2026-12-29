@@ -90,33 +90,7 @@ fn cmd_m3ensemble_quiet(
         |i| {
             let ap = replicate_params[i].1.lock().unwrap();
             let mut m3 = Muscle3::default();
-            muscle3_run(
-                &mut m3,
-                &ap,
-                &input_seqs,
-                |u, linkage, tree| upgma5_run_l75(u, linkage, tree),
-                |pp, input, weights, tree| {
-                    p_prog3_run(
-                        pp,
-                        input,
-                        weights,
-                        tree,
-                        |cm, prof_a, prof_b| nw_small3(cm, prof_a, prof_b).1,
-                        |prof_a, weight_a, prof_b, weight_b, subst_mx_letter, gap_open, path| {
-                            align_two_profs_given_path(
-                                prof_a,
-                                weight_a,
-                                prof_b,
-                                weight_b,
-                                subst_mx_letter,
-                                gap_open,
-                                path,
-                            )
-                        },
-                    );
-                    pp.msa.clone()
-                },
-            )
+            muscle3_run(&mut m3, &ap, &input_seqs)
         },
     );
     let mut out = String::new();

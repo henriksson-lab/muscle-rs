@@ -2,25 +2,6 @@
 #[allow(unused_imports)]
 use crate::*;
 
-/// One consistency-transformation pass: run `cons_pair` on every pair, then swap in the updated posteriors.
-#[track_caller]
-pub fn mpc_flat_cons_iter<FConsPair>(mpc: &mut MPCFlat, _iter: uint, mut cons_pair: FConsPair)
-where
-    FConsPair: FnMut(&mut MPCFlat, uint),
-{
-    let pair_count = mpc.pairs.len() as uint;
-    assert!(pair_count > 0);
-    for pair_index in 0..pair_count {
-        let _ = progress_step(
-            pair_index,
-            pair_count,
-            &format!("Consistency ({}/{})", _iter + 1, mpc.consistency_iter_count),
-        );
-        cons_pair(mpc, pair_index);
-    }
-    std::mem::swap(&mut mpc.sparse_posts1, &mut mpc.sparse_posts2);
-}
-
 /// C++-style parallel consistency pass for the standard `mpc_flat_cons_pair`
 /// implementation.
 ///
@@ -30,7 +11,7 @@ where
 /// (consflat.cpp Lock/Unlock), the progress counter and progress_step call
 /// are serialized under one lock.
 #[track_caller]
-pub fn mpc_flat_cons_iter_parallel_pairs(mpc: &mut MPCFlat, _iter: uint) {
+pub fn mpc_flat_cons_iter(mpc: &mut MPCFlat, _iter: uint) {
     let pair_count = mpc.pairs.len() as uint;
     assert!(pair_count > 0);
     let thread_count = get_requested_thread_count().min(pair_count).max(1);
@@ -91,15 +72,4 @@ pub fn mpc_flat_cons_iter_parallel_pairs(mpc: &mut MPCFlat, _iter: uint) {
     }
 
     std::mem::swap(&mut mpc.sparse_posts1, &mut mpc.sparse_posts2);
-}
-
-#[track_caller]
-pub fn mpc_flat_consistency_parallel_pairs(mpc: &mut MPCFlat) {
-    let seq_count = mpc_flat_get_seq_count(mpc);
-    if seq_count < 3 {
-        return;
-    }
-    for iter in 0..mpc.consistency_iter_count {
-        mpc_flat_cons_iter_parallel_pairs(mpc, iter);
-    }
 }

@@ -15,20 +15,14 @@ pub struct PProg3 {
     pub cm: CacheMem3,
 } // original: PProg3 (muscle/src/pprog3.h)
 
-/// Builds profiles from the input sequences and the guide tree using `nw_small3` and profile-profile alignment.
+/// Builds profiles from the input sequences and the guide tree by profile-profile alignment.
 #[track_caller]
-pub fn p_prog3_run<FNwSmall3, FAlignTwoProfsGivenPath>(
+pub fn p_prog3_run(
     pp: &mut PProg3,
     input_seqs: &MultiSequence,
     input_seq_weights: &[f32],
     guide_tree: &Tree,
-    mut nw_small3: FNwSmall3,
-    mut align_two_profs_given_path: FAlignTwoProfsGivenPath,
-) where
-    FNwSmall3: FnMut(&mut CacheMem3, &Profile3, &Profile3) -> String,
-    FAlignTwoProfsGivenPath:
-        FnMut(&Profile3, f32, &Profile3, f32, &[[f32; 20]; 20], f32, &str) -> Profile3,
-{
+) {
     let ap = pp.ap.as_ref().expect("PProg3::Run no alignment params");
     let subst_mx_letter = ap.subst_mx_letter;
     let gap_open = ap.gap_open;
@@ -89,7 +83,7 @@ pub fn p_prog3_run<FNwSmall3, FAlignTwoProfsGivenPath>(
                 .take()
                 .expect("PProg3::Run missing right profile");
 
-            let path = nw_small3(&mut pp.cm, &prof_left, &prof_right);
+            let (_score, path) = nw_small3(&mut pp.cm, &prof_left, &prof_right);
             pp.node_to_path[node as usize] = path.clone();
 
             if node != guide_tree.root_node_index {

@@ -1041,10 +1041,10 @@ replicate upstream bugs; expensive checks go behind the opt-in
   `-m3select` use the linkage `min` of a new `M3AlnParams`, while `-muscle3`,
   `-bench` and `-batch` use `biased` and read `-linkage`. A tab in a label is
   written as it is, so tabular files with such labels cannot be read again.
-- **D235 (round 22). Known differences in structure, without effect on
-  results.** The closures for `Muscle3::Run` and `PProg3::Run` are written out
-  eight times (`app.rs`, `cmd_m3ensemble.rs`, `m3select.rs`), where upstream has
-  one function. Some functions exist only for tests: `mpc_flat_consistency` and
-  `mpc_flat_cons_iter`, and the `_cpp_literal` / `_with_pair_schedule` variants
-  in `eacluster.rs`, `eadistmx.rs` and `searchpd.rs`; fixes to the functions the
-  commands use have not all been repeated there.
+- **D235 (round 23). `Muscle3::Run`, `Muscle3::RunRO` and `PProg3::Run` call
+  the functions upstream calls**, instead of closures that each of eight callers
+  wrote out. Copies of functions that only tests used are gone: the serial
+  `cmd_searchpd` and `cmd_protdists`, `mpc_flat_cons_iter` with a closure, and
+  the `_cpp_literal` variants in `eacluster.rs`, `eadistmx.rs`, `searchpd.rs` and
+  `hmmparams.rs`. The tests run the functions that the commands use. The model
+  of upstream's object manager in `objmgr.rs` is still used by tests only.

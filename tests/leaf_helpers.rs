@@ -3098,45 +3098,33 @@ fn pair_generation_matches_cpp_ordering() {
     let protdists_out =
         std::env::temp_dir().join(format!("muscle_rs_protdists_{}.tsv", std::process::id()));
     std::fs::write(&protdists_in, b">pd_a\nEFIL\n>pd_b\nEFKL\n>pd_c\nPQRS\n").unwrap();
-    let mut protdist_pairs = Vec::new();
+    let expected_dist = |seq1: &str, seq2: &str| -> f64 {
+        let (l1, l2) = (seq1.len() as uint, seq2.len() as uint);
+        let mut pi = PathInfo::default();
+        viterbi_fast_mem(
+            &mut XDPMem::default(),
+            seq1.as_bytes(),
+            l1,
+            seq2.as_bytes(),
+            l2,
+            &mut pi,
+        );
+        let (row1, row2) = make_aln_rows_l45(seq1.as_bytes(), l1, seq2.as_bytes(), l2, &pi);
+        get_prot_dist_l42(row1.as_bytes(), row2.as_bytes(), row1.len() as uint)
+    };
     let protdist_rows = cmd_protdists(
         protdists_in.to_str().unwrap(),
         protdists_out.to_str().unwrap(),
-        |seqi, li, seqj, lj| {
-            protdist_pairs.push((
-                std::str::from_utf8(&seqi[..li as usize])
-                    .unwrap()
-                    .to_string(),
-                std::str::from_utf8(&seqj[..lj as usize])
-                    .unwrap()
-                    .to_string(),
-            ));
-            PathInfo {
-                path: "BBBB".to_string(),
-                ..PathInfo::default()
-            }
-        },
-        |row_x, row_y, col_count| {
-            assert_eq!(col_count, 4);
-            match (row_x, row_y) {
-                ("EFKL", "EFIL") => 1.25,
-                ("PQRS", "EFIL") => 0.0001234,
-                ("PQRS", "EFKL") => 12_345.0,
-                _ => panic!("unexpected rows {row_x} {row_y}"),
-            }
-        },
-    );
-    assert_eq!(
-        protdist_pairs,
-        vec![
-            ("EFKL".to_string(), "EFIL".to_string()),
-            ("PQRS".to_string(), "EFIL".to_string()),
-            ("PQRS".to_string(), "EFKL".to_string()),
-        ]
+        Some(1),
     );
     assert_eq!(
         protdist_rows,
-        "pd_b\tpd_a\t1.25\npd_c\tpd_a\t0.0001234\npd_c\tpd_b\t1.234e+04\n"
+        format!(
+            "pd_b\tpd_a\t{}\npd_c\tpd_a\t{}\npd_c\tpd_b\t{}\n",
+            c_fmt_g(expected_dist("EFKL", "EFIL"), 4),
+            c_fmt_g(expected_dist("PQRS", "EFIL"), 4),
+            c_fmt_g(expected_dist("PQRS", "EFKL"), 4)
+        )
     );
     assert_eq!(
         std::fs::read_to_string(&protdists_out).unwrap(),
@@ -3155,47 +3143,18 @@ fn pair_generation_matches_cpp_ordering() {
         std::env::temp_dir().join(format!("muscle_rs_searchpd_{}.tsv", std::process::id()));
     std::fs::write(&search_query, b">q1\nEF-IL\n>q2\nPQRS\n").unwrap();
     std::fs::write(&search_db, b">d1\nEFKL\n>d2\nWYVV\n").unwrap();
-    let mut search_pairs = Vec::new();
+    // Gaps in the query are removed; only pairs within the distance are listed.
+    let max_pd = expected_dist("EFIL", "EFKL");
+    assert!(expected_dist("EFIL", "WYVV") > max_pd);
+    assert!(expected_dist("PQRS", "EFKL") > max_pd);
     let search_rows = cmd_searchpd(
         search_query.to_str().unwrap(),
         search_db.to_str().unwrap(),
-        2.0,
+        max_pd,
         search_out.to_str().unwrap(),
-        |seqi, li, seqj, lj| {
-            search_pairs.push((
-                std::str::from_utf8(&seqi[..li as usize])
-                    .unwrap()
-                    .to_string(),
-                std::str::from_utf8(&seqj[..lj as usize])
-                    .unwrap()
-                    .to_string(),
-            ));
-            PathInfo {
-                path: "BBBB".to_string(),
-                ..PathInfo::default()
-            }
-        },
-        |row_x, row_y, col_count| {
-            assert_eq!(col_count, 4);
-            match (row_x, row_y) {
-                ("EFIL", "EFKL") => 1.25,
-                ("EFIL", "WYVV") => 2.5,
-                ("PQRS", "EFKL") => 0.0001234,
-                ("PQRS", "WYVV") => 12_345.0,
-                _ => panic!("unexpected search rows {row_x} {row_y}"),
-            }
-        },
+        Some(1),
     );
-    assert_eq!(
-        search_pairs,
-        vec![
-            ("EFIL".to_string(), "EFKL".to_string()),
-            ("EFIL".to_string(), "WYVV".to_string()),
-            ("PQRS".to_string(), "EFKL".to_string()),
-            ("PQRS".to_string(), "WYVV".to_string()),
-        ]
-    );
-    assert_eq!(search_rows, "q1\td1\t1.25\nq2\td1\t0.000123\n");
+    assert_eq!(search_rows, format!("q1\td1\t{}\n", c_fmt_g(max_pd, 3)));
     assert_eq!(std::fs::read_to_string(&search_out).unwrap(), search_rows);
     std::fs::remove_file(&search_query).unwrap();
     std::fs::remove_file(&search_db).unwrap();
@@ -3217,8 +3176,8 @@ fn threaded_searchpd_and_protdists_merge_output_deterministically() {
         b">pd_a\nEFIL\n>pd_b\nEFKL\n>pd_c\nPQRS\n>pd_d\nWYVV\n",
     )
     .unwrap();
-    let protdists_serial = cmd_protdists_threaded(protdists_in.to_str().unwrap(), "", Some(1));
-    let protdists_parallel = cmd_protdists_threaded(
+    let protdists_serial = cmd_protdists(protdists_in.to_str().unwrap(), "", Some(1));
+    let protdists_parallel = cmd_protdists(
         protdists_in.to_str().unwrap(),
         protdists_out.to_str().unwrap(),
         Some(2),
@@ -3249,14 +3208,14 @@ fn threaded_searchpd_and_protdists_merge_output_deterministically() {
     ));
     std::fs::write(&search_query, b">q1\nEFIL\n>q2\nPQRS\n>q3\nWYVV\n").unwrap();
     std::fs::write(&search_db, b">d1\nEFKL\n>d2\nPQRS\n>d3\nWYVV\n").unwrap();
-    let search_serial = cmd_searchpd_threaded(
+    let search_serial = cmd_searchpd(
         search_query.to_str().unwrap(),
         search_db.to_str().unwrap(),
         10.0,
         "",
         Some(1),
     );
-    let search_parallel = cmd_searchpd_threaded(
+    let search_parallel = cmd_searchpd(
         search_query.to_str().unwrap(),
         search_db.to_str().unwrap(),
         10.0,
@@ -3272,29 +3231,6 @@ fn threaded_searchpd_and_protdists_merge_output_deterministically() {
     assert!(!search_rows.is_empty());
     assert!(search_rows[0].starts_with("q1\t"));
     assert!(search_rows.iter().any(|row| row.starts_with("q2\t")));
-
-    let search_literal = cmd_searchpd_cpp_literal_with_pair_schedule(
-        search_query.to_str().unwrap(),
-        search_db.to_str().unwrap(),
-        10.0,
-        "",
-        &[(2, 0), (2, 1), (2, 2), (0, 0), (0, 1), (0, 2)],
-        |seqi, li, seqj, lj| {
-            assert_eq!(li as usize, seqi.len());
-            assert_eq!(lj as usize, seqj.len());
-            PathInfo {
-                path: "BBBB".to_string(),
-                ..PathInfo::default()
-            }
-        },
-        |row_x, row_y, col_count| {
-            assert_eq!(col_count, 4);
-            if row_x == row_y { 0.0 } else { 1.0 }
-        },
-    );
-    let literal_rows: Vec<&str> = search_literal.lines().collect();
-    assert!(literal_rows[0].starts_with("q3\t"));
-    assert!(literal_rows.iter().any(|row| row.starts_with("q1\t")));
 
     std::fs::remove_file(&search_query).unwrap();
     std::fs::remove_file(&search_db).unwrap();
@@ -5897,20 +5833,6 @@ fn hmm_path_feature_and_seq_gap_helpers_match_cpp_logic() {
         probs_from_params.trans[HMMTRANS::HMMTRANS_IS_M as usize] as f64,
         hmm.trans[HMMTRANS::HMMTRANS_IS_M as usize] as f64
     ));
-    let cpp_literal_probs = hmm_params_get_probs_cpp_literal(&hmm);
-    assert_eq!(cpp_literal_probs, hmm);
-    let cpp_literal_from_params_true = hmm_params_from_params_cpp_literal(&hmm, true);
-    assert_eq!(cpp_literal_from_params_true, hmm);
-    let cpp_literal_from_params_false = hmm_params_from_params_cpp_literal(&hmm, false);
-    assert_eq!(cpp_literal_from_params_false, hmm);
-    assert!(!cpp_literal_from_params_false.logs);
-    assert!(std::panic::catch_unwind(|| hmm_params_get_probs_cpp_literal(&scores)).is_err());
-    assert!(
-        std::panic::catch_unwind(|| hmm_params_from_params_cpp_literal(&scores, true)).is_err()
-    );
-    assert!(
-        std::panic::catch_unwind(|| hmm_params_from_params_cpp_literal(&scores, false)).is_err()
-    );
     let round_trip = hmm_params_scores_to_probs(&scores);
     assert!(myfeq(
         round_trip.trans[HMMTRANS::HMMTRANS_M_M as usize] as f64,
@@ -8927,21 +8849,38 @@ fn multi_sequence_string_and_length_helpers_match_cpp_logic() {
         2,
     );
     assert_eq!(mpc.sparse_posts2[4].as_ref().unwrap().vec_size, 2);
-    let mut cons_calls = Vec::new();
-    mpc_flat_cons_iter(&mut mpc, 0, |mpc, pair_index| {
-        cons_calls.push(pair_index);
-        my_sparse_mx_from_post(
-            mpc_flat_get_updated_sparse_post(mpc, pair_index),
-            &[],
-            pair_index + 10,
-            0,
-        );
-    });
-    assert_eq!(cons_calls, vec![0, 1, 2, 3, 4, 5]);
-    assert_eq!(
-        my_sparse_mx_get_lx(mpc.sparse_posts1[0].as_ref().unwrap()),
-        10
-    );
+    // One iteration updates every pair from the same old posteriors, whatever
+    // the number of threads.
+    let mut cons_mpc = mpc.clone();
+    cons_mpc.weights = vec![0.25; 4];
+    for (pair_index, post) in cons_mpc.sparse_posts1.iter_mut().enumerate() {
+        let mut dense = vec![0.0_f32; 16];
+        for i in 0..4 {
+            dense[i * 4 + i] = 0.5 + 0.05 * pair_index as f32;
+            dense[i * 4 + (i + 1) % 4] = 0.1;
+        }
+        let mut sparse = MySparseMx::default();
+        my_sparse_mx_from_post(&mut sparse, &dense, 4, 4);
+        *post = Some(sparse);
+    }
+    let one_iter = |mpc: &MPCFlat| {
+        let mut out = mpc.clone();
+        for pair_index in 0..6 {
+            mpc_flat_cons_pair(&mut out, pair_index);
+        }
+        std::mem::swap(&mut out.sparse_posts1, &mut out.sparse_posts2);
+        out
+    };
+    let expected1 = one_iter(&cons_mpc);
+    let expected2 = one_iter(&expected1);
+    assert_ne!(expected1.sparse_posts1, cons_mpc.sparse_posts1);
+    assert_ne!(expected2.sparse_posts1, expected1.sparse_posts1);
+    let mut iter_mpc = cons_mpc.clone();
+    mpc_flat_cons_iter(&mut iter_mpc, 0);
+    assert_eq!(iter_mpc.sparse_posts1, expected1.sparse_posts1);
+    cons_mpc.consistency_iter_count = 2;
+    mpc_flat_consistency(&mut cons_mpc);
+    assert_eq!(cons_mpc.sparse_posts1, expected2.sparse_posts1);
 
     let mut small_mpc = MPCFlat::default();
     let mut two_seq = MultiSequence::default();
@@ -8952,19 +8891,10 @@ fn multi_sequence_string_and_length_helpers_match_cpp_logic() {
     );
     mpc_flat_init_seqs(&mut small_mpc, &two_seq);
     small_mpc.consistency_iter_count = 3;
-    let mut skipped_consistency = Vec::new();
-    mpc_flat_consistency(&mut small_mpc, |_mpc, pair_index| {
-        skipped_consistency.push(pair_index)
-    });
-    assert!(skipped_consistency.is_empty());
+    // Nothing to do for two sequences; an iteration would fail without pairs.
+    mpc_flat_consistency(&mut small_mpc);
+    assert!(small_mpc.sparse_posts1.is_empty());
 
-    mpc.consistency_iter_count = 2;
-    let mut consistency_calls = Vec::new();
-    mpc_flat_consistency(&mut mpc, |mpc, pair_index| {
-        consistency_calls.push(pair_index);
-        mpc_flat_get_updated_sparse_post(mpc, pair_index).vec_size += 1;
-    });
-    assert_eq!(consistency_calls, vec![0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5]);
     mpc_flat_init_dist_mx(&mut mpc);
     assert_eq!(mpc.dist_mx.len(), 4);
     assert_eq!(mpc.dist_mx[0][0], 0.0);
@@ -11081,43 +11011,6 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
     assert_eq!(best, 0);
     assert_eq!(best_ea, 0.93);
 
-    let mut schedule_input = MultiSequence::default();
-    multi_sequence_from_strings(
-        &mut schedule_input,
-        &[
-            "centroid_a".to_string(),
-            "centroid_b".to_string(),
-            "member".to_string(),
-        ],
-        &["AAAA".to_string(), "AAAT".to_string(), "AAAG".to_string()],
-    );
-    let mut schedule_ec = EACluster {
-        input_seqs: Some(schedule_input),
-        centroid_seq_indexes: vec![0, 1],
-        centroid_index_to_seq_indexes: vec![vec![0], vec![1]],
-        seq_index_to_centroid_index: vec![0, 1, uint::MAX],
-        cluster_mfas: Vec::new(),
-        ..EACluster::default()
-    };
-    u_sorter_init(&mut schedule_ec.us);
-    u_sorter_add_seq(&mut schedule_ec.us, b"AAAA", 0);
-    u_sorter_add_seq(&mut schedule_ec.us, b"AAAT", 1);
-    let mut literal_best_ea = 0.0;
-    let literal_best = ea_cluster_get_best_centroid_cpp_literal_with_top_schedule(
-        &schedule_ec,
-        2,
-        0.9,
-        &mut literal_best_ea,
-        &[1, 0],
-        |_label1, _label2| 0.95,
-    );
-    let (top_seq_indexes, _) = u_sorter_search_seq(&schedule_ec.us, b"AAAG");
-    assert_eq!(
-        literal_best,
-        schedule_ec.seq_index_to_centroid_index[top_seq_indexes[1] as usize]
-    );
-    assert_eq!(literal_best_ea, 0.95);
-
     let mut sparse_posts = Vec::new();
     let dist_calls = std::sync::Mutex::new(Vec::new());
     let (ea_dist_mx, ea_rows) =
@@ -11161,60 +11054,10 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
         "seq_a\tseq_b\t0.75\nseq_a\tseq_c\t0.25\nseq_b\tseq_c\t0.25\n"
     );
 
-    let mut literal_sparse_posts = Vec::new();
-    let literal_dist_calls = std::sync::Mutex::new(Vec::new());
-    let (literal_ea_dist_mx, literal_ea_rows) = calc_ea_dist_mx_cpp_literal_with_pair_schedule(
-        &input,
-        Some(&mut literal_sparse_posts),
-        true,
-        &[2, 0],
-        |label1, label2, path| {
-            literal_dist_calls
-                .lock()
-                .unwrap()
-                .push((label1.to_string(), label2.to_string()));
-            *path = "BB".to_string();
-            let mut sparse = MySparseMx::default();
-            let n = literal_dist_calls.lock().unwrap().len() as uint;
-            my_sparse_mx_from_post(&mut sparse, &vec![0.0; (n * (n + 20)) as usize], n, n + 20);
-            if label1 == "seq_a" && label2 == "seq_b" {
-                (0.75, Some(sparse))
-            } else if label1 == "seq_b" && label2 == "seq_c" {
-                (0.5, Some(sparse))
-            } else {
-                (0.25, Some(sparse))
-            }
-        },
-    );
-    assert_eq!(
-        *literal_dist_calls.lock().unwrap(),
-        vec![
-            ("seq_b".to_string(), "seq_c".to_string()),
-            ("seq_a".to_string(), "seq_b".to_string()),
-            ("seq_a".to_string(), "seq_c".to_string()),
-        ]
-    );
-    assert_eq!(
-        literal_sparse_posts
-            .iter()
-            .map(|sparse| (my_sparse_mx_get_lx(sparse), my_sparse_mx_get_ly(sparse)))
-            .collect::<Vec<_>>(),
-        vec![(1, 21), (2, 22), (3, 23)]
-    );
-    assert_eq!(literal_ea_dist_mx[1][2], 0.5);
-    assert_eq!(
-        literal_ea_rows,
-        "seq_b\tseq_c\t0.5\nseq_a\tseq_b\t0.75\nseq_a\tseq_c\t0.25\n"
-    );
-
     let eadist_in =
         std::env::temp_dir().join(format!("muscle_rs_eadist_{}.fa", std::process::id()));
     let eadist_out =
         std::env::temp_dir().join(format!("muscle_rs_eadist_{}.tsv", std::process::id()));
-    let eadist_literal_out = std::env::temp_dir().join(format!(
-        "muscle_rs_eadist_literal_{}.tsv",
-        std::process::id()
-    ));
     std::fs::write(&eadist_in, b">seq_a\nAA--AA\n>seq_b\nAA-AT\n>seq_c\nGGGG\n").unwrap();
     let cmd_dist_calls = std::sync::Mutex::new(Vec::new());
     let cmd_dist_mx = cmd_eadistmx(
@@ -11246,27 +11089,8 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
         std::fs::read_to_string(&eadist_out).unwrap(),
         "seq_a\tseq_b\t0.875\nseq_a\tseq_c\t0.125\nseq_b\tseq_c\t0.125\n"
     );
-    let literal_cmd_dist_mx = cmd_eadistmx_cpp_literal_with_pair_schedule(
-        eadist_in.to_str().unwrap(),
-        eadist_literal_out.to_str().unwrap(),
-        &[2, 1, 0],
-        |label1, label2, path| {
-            *path = "BB".to_string();
-            if label1 == "seq_b" && label2 == "seq_c" {
-                (0.625, None)
-            } else {
-                (0.375, None)
-            }
-        },
-    );
-    assert_eq!(literal_cmd_dist_mx[1][2], 0.625);
-    assert_eq!(
-        std::fs::read_to_string(&eadist_literal_out).unwrap(),
-        "seq_b\tseq_c\t0.625\nseq_a\tseq_c\t0.375\nseq_a\tseq_b\t0.375\n"
-    );
     std::fs::remove_file(&eadist_in).unwrap();
     std::fs::remove_file(&eadist_out).unwrap();
-    std::fs::remove_file(&eadist_literal_out).unwrap();
 
     let eacluster_in =
         std::env::temp_dir().join(format!("muscle_rs_eacluster_{}.fa", std::process::id()));
@@ -11316,34 +11140,6 @@ fn ea_cluster_mfa_helpers_match_cpp_cluster_order() {
         std::fs::remove_file(file_name).unwrap();
     }
 
-    std::fs::write(
-        &eacluster_in,
-        b">centroid_a\nAAAA\n>centroid_b\nAAAT\n>member\nAAAG\n",
-    )
-    .unwrap();
-    let eacluster_literal_pattern = format!(
-        "/tmp/muscle_rs_eacluster_cmd_literal_{}_@.afa",
-        std::process::id()
-    );
-    let (literal_cmd_ec, literal_cmd_cluster_files) = cmd_eacluster_cpp_literal_with_top_schedules(
-        eacluster_in.to_str().unwrap(),
-        0.9,
-        &eacluster_literal_pattern,
-        Some(false),
-        &[vec![], vec![], vec![1, 0]],
-        |label1, label2| {
-            if label1 == "centroid_b" || label2 == "centroid_b" {
-                0.1
-            } else {
-                0.95
-            }
-        },
-    );
-    assert_eq!(literal_cmd_ec.centroid_seq_indexes, vec![0, 1]);
-    assert_eq!(literal_cmd_ec.seq_index_to_centroid_index[2], 0);
-    for file_name in literal_cmd_cluster_files {
-        std::fs::remove_file(file_name).unwrap();
-    }
     std::fs::remove_file(&eacluster_in).unwrap();
 
     let eacluster_mega =
@@ -13413,46 +13209,19 @@ fn pprog_state_helpers_match_cpp_indexing() {
         vec![("left", "AC-".to_string()), ("right", "-GT".to_string())]
     );
 
+    // PProg3::Run against the same steps done one by one, for ((a,b),c).
     set_alpha_l209(ALPHA::ALPHA_Amino);
-    let mut pp3_run = PProg3 {
-        ap: Some(M3AlnParams {
-            subst_mx_letter: [[0.0; 20]; 20],
-            gap_open: -1.0,
-            ready: true,
-            ..M3AlnParams::default()
-        }),
-        ..PProg3::default()
-    };
-    let mut pprog3_nw_calls = Vec::new();
-    p_prog3_run(
-        &mut pp3_run,
-        pp3.input_seqs.as_ref().unwrap(),
-        &[0.4, 0.6],
-        pp3.guide_tree.as_ref().unwrap(),
-        |_cm, left, right| {
-            pprog3_nw_calls.push((left.pps.len(), right.pps.len()));
-            "DMI".to_string()
-        },
-        |_left, _left_weight, _right, _right_weight, _subst, _gap_open, _path| {
-            panic!("root join should not build parent profile")
-        },
-    );
-    assert_eq!(pprog3_nw_calls, vec![(2, 2)]);
-    assert_eq!(
-        pp3_run
-            .msa
-            .seqs
-            .iter()
-            .map(|seq| sequence_get_seq_as_string(seq))
-            .collect::<Vec<_>>(),
-        vec!["AC-".to_string(), "-GT".to_string()]
-    );
-
+    let mut pprog3_ap = M3AlnParams::default();
+    m3_aln_params_set_blosum(&mut pprog3_ap, 62, 0, f32::MAX, f32::MAX, 0, 0.0, 0.0, 0.0);
     let mut pprog3_input3 = MultiSequence::default();
     multi_sequence_from_strings(
         &mut pprog3_input3,
         &["a".to_string(), "b".to_string(), "c".to_string()],
-        &["AA".to_string(), "CC".to_string(), "GG".to_string()],
+        &[
+            "MKWVTFISLL".to_string(),
+            "MKWFISLL".to_string(),
+            "GMKWVTFISL".to_string(),
+        ],
     );
     let mut pprog3_tree3 = Tree::default();
     tree_create(
@@ -13467,47 +13236,36 @@ fn pprog_state_helpers_match_cpp_indexing() {
         &["a".to_string(), "b".to_string(), "c".to_string()],
     );
     let mut pp3_run3 = PProg3 {
-        ap: Some(M3AlnParams {
-            subst_mx_letter: [[0.0; 20]; 20],
-            gap_open: -3.0,
-            ready: true,
-            ..M3AlnParams::default()
-        }),
+        ap: Some(pprog3_ap.clone()),
         ..PProg3::default()
     };
-    let mut pprog3_nw_paths = Vec::new();
-    let mut pprog3_align_calls = Vec::new();
     p_prog3_run(
         &mut pp3_run3,
         &pprog3_input3,
         &[0.2, 0.3, 0.5],
         &pprog3_tree3,
-        |_cm, left, right| {
-            pprog3_nw_paths.push((left.pps.len(), right.pps.len()));
-            "MM".to_string()
-        },
-        |left, left_weight, right, right_weight, _subst, gap_open, path| {
-            pprog3_align_calls.push((
-                left.pps.len(),
-                left_weight,
-                right.pps.len(),
-                right_weight,
-                gap_open,
-                path.to_string(),
-            ));
-            let mut prof = Profile3::default();
-            prof.pps = vec![ProfPos3::default(); left.pps.len().max(right.pps.len())];
-            prof
-        },
     );
-    assert_eq!(pprog3_nw_paths, vec![(2, 2), (2, 2)]);
-    assert_eq!(
-        pprog3_align_calls,
-        vec![(2, 0.2, 2, 0.3, -3.0, "MM".to_string())]
-    );
+    let (subst, gap_open) = (&pprog3_ap.subst_mx_letter, pprog3_ap.gap_open);
+    let leaf_prof = |i: usize| {
+        let mut msa = MultiSequence::default();
+        msa.seqs.push(pprog3_input3.seqs[i].clone());
+        msa.owners.push(false);
+        let mut prof = Profile3::default();
+        profile3_from_msa(&mut prof, &msa, subst, gap_open, &[1.0]);
+        prof
+    };
+    let mut cm = CacheMem3::default();
+    let (prof_a, prof_b, prof_c) = (leaf_prof(0), leaf_prof(1), leaf_prof(2));
+    let (_, path_ab) = nw_small3(&mut cm, &prof_a, &prof_b);
+    let prof_ab = align_two_profs_given_path(&prof_a, 0.2, &prof_b, 0.3, subst, gap_open, &path_ab);
+    let (_, path_root) = nw_small3(&mut cm, &prof_ab, &prof_c);
+    assert!(path_ab.contains('D') && path_root.contains('I'));
+    assert_eq!(pp3_run3.node_to_path[3], path_ab);
+    assert_eq!(pp3_run3.node_to_path[4], path_root);
     assert_eq!(pp3_run3.node_to_sum_input_weights[3], 0.5);
     assert_eq!(pp3_run3.node_to_sum_input_weights[4], 1.0);
     assert_eq!(pp3_run3.msa.seqs.len(), 3);
+    assert!(multi_sequence_is_aligned(&pp3_run3.msa));
 
     let load_dir =
         std::env::temp_dir().join(format!("muscle_rs_pprog_load_{}", std::process::id()));
@@ -17562,37 +17320,39 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
         kmer_dist: "33".to_string(),
         ..M3AlnParams::default()
     };
+    // Muscle3::Run against the same steps done one by one: the first pass
+    // from k-mer distances, the second from the distances in its alignment.
+    let muscle3_labels = ["m0", "m1", "m2"].map(str::to_string);
+    let one_pass = |dist_mx: &Vec<Vec<f32>>| {
+        let mut u5 = UPGMA5::default();
+        upgma5_init(&mut u5, &muscle3_labels, dist_mx);
+        let mut tree = Tree::default();
+        upgma5_run_l75(&mut u5, "biased", &mut tree);
+        let weights = clustal_weights_run(&mut ClustalWeights::default(), &muscle3_input, &tree);
+        let mut pp3 = PProg3 {
+            ap: Some(muscle3_ap.clone()),
+            ..PProg3::default()
+        };
+        p_prog3_run(&mut pp3, &muscle3_input, &weights, &tree);
+        (pp3.msa, weights)
+    };
+    let (msa_pass1, _) = one_pass(&kmer_dist33_get_dist_mx(&muscle3_input));
+    let kimura = get_kimura_dist_mx(&msa_pass1);
+    let (msa_pass2, weights_pass2) = one_pass(&kimura);
+
     let mut m3 = Muscle3::default();
-    let mut m3_upgma_calls = Vec::new();
-    let mut m3_pp_calls = Vec::new();
-    let final_msa = muscle3_run(
-        &mut m3,
-        &muscle3_ap,
-        &muscle3_input,
-        |u, linkage, tree| {
-            m3_upgma_calls.push((linkage.to_string(), u.dist_mx.clone()));
-            tree_create(
-                tree,
-                3,
-                1,
-                &[0, 3],
-                &[1, 2],
-                &[0.2, 0.3],
-                &[0.2, 0.3],
-                &[0, 1, 2],
-                &["m0".to_string(), "m1".to_string(), "m2".to_string()],
-            );
-        },
-        |pp3, input_seqs, weights, guide_tree| {
-            assert!(pp3.ap.as_ref().unwrap().ready);
-            assert_eq!(guide_tree.node_count, 5);
-            assert!((weights.iter().sum::<f32>() - 1.0).abs() < 1e-6);
-            m3_pp_calls.push(weights.to_vec());
-            input_seqs.clone()
-        },
+    let no_iters_ap = M3AlnParams {
+        tree_iters: 0,
+        ..muscle3_ap.clone()
+    };
+    assert_eq!(
+        muscle3_run(&mut m3, &no_iters_ap, &muscle3_input),
+        msa_pass1
     );
-    assert_eq!(m3_upgma_calls.len(), 2);
-    assert_eq!(m3_pp_calls.len(), 2);
+    let final_msa = muscle3_run(&mut m3, &muscle3_ap, &muscle3_input);
+    assert_eq!(final_msa, msa_pass2);
+    assert_eq!(m3.dist_mx, kimura);
+    assert_eq!(m3.input_seq_weights, weights_pass2);
     assert_eq!(m3.ap_addr, Some(&muscle3_ap as *const M3AlnParams as usize));
     assert_eq!(
         m3.input_seqs_addr,
@@ -17602,30 +17362,13 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
         m3.final_msa_addr,
         Some(&m3.pp3.msa as *const MultiSequence as usize)
     );
-    assert_eq!(m3.labels, vec!["m0", "m1", "m2"]);
+    assert_eq!(m3.labels, muscle3_labels);
     assert_eq!(m3.final_msa.as_ref().unwrap(), &final_msa);
-    assert_eq!(
-        final_msa
-            .seqs
-            .iter()
-            .map(|seq| seq.label.clone())
-            .collect::<Vec<_>>(),
-        vec!["m0".to_string(), "m1".to_string(), "m2".to_string()]
-    );
-    assert_eq!(m3_upgma_calls[0].0, "biased");
-    assert!((m3_upgma_calls[0].1[0][1] - 2.4).abs() < 1e-6);
-    assert!((m3_upgma_calls[1].1[0][1] - get_kimura_dist(4.0 / 7.0)).abs() < 1e-6);
     muscle3_ap.kmer_dist = "bad".to_string();
     assert!(
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let mut bad_m3 = Muscle3::default();
-            muscle3_run(
-                &mut bad_m3,
-                &muscle3_ap,
-                &muscle3_input,
-                |_u, _linkage, _tree| {},
-                |_pp3, input_seqs, _weights, _tree| input_seqs.clone(),
-            );
+            muscle3_run(&mut bad_m3, &muscle3_ap, &muscle3_input);
         }))
         .is_err()
     );
@@ -17634,7 +17377,11 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
     multi_sequence_from_strings(
         &mut run_ro_input,
         &["ro0".to_string(), "ro1".to_string(), "ro2".to_string()],
-        &["A".to_string(), "C".to_string(), "D".to_string()],
+        &[
+            "ACDEFGH".to_string(),
+            "ACDFGH".to_string(),
+            "CDEFGHK".to_string(),
+        ],
     );
     let mut run_ro_m3 = Muscle3 {
         ap: Some(M3AlnParams {
@@ -17645,28 +17392,38 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
         }),
         ..Muscle3::default()
     };
-    let mut run_ro_paths = Vec::new();
-    let mut run_ro_weights = Vec::new();
     reset_rand(1);
-    let run_ro_msa = muscle3_run_ro(
-        &mut run_ro_m3,
-        &M3AlnParams::default(),
-        &run_ro_input,
-        |_cm, prof_k, accumulated_prof| {
-            assert_eq!(prof_k.pps.len(), 1);
-            assert_eq!(accumulated_prof.pps.len(), 1);
-            run_ro_paths.push("M".to_string());
-            "M".to_string()
-        },
-        |prof_k, w1, accumulated_prof, wn, _subst, _gap_open, path, combined_prof| {
-            assert_eq!(path, "M");
-            assert_eq!(prof_k.pps.len(), 1);
-            assert_eq!(accumulated_prof.pps.len(), 1);
-            run_ro_weights.push((w1, wn));
-            *combined_prof = accumulated_prof.clone();
-        },
+    let run_ro_msa = muscle3_run_ro(&mut run_ro_m3, &M3AlnParams::default(), &run_ro_input);
+    // The same by hand, with equal weights for all sequences (U240).
+    reset_rand(1);
+    let mut ro_order = vec![0, 1, 2];
+    shuffle(&mut ro_order);
+    let ro_parts = ro_order.iter().map(|&i: &uint| {
+        let mut msa = MultiSequence::default();
+        msa.seqs.push(run_ro_input.seqs[i as usize].clone());
+        msa.owners.push(false);
+        let mut prof = Profile3::default();
+        profile3_from_msa(&mut prof, &msa, &subst, -6.0, &[1.0]);
+        (msa, prof)
+    });
+    let ro_parts = ro_parts.collect::<Vec<_>>();
+    let mut ro_cm = CacheMem3::default();
+    let (_, ro_path1) = nw_small3(&mut ro_cm, &ro_parts[1].1, &ro_parts[0].1);
+    let ro_prof = align_two_profs_given_path(
+        &ro_parts[1].1,
+        0.5,
+        &ro_parts[0].1,
+        0.5,
+        &subst,
+        -6.0,
+        &ro_path1,
     );
-    assert_eq!(run_ro_paths, vec!["M".to_string(), "M".to_string()]);
+    let mut ro_msa1 = MultiSequence::default();
+    align_two_ms_as_given_path(&ro_parts[1].0, &ro_parts[0].0, &ro_path1, &mut ro_msa1);
+    let (_, ro_path2) = nw_small3(&mut ro_cm, &ro_parts[2].1, &ro_prof);
+    let mut ro_msa2 = MultiSequence::default();
+    align_two_ms_as_given_path(&ro_parts[2].0, &ro_msa1, &ro_path2, &mut ro_msa2);
+    assert_eq!(run_ro_msa, ro_msa2);
     assert_eq!(
         run_ro_m3.input_seqs_addr,
         Some(&run_ro_input as *const MultiSequence as usize)
@@ -17675,10 +17432,6 @@ fn blosum_and_mega_from_msa_aa_only_match_cpp_logic() {
         run_ro_m3.final_msa_addr,
         Some(run_ro_m3.final_msa.as_ref().unwrap() as *const MultiSequence as usize)
     );
-    assert!((run_ro_weights[0].0 - 0.5).abs() < 1e-6);
-    assert!((run_ro_weights[0].1 - 0.5).abs() < 1e-6);
-    assert!((run_ro_weights[1].0 - 1.0 / 3.0).abs() < 1e-6);
-    assert!((run_ro_weights[1].1 - 2.0 / 3.0).abs() < 1e-6);
     assert_eq!(run_ro_m3.final_msa.as_ref().unwrap(), &run_ro_msa);
     assert!(multi_sequence_is_aligned(&run_ro_msa));
     let mut run_ro_labels = run_ro_msa
@@ -18129,25 +17882,7 @@ fn muscle3_command_and_run_lifecycle_match_cpp() {
         ..M3AlnParams::default()
     };
     let mut m3 = Muscle3::default();
-    let final_msa = muscle3_run(
-        &mut m3,
-        &ap,
-        &run_input,
-        |_u, _linkage, tree| {
-            tree_create(
-                tree,
-                2,
-                0,
-                &[0],
-                &[1],
-                &[0.1],
-                &[0.1],
-                &[0, 1],
-                &["r0".to_string(), "r1".to_string()],
-            );
-        },
-        |_pp3, input, _weights, _tree| input.clone(),
-    );
+    let final_msa = muscle3_run(&mut m3, &ap, &run_input);
     assert_eq!(m3.ap_addr, Some(&ap as *const M3AlnParams as usize));
     assert_eq!(
         m3.input_seqs_addr,

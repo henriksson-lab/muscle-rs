@@ -1578,7 +1578,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
                             upgma5_run_l75(u, "biased", guide_tree)
                         })
                     },
-                    |mpc| mpc_flat_consistency_parallel_pairs(mpc),
+                    mpc_flat_consistency,
                     |mpc| {
                         mpc_flat_progressive_align(mpc, |mpc, msa1, msa2| {
                             mpc_flat_align_alns(mpc, msa1, msa2).0
@@ -1676,7 +1676,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
                                                     upgma5_run_l75(u, "biased", guide_tree)
                                                 })
                                             },
-                                            |mpc| mpc_flat_consistency_parallel_pairs(mpc),
+                                            mpc_flat_consistency,
                                             |mpc| {
                                                 mpc_flat_progressive_align(
                                                     mpc,
@@ -1841,7 +1841,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
         String::new()
     } else if let Some(input_file_name) = &cli.protdists {
         // The returned text is the -output file contents.
-        let _ = cmd_protdists_threaded(
+        let _ = cmd_protdists(
             input_file_name,
             cli.output.as_deref().unwrap_or(""),
             // C++ GetRequestedThreadCount() inside the command.
@@ -1860,7 +1860,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
         if cli.output.is_some() {
             die("Use -tsvout not -output");
         }
-        let _ = cmd_searchpd_threaded(
+        let _ = cmd_searchpd(
             input_file_name,
             db,
             max_pd,
@@ -2033,67 +2033,8 @@ pub fn main_with_args(raw_args: Vec<String>) {
                     cli.treeiters,
                 );
             },
-            |m3, ap, input_seqs| {
-                muscle3_run(
-                    m3,
-                    ap,
-                    input_seqs,
-                    |u, linkage, tree| upgma5_run_l75(u, linkage, tree),
-                    |pp, input_seqs, input_seq_weights, guide_tree| {
-                        p_prog3_run(
-                            pp,
-                            input_seqs,
-                            input_seq_weights,
-                            guide_tree,
-                            |cm, prof_a, prof_b| nw_small3(cm, prof_a, prof_b).1,
-                            |prof_a,
-                             weight_a,
-                             prof_b,
-                             weight_b,
-                             subst_mx_letter,
-                             gap_open,
-                             path| {
-                                align_two_profs_given_path(
-                                    prof_a,
-                                    weight_a,
-                                    prof_b,
-                                    weight_b,
-                                    subst_mx_letter,
-                                    gap_open,
-                                    path,
-                                )
-                            },
-                        );
-                        pp.msa.clone()
-                    },
-                )
-            },
-            |m3, ap, input_seqs| {
-                muscle3_run_ro(
-                    m3,
-                    ap,
-                    input_seqs,
-                    |cm, prof_a, prof_b| nw_small3(cm, prof_a, prof_b).1,
-                    |prof_a,
-                     weight_a,
-                     prof_b,
-                     weight_b,
-                     subst_mx_letter,
-                     gap_open,
-                     path,
-                     prof_out| {
-                        *prof_out = align_two_profs_given_path(
-                            prof_a,
-                            weight_a,
-                            prof_b,
-                            weight_b,
-                            subst_mx_letter,
-                            gap_open,
-                            path,
-                        );
-                    },
-                )
-            },
+            muscle3_run,
+            muscle3_run_ro,
         );
         String::new()
     } else if let Some(input_file_name) = &cli.batch {
@@ -2118,41 +2059,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
             cli.indir.as_deref().unwrap_or(""),
             cli.outdir.as_deref().unwrap_or(""),
             &ap,
-            |m3, ap, input_seqs| {
-                muscle3_run(
-                    m3,
-                    ap,
-                    input_seqs,
-                    |u, linkage, tree| upgma5_run_l75(u, linkage, tree),
-                    |pp, input_seqs, input_seq_weights, guide_tree| {
-                        p_prog3_run(
-                            pp,
-                            input_seqs,
-                            input_seq_weights,
-                            guide_tree,
-                            |cm, prof_a, prof_b| nw_small3(cm, prof_a, prof_b).1,
-                            |prof_a,
-                             weight_a,
-                             prof_b,
-                             weight_b,
-                             subst_mx_letter,
-                             gap_open,
-                             path| {
-                                align_two_profs_given_path(
-                                    prof_a,
-                                    weight_a,
-                                    prof_b,
-                                    weight_b,
-                                    subst_mx_letter,
-                                    gap_open,
-                                    path,
-                                )
-                            },
-                        );
-                        pp.msa.clone()
-                    },
-                )
-            },
+            muscle3_run,
         );
         String::new()
     } else if let Some(input_file_name) = &cli.bench {
@@ -2177,47 +2084,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
             cli.refdir.as_deref().unwrap_or(""),
             cli.tsvout.as_deref().unwrap_or(""),
             &ap,
-            |ap, ref_name, input, ref_msa, _q2| {
-                set_global_input_ms(input);
-                let mut m3 = Muscle3::default();
-                let final_msa = muscle3_run(
-                    &mut m3,
-                    ap,
-                    input,
-                    |u, linkage, tree| upgma5_run_l75(u, linkage, tree),
-                    |pp, input_seqs, input_seq_weights, guide_tree| {
-                        p_prog3_run(
-                            pp,
-                            input_seqs,
-                            input_seq_weights,
-                            guide_tree,
-                            |cm, prof_a, prof_b| nw_small3(cm, prof_a, prof_b).1,
-                            |prof_a,
-                             weight_a,
-                             prof_b,
-                             weight_b,
-                             subst_mx_letter,
-                             gap_open,
-                             path| {
-                                align_two_profs_given_path(
-                                    prof_a,
-                                    weight_a,
-                                    prof_b,
-                                    weight_b,
-                                    subst_mx_letter,
-                                    gap_open,
-                                    path,
-                                )
-                            },
-                        );
-                        pp.msa.clone()
-                    },
-                );
-                let mut qs = QScorer::default();
-                let _ =
-                    q_scorer_run_l346(&mut qs, ref_name, &final_msa, ref_msa, qscorer_bysequence());
-                (qs.q as f64, qs.tc as f64)
-            },
+            bench_run_case,
         );
         // Logs / ProgressLogs internally; C++ writes nothing to stdout.
         let _ = log;
@@ -2227,47 +2094,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
             input_file_name,
             cli.refdir.as_deref().unwrap_or(""),
             cli.tsvout.as_deref().unwrap_or(""),
-            |ap, ref_name, input, ref_msa, _q2| {
-                set_global_input_ms(input);
-                let mut m3 = Muscle3::default();
-                let final_msa = muscle3_run(
-                    &mut m3,
-                    ap,
-                    input,
-                    |u, linkage, tree| upgma5_run_l75(u, linkage, tree),
-                    |pp, input_seqs, input_seq_weights, guide_tree| {
-                        p_prog3_run(
-                            pp,
-                            input_seqs,
-                            input_seq_weights,
-                            guide_tree,
-                            |cm, prof_a, prof_b| nw_small3(cm, prof_a, prof_b).1,
-                            |prof_a,
-                             weight_a,
-                             prof_b,
-                             weight_b,
-                             subst_mx_letter,
-                             gap_open,
-                             path| {
-                                align_two_profs_given_path(
-                                    prof_a,
-                                    weight_a,
-                                    prof_b,
-                                    weight_b,
-                                    subst_mx_letter,
-                                    gap_open,
-                                    path,
-                                )
-                            },
-                        );
-                        pp.msa.clone()
-                    },
-                );
-                let mut qs = QScorer::default();
-                let _ =
-                    q_scorer_run_l346(&mut qs, ref_name, &final_msa, ref_msa, qscorer_bysequence());
-                (qs.q as f64, qs.tc as f64)
-            },
+            bench_run_case,
         );
         // Logs / ProgressLogs internally; C++ writes nothing to stdout.
         let _ = log;
@@ -2465,7 +2292,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
                                     upgma5_run_l75(u, "biased", guide_tree)
                                 })
                             },
-                            |mpc| mpc_flat_consistency_parallel_pairs(mpc),
+                            mpc_flat_consistency,
                             |mpc| {
                                 mpc_flat_progressive_align(mpc, |mpc, msa1, msa2| {
                                     mpc_flat_align_alns(mpc, msa1, msa2).0
@@ -2591,7 +2418,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
                                             upgma5_run_l75(u, "biased", guide_tree)
                                         })
                                     },
-                                    |mpc| mpc_flat_consistency_parallel_pairs(mpc),
+                                    mpc_flat_consistency,
                                     |mpc| {
                                         mpc_flat_progressive_align(mpc, |mpc, msa1, msa2| {
                                             mpc_flat_align_alns(mpc, msa1, msa2).0
@@ -2765,7 +2592,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
                                     upgma5_run_l75(u, "biased", guide_tree)
                                 })
                             },
-                            |mpc| mpc_flat_consistency_parallel_pairs(mpc),
+                            mpc_flat_consistency,
                             |mpc| {
                                 mpc_flat_progressive_align(mpc, |mpc, msa1, msa2| {
                                     mpc_flat_align_alns(mpc, msa1, msa2).0
@@ -2894,7 +2721,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
                                         upgma5_run_l75(u, "biased", guide_tree)
                                     })
                                 },
-                                |mpc| mpc_flat_consistency_parallel_pairs(mpc),
+                                mpc_flat_consistency,
                                 |mpc| {
                                     mpc_flat_progressive_align(mpc, |mpc, msa1, msa2| {
                                         mpc_flat_align_alns(mpc, msa1, msa2).0
@@ -2967,47 +2794,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
                     cli.treeiters,
                 );
             },
-            |ap, ref_name, input, ref_msa, _q2| {
-                set_global_input_ms(input);
-                let mut m3 = Muscle3::default();
-                let final_msa = muscle3_run(
-                    &mut m3,
-                    ap,
-                    input,
-                    |u, linkage, tree| upgma5_run_l75(u, linkage, tree),
-                    |pp, input, weights, tree| {
-                        p_prog3_run(
-                            pp,
-                            input,
-                            weights,
-                            tree,
-                            |cm, prof_a, prof_b| nw_small3(cm, prof_a, prof_b).1,
-                            |prof_a,
-                             weight_a,
-                             prof_b,
-                             weight_b,
-                             subst_mx_letter,
-                             gap_open,
-                             path| {
-                                align_two_profs_given_path(
-                                    prof_a,
-                                    weight_a,
-                                    prof_b,
-                                    weight_b,
-                                    subst_mx_letter,
-                                    gap_open,
-                                    path,
-                                )
-                            },
-                        );
-                        pp.msa.clone()
-                    },
-                );
-                let mut qs = QScorer::default();
-                let _ =
-                    q_scorer_run_l346(&mut qs, ref_name, &final_msa, ref_msa, qscorer_bysequence());
-                (qs.q as f64, qs.tc as f64)
-            },
+            bench_run_case,
         );
         log
     } else if let Some(input_file_name) = &cli.spatter {
@@ -3063,47 +2850,7 @@ pub fn main_with_args(raw_args: Vec<String>) {
                     cli.treeiters,
                 );
             },
-            |ap, ref_name, input, ref_msa, _q2| {
-                set_global_input_ms(input);
-                let mut m3 = Muscle3::default();
-                let final_msa = muscle3_run(
-                    &mut m3,
-                    ap,
-                    input,
-                    |u, linkage, tree| upgma5_run_l75(u, linkage, tree),
-                    |pp, input, weights, tree| {
-                        p_prog3_run(
-                            pp,
-                            input,
-                            weights,
-                            tree,
-                            |cm, prof_a, prof_b| nw_small3(cm, prof_a, prof_b).1,
-                            |prof_a,
-                             weight_a,
-                             prof_b,
-                             weight_b,
-                             subst_mx_letter,
-                             gap_open,
-                             path| {
-                                align_two_profs_given_path(
-                                    prof_a,
-                                    weight_a,
-                                    prof_b,
-                                    weight_b,
-                                    subst_mx_letter,
-                                    gap_open,
-                                    path,
-                                )
-                            },
-                        );
-                        pp.msa.clone()
-                    },
-                );
-                let mut qs = QScorer::default();
-                let _ =
-                    q_scorer_run_l346(&mut qs, ref_name, &final_msa, ref_msa, qscorer_bysequence());
-                (qs.q as f64, qs.tc as f64)
-            },
+            bench_run_case,
         );
         log
     } else if let Some(input_file_name) = &cli.mega2 {

@@ -171,7 +171,7 @@ pub fn super7_mega_command_body(
                         upgma5_run_l75(u, "biased", guide_tree)
                     })
                 },
-                |mpc| mpc_flat_consistency_parallel_pairs(mpc),
+                mpc_flat_consistency,
                 |mpc| {
                     mpc_flat_progressive_align(mpc, |mpc, msa1, msa2| {
                         mpc_flat_align_alns(mpc, msa1, msa2).0

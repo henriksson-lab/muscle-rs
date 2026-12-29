@@ -23,17 +23,11 @@ pub struct Muscle3 {
 
 /// Run the full Muscle3 pipeline: k-mer distance, UPGMA tree, weights, progressive alignment, tree iters.
 #[track_caller]
-pub fn muscle3_run<FRunUpgma, FRunPProg3>(
+pub fn muscle3_run(
     m3: &mut Muscle3,
     ap: &M3AlnParams,
     input_seqs: &MultiSequence,
-    mut run_upgma: FRunUpgma,
-    mut run_pp3: FRunPProg3,
-) -> MultiSequence
-where
-    FRunUpgma: FnMut(&mut UPGMA5, &str, &mut Tree),
-    FRunPProg3: FnMut(&mut PProg3, &MultiSequence, &[f32], &Tree) -> MultiSequence,
-{
+) -> MultiSequence {
     m3.ap_addr = Some(ap as *const M3AlnParams as usize);
     m3.ap = Some(ap.clone());
     assert!(m3.ap.as_ref().unwrap().ready);
@@ -58,17 +52,16 @@ where
 
     upgma5_init(&mut m3.u5, &m3.labels, &m3.dist_mx);
     let linkage = m3.ap.as_ref().unwrap().linkage.clone();
-    run_upgma(&mut m3.u5, &linkage, &mut m3.guide_tree);
+    upgma5_run_l75(&mut m3.u5, &linkage, &mut m3.guide_tree);
 
     m3.input_seq_weights = clustal_weights_run(&mut m3.cw, input_seqs, &m3.guide_tree);
     m3.pp3.ap = m3.ap.clone();
-    let msa = run_pp3(
+    p_prog3_run(
         &mut m3.pp3,
         input_seqs,
         &m3.input_seq_weights,
         &m3.guide_tree,
     );
-    m3.pp3.msa = msa;
     assert!(multi_sequence_is_aligned(&m3.pp3.msa));
 
     // Upstream looks the labels up in the global input, which only one run at a
@@ -103,17 +96,16 @@ where
 
         upgma5_init(&mut m3.u5, &m3.labels, &m3.dist_mx);
         let linkage = m3.ap.as_ref().unwrap().linkage.clone();
-        run_upgma(&mut m3.u5, &linkage, &mut m3.guide_tree);
+        upgma5_run_l75(&mut m3.u5, &linkage, &mut m3.guide_tree);
 
         m3.input_seq_weights = clustal_weights_run(&mut m3.cw, input_seqs, &m3.guide_tree);
         m3.pp3.ap = m3.ap.clone();
-        let msa = run_pp3(
+        p_prog3_run(
             &mut m3.pp3,
             input_seqs,
             &m3.input_seq_weights,
             &m3.guide_tree,
         );
-        m3.pp3.msa = msa;
         assert!(multi_sequence_is_aligned(&m3.pp3.msa));
     }
     m3.final_msa_addr = Some(&m3.pp3.msa as *const MultiSequence as usize);
@@ -133,18 +125,11 @@ pub fn muscle3_write_msa(m3: &Muscle3, file_name: &str) {
 
 /// Run Muscle3 in random-order mode: iteratively add a random sequence to the growing profile.
 #[track_caller]
-pub fn muscle3_run_ro<FNwSmall3, FAlignTwoProfsGivenPath>(
+pub fn muscle3_run_ro(
     m3: &mut Muscle3,
     _ap: &M3AlnParams,
     input_seqs: &MultiSequence,
-    mut nw_small3: FNwSmall3,
-    mut align_two_profs_given_path: FAlignTwoProfsGivenPath,
-) -> MultiSequence
-where
-    FNwSmall3: FnMut(&mut CacheMem3, &Profile3, &Profile3) -> String,
-    FAlignTwoProfsGivenPath:
-        FnMut(&Profile3, f32, &Profile3, f32, &[[f32; 20]; 20], f32, &str, &mut Profile3),
-{
+) -> MultiSequence {
     assert!(m3.ap.is_some());
     assert!(m3.ap.as_ref().unwrap().ready);
     m3.input_seqs_addr = Some(input_seqs as *const MultiSequence as usize);
@@ -194,7 +179,7 @@ where
             );
         }
 
-        let path = nw_small3(&mut cm, &prof_k, &accumulated_prof);
+        let (_score, path) = nw_small3(&mut cm, &prof_k, &accumulated_prof);
 
         // One sequence against k. Upstream has 1/k here, which gives the new
         // sequence the weight 1/(1 + k*k) instead of 1/(k + 1).
@@ -205,21 +190,16 @@ where
         let w1 = relative_weight_one_seq / sum;
         let wn = relative_weight_accumulated_seqs / sum;
 
-        let mut combined_prof = Profile3::default();
-        {
-            let ap = m3.ap.as_ref().unwrap();
-            align_two_profs_given_path(
-                &prof_k,
-                w1,
-                &accumulated_prof,
-                wn,
-                &ap.subst_mx_letter,
-                ap.gap_open,
-                &path,
-                &mut combined_prof,
-            );
-        }
-        accumulated_prof = combined_prof;
+        let ap = m3.ap.as_ref().unwrap();
+        accumulated_prof = align_two_profs_given_path(
+            &prof_k,
+            w1,
+            &accumulated_prof,
+            wn,
+            &ap.subst_mx_letter,
+            ap.gap_open,
+            &path,
+        );
 
         let mut combined_msa = MultiSequence::default();
         align_two_ms_as_given_path(&msa_k, &accumulated_msa, &path, &mut combined_msa);

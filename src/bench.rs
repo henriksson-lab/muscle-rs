@@ -156,6 +156,23 @@ pub fn bench_from_sample(bench: &mut Bench, b: &Bench, pct: uint) {
     }
 }
 
+/// One benchmark case: the loop body of upstream's `Bench::Run`.
+#[track_caller]
+pub fn bench_run_case(
+    ap: &M3AlnParams,
+    ref_name: &str,
+    input: &MultiSequence,
+    ref_msa: &MultiSequence,
+    _q2: bool,
+) -> (f64, f64) {
+    set_global_input_ms(input);
+    let mut m3 = Muscle3::default();
+    let final_msa = muscle3_run(&mut m3, ap, input);
+    let mut qs = QScorer::default();
+    let _ = q_scorer_run_l346(&mut qs, ref_name, &final_msa, ref_msa, qscorer_bysequence());
+    (qs.q as f64, qs.tc as f64)
+}
+
 /// Runs the benchmark for every loaded MSA, accumulating mean Q/TC and returning the final score.
 #[track_caller]
 pub fn bench_run<FRunCase>(
