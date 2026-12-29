@@ -143,6 +143,7 @@ pub mod obj;
 pub mod objmgr;
 pub mod objtype;
 pub mod pairhmm;
+mod pairhmm_simd;
 pub mod pathinfo;
 pub mod pathscorer;
 pub mod permutetree;

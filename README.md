@@ -71,6 +71,14 @@ target/release/muscle_rs --strip-gappy-cols input.fa --output stripped.fa
 
 On Windows, use `target\release\muscle_rs.exe` instead.
 
+## SIMD
+
+The pair-HMM loops use SIMD. The instruction set is chosen at run time (NEON on
+64-bit ARM; SSE2, SSE4.2, AVX2 or AVX-512 on x86; plain code elsewhere), so a
+binary runs on every CPU of its architecture and no `target-cpu` flags are
+needed. The output is identical at every level. Library users need not do
+anything: SIMD is not part of the public API.
+
 ## Library Usage
 
 The high-level API uses a builder pattern and runs the translated MUSCLE core

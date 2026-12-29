@@ -1052,3 +1052,15 @@ replicate upstream bugs; expensive checks go behind the opt-in
   the `_cpp_literal` variants in `eacluster.rs`, `eadistmx.rs`, `searchpd.rs` and
   `hmmparams.rs`. The tests run the functions that the commands use. The model
   of upstream's object manager in `objmgr.rs` is still used by tests only.
+- **D237. SIMD is chosen at run time and is not public.** Rules for SIMD code:
+  - One binary must run on every CPU of its architecture: no `target-cpu` or
+    `target-feature` flags. Use `fearless_simd` (`dispatch!` on `Level::new()`);
+    where it does not suit, const generics over the number of lanes with
+    detection in a caller.
+  - Keep it in private modules (`mod`, `pub(crate)`), with no SIMD types in
+    public signatures. The translated function keeps its name and signature.
+  - Results are bit-identical at every level: the same operations in the same
+    order, no fused multiply-add, no reordered sums. A unit test compares every
+    level of the CPU and the scalar fallback with the plain recurrence.
+  - `pairhmm_simd.rs` holds the rows of `calc_fwd_flat_l12` and
+    `calc_bwd_flat_l10`. IY and JY depend on the previous column and stay scalar.

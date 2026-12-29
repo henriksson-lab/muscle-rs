@@ -1,5 +1,4 @@
 // Generated translation scaffold. Regenerate from CCC output when needed.
-use crate::hotidx::HotIdx;
 #[allow(unused_imports)]
 use crate::*;
 
@@ -60,16 +59,16 @@ pub fn calc_bwd_flat_l10(x: &[byte], lx: uint, y: &[byte], ly: uint, flat: &mut 
         base = (base as isize + base_inc_j) as usize;
     }
 
-    let mut base_i_j = HMMSTATE_COUNT as isize * (lx as isize * ly1 + ly as isize);
-    let mut base_i1_j = base_i_j + base_inc_i;
-    let mut base_i_j1 = base_i_j + base_inc_j;
-    let mut base_i1_j1 = base_i_j + base_inc_i + base_inc_j;
-
     for i in (0..=i_lx).rev() {
         let x_char = if i == i_lx { 0 } else { x[i as usize] };
         let emit_x = ins_score[x_char as usize];
         let match_row = &match_score[x_char as usize];
-        for j in (0..=i_ly).rev() {
+        // Below the last row only the last column; the rest is in `bwd_rows`.
+        let j_min = if i == i_lx { 0 } else { i_ly };
+        for j in (j_min..=i_ly).rev() {
+            let base_i_j = base_inc_i * i + base_inc_j * j;
+            let base_i1_j = base_i_j + base_inc_i;
+            let base_i_j1 = base_i_j + base_inc_j;
             if i == i_lx && j == i_ly {
                 let b = base_i_j as usize;
                 flat[b + HMMSTATE_M as usize] = t_sm;
@@ -77,10 +76,6 @@ pub fn calc_bwd_flat_l10(x: &[byte], lx: uint, y: &[byte], ly: uint, flat: &mut 
                 flat[b + HMMSTATE_IY as usize] = t_si;
                 flat[b + HMMSTATE_JX as usize] = t_sj;
                 flat[b + HMMSTATE_JY as usize] = t_sj;
-                base_i_j -= base_inc_j;
-                base_i1_j -= base_inc_j;
-                base_i_j1 -= base_inc_j;
-                base_i1_j1 -= base_inc_j;
                 continue;
             }
 
@@ -88,60 +83,6 @@ pub fn calc_bwd_flat_l10(x: &[byte], lx: uint, y: &[byte], ly: uint, flat: &mut 
             let emit_y = ins_score[y_char as usize];
             let emit_xy = match_row[y_char as usize];
             let b = base_i_j as usize;
-
-            if i < i_lx && j < i_ly {
-                // SAFETY: flat size and sequence lengths were checked above;
-                // this branch only indexes valid successor DP cells.
-                unsafe {
-                    let next_m = *flat.hget(base_i1_j1 as usize + HMMSTATE_M as usize) + emit_xy;
-                    let next_ix = *flat.hget(base_i1_j as usize + HMMSTATE_IX as usize) + emit_x;
-                    let next_jx = *flat.hget(base_i1_j as usize + HMMSTATE_JX as usize) + emit_x;
-                    let next_iy = *flat.hget(base_i_j1 as usize + HMMSTATE_IY as usize) + emit_y;
-                    let next_jy = *flat.hget(base_i_j1 as usize + HMMSTATE_JY as usize) + emit_y;
-
-                    if i > 0 && j > 0 {
-                        // Match the right-associative LOG_ADD grouping from
-                        // scoretype.h:138: M_M + (M_IX + (M_JX + (M_IY + M_JY))).
-                        let m_m = t_mm + next_m;
-                        let m_ix = t_mi + next_ix;
-                        let m_jx = t_mj + next_jx;
-                        let m_iy = t_mi + next_iy;
-                        let m_jy = t_mj + next_jy;
-                        *flat.hget_mut(b + HMMSTATE_M as usize) = log_add_hack(
-                            m_m,
-                            log_add_hack(m_ix, log_add_hack(m_jx, log_add_hack(m_iy, m_jy))),
-                        );
-                    } else {
-                        *flat.hget_mut(b + HMMSTATE_M as usize) = LOG_ZERO;
-                    }
-
-                    if i > 0 {
-                        *flat.hget_mut(b + HMMSTATE_IX as usize) =
-                            log_add_hack(t_ii + next_ix, t_im + next_m);
-                        *flat.hget_mut(b + HMMSTATE_JX as usize) =
-                            log_add_hack(t_jj + next_jx, t_jm + next_m);
-                    } else {
-                        *flat.hget_mut(b + HMMSTATE_IX as usize) = LOG_ZERO;
-                        *flat.hget_mut(b + HMMSTATE_JX as usize) = LOG_ZERO;
-                    }
-
-                    if j > 0 {
-                        *flat.hget_mut(b + HMMSTATE_IY as usize) =
-                            log_add_hack(t_ii + next_iy, t_im + next_m);
-                        *flat.hget_mut(b + HMMSTATE_JY as usize) =
-                            log_add_hack(t_jj + next_jy, t_jm + next_m);
-                    } else {
-                        *flat.hget_mut(b + HMMSTATE_IY as usize) = LOG_ZERO;
-                        *flat.hget_mut(b + HMMSTATE_JY as usize) = LOG_ZERO;
-                    }
-                }
-
-                base_i_j -= base_inc_j;
-                base_i1_j -= base_inc_j;
-                base_i_j1 -= base_inc_j;
-                base_i1_j1 -= base_inc_j;
-                continue;
-            }
 
             if i < i_lx {
                 assert_eq!(j, i_ly);
@@ -172,11 +113,25 @@ pub fn calc_bwd_flat_l10(x: &[byte], lx: uint, y: &[byte], ly: uint, flat: &mut 
                     flat[b + HMMSTATE_JY as usize] = LOG_ZERO;
                 }
             }
-
-            base_i_j -= base_inc_j;
-            base_i1_j -= base_inc_j;
-            base_i_j1 -= base_inc_j;
-            base_i1_j1 -= base_inc_j;
         }
     }
+
+    let trans = pairhmm_simd::Trans {
+        mm: t_mm,
+        mi: t_mi,
+        mj: t_mj,
+        ii: t_ii,
+        im: t_im,
+        jj: t_jj,
+        jm: t_jm,
+    };
+    pairhmm_simd::bwd_rows(
+        fearless_simd::Level::new(),
+        trans,
+        &ins_score,
+        &match_score,
+        &x[..lx as usize],
+        &y[..ly as usize],
+        &mut flat[..HMMSTATE_COUNT as usize * (lx as usize + 1) * ly1 as usize],
+    );
 }

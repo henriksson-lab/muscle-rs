@@ -1,5 +1,4 @@
 // Generated translation scaffold. Regenerate from CCC output when needed.
-use crate::hotidx::HotIdx;
 #[allow(unused_imports)]
 use crate::*;
 
@@ -103,73 +102,23 @@ pub fn calc_fwd_flat_l12(x: &[byte], lx: uint, y: &[byte], ly: uint, flat: &mut 
         next_base += base_inc_j;
     }
 
-    let mut base_i_j = base_1_1;
-    let mut base_i1_j = base_0_1;
-    let mut base_i_j1 = base_1_0;
-    let mut base_i1_j1 = base_0_0;
-
-    for i in 1..=lx as usize {
-        // SAFETY: x length and byte-indexed score table sizes were checked above.
-        let x_char = unsafe { *x.hget(i - 1) as usize };
-        let emit_x = unsafe { *ins_score.hget(x_char) };
-        let match_row = unsafe { match_score.hget(x_char) };
-        for j in 1..=ly as usize {
-            // SAFETY: x/y and flat dimensions were checked above; the loop
-            // bounds keep all DP bases inside the allocated flat matrix.
-            unsafe {
-                let y_char = *y.hget(j - 1) as usize;
-                let emit_y = *ins_score.hget(y_char);
-                let emit_pair = *match_row.hget(y_char);
-                if i == 1 && j == 1 {
-                    *flat.hget_mut(base_1_1 + HMMSTATE_M as usize) = t_sm + emit_x0_y0;
-                } else {
-                    // C++ `LOG_ADD(M_M, IX_M, JX_M, IY_M, JY_M)` is defined
-                    // right-associative in scoretype.h:138, i.e.
-                    //   M_M + (IX_M + (JX_M + (IY_M + JY_M)))
-                    // log-add is not exactly associative in float32, so we must
-                    // match this grouping to keep posteriors bit-identical with
-                    // the C++ binary.
-                    let m_m = *flat.hget(base_i1_j1 + HMMSTATE_M as usize) + t_mm;
-                    let ix_m = *flat.hget(base_i1_j1 + HMMSTATE_IX as usize) + t_im;
-                    let jx_m = *flat.hget(base_i1_j1 + HMMSTATE_JX as usize) + t_jm;
-                    let iy_m = *flat.hget(base_i1_j1 + HMMSTATE_IY as usize) + t_im;
-                    let jy_m = *flat.hget(base_i1_j1 + HMMSTATE_JY as usize) + t_jm;
-                    let sum_prev = log_add_hack(
-                        m_m,
-                        log_add_hack(ix_m, log_add_hack(jx_m, log_add_hack(iy_m, jy_m))),
-                    );
-                    *flat.hget_mut(base_i_j + HMMSTATE_M as usize) = sum_prev + emit_pair;
-                }
-
-                let prev_m_i1_j = *flat.hget(base_i1_j + HMMSTATE_M as usize);
-                let prev_m_i_j1 = *flat.hget(base_i_j1 + HMMSTATE_M as usize);
-                *flat.hget_mut(base_i_j + HMMSTATE_IX as usize) = log_add_hack(
-                    *flat.hget(base_i1_j + HMMSTATE_IX as usize) + t_ii,
-                    prev_m_i1_j + t_mi,
-                ) + emit_x;
-                *flat.hget_mut(base_i_j + HMMSTATE_JX as usize) = log_add_hack(
-                    *flat.hget(base_i1_j + HMMSTATE_JX as usize) + t_jj,
-                    prev_m_i1_j + t_mj,
-                ) + emit_x;
-                *flat.hget_mut(base_i_j + HMMSTATE_IY as usize) = log_add_hack(
-                    *flat.hget(base_i_j1 + HMMSTATE_IY as usize) + t_ii,
-                    prev_m_i_j1 + t_mi,
-                ) + emit_y;
-                *flat.hget_mut(base_i_j + HMMSTATE_JY as usize) = log_add_hack(
-                    *flat.hget(base_i_j1 + HMMSTATE_JY as usize) + t_jj,
-                    prev_m_i_j1 + t_mj,
-                ) + emit_y;
-            }
-
-            base_i_j += base_inc_j;
-            base_i1_j += base_inc_j;
-            base_i_j1 += base_inc_j;
-            base_i1_j1 += base_inc_j;
-        }
-
-        base_i_j += base_inc_j;
-        base_i1_j += base_inc_j;
-        base_i_j1 += base_inc_j;
-        base_i1_j1 += base_inc_j;
-    }
+    let trans = pairhmm_simd::Trans {
+        mm: t_mm,
+        mi: t_mi,
+        mj: t_mj,
+        ii: t_ii,
+        im: t_im,
+        jj: t_jj,
+        jm: t_jm,
+    };
+    pairhmm_simd::fwd_rows(
+        fearless_simd::Level::new(),
+        trans,
+        t_sm,
+        &ins_score,
+        &match_score,
+        &x[..lx as usize],
+        &y[..ly as usize],
+        &mut flat[..HMMSTATE_COUNT as usize * (lx as usize + 1) * ly1],
+    );
 }
