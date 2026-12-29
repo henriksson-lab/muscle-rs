@@ -542,8 +542,8 @@ first.
   like (0, 0) are valid but never chosen. With two one-sequence profiles no
   pair can ever be chosen. With larger profiles the sample is biased, as
   the diagonal pairs are left out.
-- muscle-rs keeps the upstream sampling, because changing it would change
-  alignments on valid input (D80). The failed assert dies with upstream's
+- muscle-rs keeps the upstream sampling: it is a heuristic, and no loss of
+  accuracy has been shown (D80, D236). The failed assert dies with upstream's
   text instead of panicking.
 
 ### U82 — `-m3refine` cannot handle one or two sequences
@@ -1119,7 +1119,8 @@ first.
   instead of `((A,B),(C,D))`. In 60 random matrices the tree was wrong for 24
   (`biased`, the default) to 42 (`max`), often with negative branch lengths.
 - muscle-rs joins the closest pair in `-upgma5`, `-upgma5_msa` and
-  `-swdistmx`. The aligners keep upstream's guide trees: see D230.
+  `-swdistmx`. The aligners keep upstream's guide trees: there the tree is a
+  heuristic, and no loss of accuracy has been shown (D230, D236).
 
 ### U239 — `USorter` finds nothing if the best target shares one word
 - `TopWordCount/2 - 1` (`usorter.cpp:111`) wraps to 2^32 - 1 for a count of 1,

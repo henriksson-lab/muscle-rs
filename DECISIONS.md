@@ -348,7 +348,7 @@ replicate upstream bugs; expensive checks go behind the opt-in
   by its file extension and (since D163, which supersedes the earlier
   "ignores the `-mega` flag") with the `-mega` flag, as upstream.
 - **D80 (round 3). `GetPairs` keeps upstream's cross-profile `i == j`
-  skip; revisit later** (U81). The skip leaves out valid pairs and biases
+  skip** (U81). The skip leaves out valid pairs and biases
   the sample. Removing it would change which pairs are sampled, and so the
   alignments `-super4`, `-super5`, `-pprog*` and `-eadistmx_msas` write on
   valid input, so it stays. When too few pairs are found (e.g. two
@@ -1016,8 +1016,12 @@ replicate upstream bugs; expensive checks go behind the opt-in
   (`-super7` too, which builds its tree like `-swdistmx`) keep upstream's
   guide trees, because changing them changes the output of `-align`
   on all bundled files without a clear gain (Q against the references:
-  BB11005 0.568 to 0.547, BB11006 0.562 to 0.576, others equal). Revisit with
-  a larger benchmark, together with D80.
+  BB11005 0.568 to 0.547, BB11006 0.562 to 0.576, others equal).
+- **D236. U81 and U238 stay as upstream in the aligners; settled.** A guide
+  tree and a sample of pairs are heuristics: they are judged by the alignments,
+  and nothing shows that the alignments get better with the changes. Take this
+  up again only with a benchmark that does. The tree commands differ (D230),
+  because there the tree is the result.
 - **D231 (round 20). `-super5`, `-uclust` and `-eacluster` differ from upstream
   where the best cluster shares exactly one word** (U239). In 84 random subsets
   of the bundled families the `-super5` alignment changed for 6; Q rose for one
