@@ -54,6 +54,12 @@ pub fn get_pairs(count1: uint, count2: uint, target_pair_count: uint) -> (Vec<ui
 
     let pair_count = pair_set.len() as uint;
     if pair_count <= target_pair_count / 2 {
+        // The indexes belong to different profiles, so that a pair of equal ones
+        // is valid, and the only one if both have one sequence (MUSCLE-B058).
+        // Upstream never draws it and stops here.
+        if target_pair_count > 0 {
+            return get_all_pairs_l18(count1, count2);
+        }
         myassertfail("PairCount > TargetPairCount/2", "getpairs.cpp", 60);
     }
     pair_set.into_iter().unzip()

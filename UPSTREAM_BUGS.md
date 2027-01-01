@@ -1223,7 +1223,7 @@ first.
 - Evidence: reproduced
 - Location: getpairs.cpp:52, GetPairs
 - Upstream: found in a9a2b744ab7c; latest checked: a9a2b744ab7c (2026-12-29); reported: unknown
-- Port: reproduced
+- Port: partial
 - Old ID: U81
 
 - `muscle -pprog_tree fa/BB11001 -guidetreein t.nwk -paircount 1 -output o.afa`
@@ -1237,9 +1237,13 @@ first.
   like (0, 0) are valid but never chosen. With two one-sequence profiles no
   pair can ever be chosen. With larger profiles the sample is biased, as
   the diagonal pairs are left out.
-- muscle-rs keeps the upstream sampling: it is a heuristic, and no loss of
-  accuracy has been shown (D80, D236). The failed assert dies with upstream's
-  text instead of panicking.
+- Not intended: `GetAllPairs(Count1, Count2)`, which the same function calls for
+  small profiles, includes the pairs with equal indexes, and all callers pass
+  two different profiles.
+- muscle-rs uses all pairs where upstream stops with the failed assert. It
+  otherwise keeps upstream's sample of pairs, so that alignments stay the same:
+  the sample is a heuristic, and of N1 x N2 pairs only min(N1, N2) are never
+  drawn (D80, D236).
 
 ### MUSCLE-B059: `-m3refine` cannot handle two sequences
 - Type: validation
@@ -2841,14 +2845,14 @@ entry on the weights of a single sequence.)
 ### MUSCLE-B141: UPGMA5 joins clusters that are not the closest
 - Type: logic
 - Effect: wrong-result
-- Trigger: default
+- Trigger: option
 - Input: user
-- Severity: high
+- Severity: medium
 - Security: no
 - Evidence: reproduced
 - Location: upgma5.cpp:87, UPGMA5::Run
 - Upstream: found in a9a2b744ab7c; latest checked: a9a2b744ab7c (2026-12-29); reported: unknown
-- Port: partial
+- Port: fixed
 - Old ID: U238
 
 - `UPGMA5::Run` (`upgma5.cpp`): if the nearest neighbor of a row was one of
@@ -2859,8 +2863,11 @@ entry on the weights of a single sequence.)
   instead of `((A,B),(C,D))`. In 60 random matrices the tree was wrong for 24
   (`biased`, the default) to 42 (`max`), often with negative branch lengths.
 - muscle-rs joins the closest pair in `-upgma5`, `-upgma5_msa` and
-  `-swdistmx`. The aligners keep upstream's guide trees: there the tree is a
-  heuristic, and no loss of accuracy has been shown (D230, D236).
+  `-swdistmx`, where the tree is the result. In the aligners the same code makes
+  the guide tree. That is a heuristic, which need not be an exact UPGMA tree, and
+  correcting it gave no clear gain (Q for BB11005 0.568 to 0.547, for BB11006
+  0.562 to 0.576, others equal), so this is not counted as a bug there, and
+  upstream's guide trees are kept (D230, D236).
 
 ### MUSCLE-B142: `USorter` finds nothing if the best target shares one word
 - Type: integer

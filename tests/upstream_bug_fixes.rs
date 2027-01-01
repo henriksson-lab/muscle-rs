@@ -224,3 +224,21 @@ fn cmp_ref_msas_honours_max_gap_fract() {
         assert_eq!(compared(args), expected, "{args}");
     }
 }
+
+/// MUSCLE-B058: the only pair of sequences of two profiles with one sequence
+/// each has equal indexes, and is a valid one.
+#[test]
+fn profiles_with_one_sequence_have_a_pair() {
+    let d = case(
+        "paircount",
+        &[
+            ("fa", ">a\nMKVLAWGHT\n>b\nMKVLAGHT\n>c\nMKLAWGHST\n>d\nMKLAWGHS\n"),
+            ("t", "((a:0.1,b:0.2):0.3,(c:0.4,d:0.5):0.6);\n"),
+        ],
+    );
+    run(&d, "-pprog_tree fa -guidetreein t -paircount 1 -output o");
+    let mut aligned = rows(&text(&d, "o"));
+    aligned.sort();
+    let residues: Vec<String> = aligned.iter().map(|(_, s)| s.replace('-', "")).collect();
+    assert_eq!(residues, ["MKVLAWGHT", "MKVLAGHT", "MKLAWGHST", "MKLAWGHS"]);
+}

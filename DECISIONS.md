@@ -355,8 +355,8 @@ differences from upstream are summarised in [DEVIATIONS.md](DEVIATIONS.md), whic
   the sample. Removing it would change which pairs are sampled, and so the
   alignments `-super4`, `-super5`, `-pprog*` and `-eadistmx_msas` write on
   valid input, so it stays. When too few pairs are found (e.g. two
-  one-sequence profiles with `-paircount 1`) muscle-rs dies with upstream's
-  `getpairs.cpp(60)` assert text. The `uint` arithmetic in `GetPairs` wraps
+  one-sequence profiles with `-paircount 1`) upstream dies with the
+  `getpairs.cpp(60)` assert; muscle-rs uses all pairs instead (MUSCLE-B058). The `uint` arithmetic in `GetPairs` wraps
   as in C++.
 - **D81 (round 3). `-super4` / `-super5` with `-paircount 0` die with
   "-paircount must be > 0"** (U80). Upstream uses `-paircount` as the
