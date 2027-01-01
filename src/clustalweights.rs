@@ -15,6 +15,10 @@ pub fn clustal_weights_run(cw: &mut ClustalWeights, ms: &MultiSequence, t: &Tree
     let root = t.root_node_index;
     let node_count = t.node_count;
     let seq_count = ms.seqs.len() as uint;
+    if seq_count == 1 {
+        // The tree has no edges, so upstream gets 0/0.
+        return vec![1.0];
+    }
     let mut weights = vec![f32::MAX; seq_count as usize];
 
     cw.node_to_subtree_size.clear();

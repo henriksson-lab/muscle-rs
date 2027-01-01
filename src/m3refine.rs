@@ -17,8 +17,13 @@ pub fn normalize_weights(seq_weights: &mut [f32]) {
 }
 
 /// Randomly split the integer range `0..n` into three contiguous index groups.
+/// With `n` below 3, some groups are empty.
 pub fn split_indexes3(n: uint) -> Vec<Vec<uint>> {
     let mut index_vec = vec![Vec::new(), Vec::new(), Vec::new()];
+    if n == 1 {
+        index_vec[0].push(0);
+        return index_vec;
+    }
 
     let mut ix0 = randu32() % (n - 1);
     let mut ix1 = randu32() % (n - 1);
@@ -71,6 +76,23 @@ where
     );
     let _current_best_self_score = profile3_get_self_score(&prof3);
 
+    let set_profile = |prof: &mut Profile3, sub_msa: &MultiSequence, weights: &mut [f32]| {
+        // A group without sequences has an empty profile (fewer than three sequences).
+        if !weights.is_empty() {
+            normalize_weights(weights);
+            profile3_from_msa(prof, sub_msa, subst_mx_letter, gap_open, weights);
+        }
+    };
+    // The profile is also empty if all rows of the group are gaps. The other
+    // one is then aligned to gaps only; upstream fails on both cases.
+    let mut get_path = |cm: &mut CacheMem3, prof_a: &Profile3, prof_b: &Profile3| {
+        if prof_a.pps.is_empty() || prof_b.pps.is_empty() {
+            "D".repeat(prof_a.pps.len()) + &"I".repeat(prof_b.pps.len())
+        } else {
+            nw_small3(cm, prof_a, prof_b)
+        }
+    };
+
     let mut cm = CacheMem3::default();
     let mut out = String::new();
     for _iter in 0..32 {
@@ -79,16 +101,6 @@ where
         let sub_msa0 = multi_sequence_project_l3(&current_best_msa, &index_vec[0]);
         let sub_msa1 = multi_sequence_project_l3(&current_best_msa, &index_vec[1]);
         let sub_msa2 = multi_sequence_project_l3(&current_best_msa, &index_vec[2]);
-        // A block made only of all-gap rows projects to zero columns; C++
-        // NWSmall3 then dereferences an empty profile (U172).
-        for sub_msa in [&sub_msa0, &sub_msa1, &sub_msa2] {
-            if multi_sequence_get_col_count(sub_msa) == 0 {
-                die(&format!(
-                    "-m3refine: sub-alignment of all-gap rows has no columns (>{})",
-                    sub_msa.seqs[0].label
-                ));
-            }
-        }
 
         let mut seq_weights0 = Vec::new();
         let mut seq_weights1 = Vec::new();
@@ -104,38 +116,16 @@ where
             seq_weights2.push(seq_weights[seq_index as usize]);
         }
 
-        normalize_weights(&mut seq_weights0);
-        normalize_weights(&mut seq_weights1);
-        normalize_weights(&mut seq_weights2);
-
         let mut prof0 = Profile3::default();
         let mut prof1 = Profile3::default();
         let mut prof2 = Profile3::default();
-        profile3_from_msa(
-            &mut prof0,
-            &sub_msa0,
-            subst_mx_letter,
-            gap_open,
-            &seq_weights0,
-        );
-        profile3_from_msa(
-            &mut prof1,
-            &sub_msa1,
-            subst_mx_letter,
-            gap_open,
-            &seq_weights1,
-        );
-        profile3_from_msa(
-            &mut prof2,
-            &sub_msa2,
-            subst_mx_letter,
-            gap_open,
-            &seq_weights2,
-        );
+        set_profile(&mut prof0, &sub_msa0, &mut seq_weights0);
+        set_profile(&mut prof1, &sub_msa1, &mut seq_weights1);
+        set_profile(&mut prof2, &sub_msa2, &mut seq_weights2);
 
-        let path01 = nw_small3(&mut cm, &prof0, &prof1);
-        let path02 = nw_small3(&mut cm, &prof0, &prof2);
-        let path12 = nw_small3(&mut cm, &prof1, &prof2);
+        let path01 = get_path(&mut cm, &prof0, &prof1);
+        let path02 = get_path(&mut cm, &prof0, &prof2);
+        let path12 = get_path(&mut cm, &prof1, &prof2);
 
         let iter_log = format!("\nPath01={path01}\nPath02={path02}\nPath12={path12}\n");
         log(&iter_log);

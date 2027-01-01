@@ -59,6 +59,18 @@ pub fn do1(confidences: &[f64], conf_label: &str, dec: i32) -> String {
     format!(">{conf_label}\n{conf_seq}\n")
 }
 
+/// Returns `label`, or the first of `label dupelabel1`, `label dupelabel2` ...
+/// that is not in `labels`. Duplicates in FASTA files are renamed in the same way.
+fn unused_label(label: &str, labels: &[String]) -> String {
+    let mut new_label = label.to_string();
+    let mut i = 0;
+    while labels.contains(&new_label) {
+        i += 1;
+        new_label = format!("{label} dupelabel{i}");
+    }
+    new_label
+}
+
 /// `addconfseq` subcommand: emits each MSA in the ensemble with confidence pseudo-sequences prepended.
 #[track_caller]
 pub fn cmd_addconfseq(
@@ -78,13 +90,17 @@ pub fn cmd_addconfseq(
         ensemble_sort_msa(&e, ref_msa);
     }
 
-    let new_labels = [conf_label.to_string(), format!("{conf_label}2")];
-    let new_labels = &new_labels[..if confseq1 { 1 } else { 2 }];
-    if let Some(label) = new_labels.iter().find(|l| e.labels0.contains(l)) {
-        warning(&format!(
-            "Input already has a sequence >{label}, output has duplicate labels"
-        ));
+    // Upstream writes the same label twice if the input already has it.
+    let new_labels = [conf_label.to_string(), format!("{conf_label}2")]
+        .map(|label| (unused_label(&label, &e.labels0), label));
+    for (new_label, label) in &new_labels[..if confseq1 { 1 } else { 2 }] {
+        if new_label != label {
+            warning(&format!(
+                "Input already has a sequence >{label}, confidences are written as >{new_label}"
+            ));
+        }
     }
+    let [(conf_label, _), (conf_label2, _)] = &new_labels;
 
     let msa_count = e.msas.len() as uint;
     let seq_count = ensemble_get_seq_count(&e);
@@ -107,7 +123,7 @@ pub fn cmd_addconfseq(
             out.push_str(&do1(&confidences, conf_label, -1));
         } else {
             out.push_str(&do1(&confidences, conf_label, 1));
-            out.push_str(&do1(&confidences, &format!("{conf_label}2"), 2));
+            out.push_str(&do1(&confidences, conf_label2, 2));
         }
 
         for seq_index in 0..seq_count {

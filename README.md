@@ -219,16 +219,14 @@ intent is clear. The verified upstream bugs, with reproducers, are listed in
   `-fa2efa`, which exit 0), empty or all-gap sequences,
   residues with bytes ≥ 0x80, unaligned FASTA given to MSA commands,
   mega files with out-of-alphabet symbols or zero-length chains,
-  `-anchor_letter` values that are not one ASCII character, k-mer distances
-  on sequences shorter than the word length, `-shrub` with fewer than 2
+  `-anchor_letter` values that are not one ASCII character, `-shrub` with fewer than 2
   shrubs, `-core_blocks` without `-output`, `-labels2randomchaintree` with
   fewer than 2 labels, negative, NaN or infinite values in a `-hmmin` file,
   `-upgma5` distance matrices with missing pairs, an empty or non-finite
   `-gridspec` / `-spatterspec`, malformed `.masm` files, a `-swmasm`
   MASM whose features don't match the `-query` mega file, mega
   frequencies or feature weights (NaN, infinite or too large) that make
-  the pair-HMM scores of an aligned pair NaN, `-permute_tree` on a two-leaf tree without parentheses, and
-  `-m3refine` when a random block of rows is all gaps.
+  the pair-HMM scores of an aligned pair NaN, and `-permute_tree` on a two-leaf tree without parentheses.
 - Working where upstream always fails: `-perm abc|acb|bca` and
   permutation-based ensembles (upstream `Tree::Ladderize` corrupts edge
   lengths; output equals upstream with that one-line fix), `-super7`, `-sw`,
@@ -242,7 +240,9 @@ intent is clear. The verified upstream bugs, with reproducers, are listed in
   `-bench` / `-bench_blosums` (upstream dies in `GetGSIByLabel`),
   `-trimtoref` / `-trimtoref_efa` when test and reference have different
   sequence counts, `-muscle3 -treeiters 0` on one sequence (upstream frees
-  it twice), `-mega_msas` (the AA feature file holds amino letters;
+  it twice), `-muscle3` and `-m3select` with sequences shorter than a word of
+  the k-mer distance, `-m3refine` with one or two sequences or all-gap rows,
+  `-hmmdump -nt`, `-mega_msas` (the AA feature file holds amino letters;
   upstream writes every residue as the byte 0xFF).
 - Deeply nested Newick trees are parsed without stack overflow.
 

@@ -1938,17 +1938,14 @@ pub fn str_to_mem_bytes(s: &str) -> f64 {
     }
 }
 
-/// Replaces every occurrence of `a` in `s` with `_b`; returns true on any change.
+/// Replaces the first occurrence of `a` in `s` with `b`; returns false if there is none.
+/// Upstream drops everything from `a` on.
 #[track_caller]
-pub fn replace(s: &mut String, a: &str, _b: &str) -> bool {
+pub fn replace(s: &mut String, a: &str, b: &str) -> bool {
     let Some(n) = s.find(a) else {
         return false;
     };
-    let mut t = String::new();
-    for c in s[..n].chars() {
-        t.push(c);
-    }
-    *s = t;
+    s.replace_range(n..n + a.len(), b);
     true
 }
 

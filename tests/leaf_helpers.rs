@@ -1134,7 +1134,7 @@ fn path_and_string_helpers_match_cpp_behavior() {
     assert_eq!(all_space, " \t\n");
     let mut r = "abcXYZdef".to_string();
     assert!(replace(&mut r, "XYZ", "123"));
-    assert_eq!(r, "abc");
+    assert_eq!(r, "abc123def");
     assert!(!replace(&mut r, "XYZ", "123"));
     assert_eq!(get_acc_from_label("abc_123 rest"), "abc_123");
     assert_eq!(get_acc_from_label("abc-123"), "abc");

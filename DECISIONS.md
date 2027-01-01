@@ -86,9 +86,9 @@ differences from upstream are summarised in [DEVIATIONS.md](DEVIATIONS.md), whic
   - A NaN distance dies.
   - With one sequence, `-swdistmx` writes `(a);`, as upstream does when it
     doesn't crash.
-- **D18. A k-mer self-count of 0 dies.** This happens for sequences shorter
-  than the word length. Upstream makes NaN and later asserts.
-  *Revisit:* treat the distance as maximal instead of dying.
+- **D18. A k-mer self-count of 0 gives the maximal distance, 3.** This happens
+  for sequences shorter than the word length. Upstream makes NaN and later
+  asserts. muscle-rs died until 2027-01-01 (D238).
 - **D19. `myipow(0, y)` returns 0.** Upstream divides by zero.
 - **D20. `-qscore_oldcode X` reads `X`.** Upstream reads the `-qscore` option
   and so can't be used at all.
@@ -178,7 +178,7 @@ differences from upstream are summarised in [DEVIATIONS.md](DEVIATIONS.md), whic
   sequences (`guidetreejoinorder.cpp`, `pprog2.cpp`, `tree.cpp(1504)`);
   `-upgma5` matrices with missing pairs, bad fields or `-eadist` values
   outside [0,1]; `-divide_tree` labels whose LCA is the root; all-zero
-  `-hmmin` groups (`hmmparams.cpp` sums); `-hmmdump -nt`; unaligned
+  `-hmmin` groups (`hmmparams.cpp` sums); unaligned
   `-profalign` input; and `-make_substmx -minpctid` without `-maxpctid`.
   Some of these are plain `assert()` upstream (`upgma5.cpp:197`,
   `multisequence.cpp:144`, `guidetreejoinorder.cpp:201`), so upstream aborts
@@ -365,7 +365,7 @@ differences from upstream are summarised in [DEVIATIONS.md](DEVIATIONS.md), whic
   would loop forever.
 - **D82 (round 3). Input-reachable asserts in the M3 and PProg commands die
   with upstream's assert text** (extends D35). This covers `-m3refine` on
-  unaligned input or with one or two sequences (U82), unaligned input to
+  unaligned input, unaligned input to
   `-profprof3`, `-msaselfscore3`, `-build_prof3`, `-upgma5_msa`, `-pprog`,
   `-eadistmx_msas` (`multisequence.cpp(144)`, `alnmsasflat.cpp(13)`), and
   the `-pprog`, `-pprogt`, `-pprog2` list and `-joins` checks (fewer than
@@ -801,11 +801,12 @@ differences from upstream are summarised in [DEVIATIONS.md](DEVIATIONS.md), whic
   assert failed: Conf >= 0 && Conf <= 1`), not a Rust assert ("Internal
   error"). A one-row MSA with a gap column (NaN confidence) reaches it, as
   upstream does.
-- **D175 (round 12). `-m3refine` on an MSA with an all-gap row.** Each of
+- **D175 (round 12). `-m3refine` on an MSA with an all-gap row.**
+  Superseded by D238: such rows are now accepted. Each of
   the 32 iterations splits the rows into three random contiguous blocks
   and projects them (all-gap columns deleted). A block of only all-gap rows
   has no columns and upstream segfaults in `NWSmall3` (U172). muscle-rs
-  dies at that point with "-m3refine: sub-alignment of all-gap rows has no
+  died at that point with "-m3refine: sub-alignment of all-gap rows has no
   columns (>label)", not up front: with a lucky split upstream completes,
   and the iterations before the failing one log as upstream. Other
   `NWSmall3` callers (`-muscle3`, `-m3select`, `-m3ensemble`, `-pprog3`,
@@ -915,6 +916,8 @@ differences from upstream are summarised in [DEVIATIONS.md](DEVIATIONS.md), whic
   upstream binary built on the same platform. Other platforms get the glibc
   stream, which may differ from their own `rand()`. *Revisit:* add their
   generator if that matters.
+  Upstream's output can therefore differ between platforms: `-super7` on
+  `BB11005.mega` does for macOS and Linux, so `tests/data` has a file for each.
 - **D201 (round 15). Unknown protein distances (U181).** −1 is never a hit
   in `-searchpd` / `-uclustpd` / `-super6` clustering; averages skip it; and
   in distance matrices for trees (`-upgma5_msa`, `-super6`) it becomes twice
@@ -973,7 +976,7 @@ differences from upstream are summarised in [DEVIATIONS.md](DEVIATIONS.md), whic
   orders the whole output of `-super4`, `-super6` and `-super7`. A `-gridspec`
   without `gapopen` or `center` uses the command-line or default value.
   `-hmmout` includes `-s_is` etc. `-build_guide_tree`, empty upstream, dies.
-  Not changed: `-cmp_ref_msas -max_gap_fract` has no effect.
+  `-cmp_ref_msas -max_gap_fract` had no effect until D238.
 - **D220 (round 17). Scoring fixes** (U219, U220, U222). `-efastats -ref` skips
   lower-case columns (and so, like the other scoring commands, dies on a
   column with mixed case or a reference without upper-case columns), and TC skips columns with a single letter. TC of
@@ -1067,3 +1070,19 @@ differences from upstream are summarised in [DEVIATIONS.md](DEVIATIONS.md), whic
     level of the CPU and the scalar fallback with the plain recurrence.
   - `pairhmm_simd.rs` holds the rows of `calc_fwd_flat_l12` and
     `calc_bwd_flat_l10`. IY and JY depend on the previous column and stay scalar.
+- **D238 (2027-01-01). Further upstream bugs fixed** (MUSCLE-B036, B043, B053,
+  B059, B060, B071, B102, B157). Output for input that upstream accepts changes
+  only for `-addconfseq` with a label that exists and for `-cmp_ref_msas
+  -max_gap_fract` below 1. Choices:
+  - Sequences shorter than a k-mer word have the distance 3 to all others, also
+    to identical ones. It is the distance without a common word, as for
+    sequences with only wildcards. It is only used for the first guide tree;
+    the next one (`-treeiters`) uses the alignment.
+  - `-m3refine`: a group without columns (no sequences, or only gaps) has an
+    empty profile, and the other group is aligned to gaps.
+  - `-addconfseq`: the new row is renamed, not the one in the input, in the same
+    way as duplicate labels of FASTA files. Replacing the old rows would lose
+    data if they are not confidences; refusing would be stricter than needed.
+  - `-cmp_ref_msas -max_gap_fract` applies to the reference only, where upstream
+    uses it in the other scoring commands.
+  - `-hmmdump -nt` writes the first report for amino acids as upstream does.

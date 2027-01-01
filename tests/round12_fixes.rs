@@ -3,9 +3,8 @@
 //! library `build()` works from a thread that is already panicking (D171),
 //! NaN/inf Mega frequencies die before the pair-HMM (D172), `-permute_tree`
 //! on a two-leaf unrooted tree dies (D173) and `-addconfseq` on a one-row
-//! MSA fails upstream's assert (D174), `-m3refine` on an all-gap row dies
-//! (D175), `-super7` multi-shrub joins check sequences like upstream (D176)
-//! and `-threads`/`-distmxin` unused warnings follow upstream (D177).
+//! MSA fails upstream's assert (D174), `-super7` multi-shrub joins check
+//! sequences like upstream (D176) and `-threads`/`-distmxin` unused warnings follow upstream (D177).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -179,17 +178,6 @@ fn addconfseq_accepts_all_gap_columns() {
     assert!(
         out.contains("\n++00+\n") && out.contains("\nMK--A\n"),
         "{out}"
-    );
-}
-
-#[test]
-fn m3refine_all_gap_row_dies_cleanly() {
-    let d = tmp_dir("m3refine");
-    let input = repo_path("upstream-bugs/inputs/m3refine_gaprow.afa");
-    assert_rejected(
-        &d,
-        &["-m3refine", &input],
-        "-m3refine: sub-alignment of all-gap rows has no columns (>2lef_A)",
     );
 }
 

@@ -168,7 +168,14 @@ fn super7_reads_mega_with_flag_or_extension() {
     let d = tmp_dir("s7mega");
     let (mega, plain) = mega_inputs(&d);
     let tree = repo_path("tests/data/BB11005_mega.tre");
-    let expected = std::fs::read(repo_path("tests/data/BB11005_mega_super7_cpp.afa")).unwrap();
+    // Refinement draws from the C library's `rand()`, so upstream's alignment
+    // depends on the platform (D200). Both files are upstream's output.
+    let expected = std::fs::read(repo_path(if cfg!(target_os = "macos") {
+        "tests/data/BB11005_mega_super7_cpp.afa"
+    } else {
+        "tests/data/BB11005_mega_super7_linux_cpp.afa"
+    }))
+    .unwrap();
     for (i, args) in [
         vec![mega.as_str()],
         vec![mega.as_str(), "-mega"],

@@ -11,9 +11,16 @@ pub fn pair_hmm_write_params_report_l4(file_name: &str) {
     write_output_file(file_name, pair_hmm_write_params_report_l13());
 }
 
-/// Renders the current pair-HMM probabilities and scores as a C-style report string.
+/// Renders the current amino acid pair-HMM probabilities and scores as a C-style report string.
 #[track_caller]
 pub fn pair_hmm_write_params_report_l13() -> String {
+    pair_hmm_params_report(AMINO_ALPHA)
+}
+
+/// As [`pair_hmm_write_params_report_l13`], for the letters of `alpha`.
+/// Upstream always sums over the 20 amino acids, which fails after `-nt`.
+#[track_caller]
+fn pair_hmm_params_report(alpha: &str) -> String {
     let fmt5 = |x: f32| -> String { c_fmt_g(f64::from(x), 5) };
     let start_score = *PAIR_HMM_START_SCORE
         .lock()
@@ -156,12 +163,12 @@ pub fn pair_hmm_write_params_report_l13() -> String {
         fmt5(trans_prob_il_m)
     ));
 
-    let a = b"ACDEFGHIKLMNPQRSTVWY";
-    assert_eq!(a.len(), 20);
-    let mut ins_probs = vec![0.0_f32; 20];
-    let mut ins_scores = vec![0.0_f32; 20];
+    let a = alpha.as_bytes();
+    let n = a.len();
+    let mut ins_probs = vec![0.0_f32; n];
+    let mut ins_scores = vec![0.0_f32; n];
     let mut sum = 0.0_f32;
-    for i in 0..20 {
+    for i in 0..n {
         let letter = a[i] as usize;
         let score = ins_score[letter];
         let prob = score.exp();
@@ -169,19 +176,16 @@ pub fn pair_hmm_write_params_report_l13() -> String {
         ins_scores[i] = score;
         sum += prob;
     }
-    // Reachable with `-hmmdump DIR -nt`: this amino-only report is run on
-    // nucleotide params. Upstream fails the same assert (after writing part
-    // of the report).
     if !myfeq(sum as f64, 1.0) {
         myassertfail("feq(Sum, 1.0)", "hmmdump.cpp", 145);
     }
 
-    let mut emit_probs = vec![vec![0.0_f32; 20]; 20];
-    let mut emit_scores = vec![vec![0.0_f32; 20]; 20];
+    let mut emit_probs = vec![vec![0.0_f32; n]; n];
+    let mut emit_scores = vec![vec![0.0_f32; n]; n];
     sum = 0.0;
-    for i in 0..20 {
+    for i in 0..n {
         let letter_a = a[i] as usize;
-        for j in 0..20 {
+        for j in 0..n {
             let letter_b = a[j] as usize;
             let score = match_score[letter_a][letter_b];
             let prob = score.exp();
@@ -195,24 +199,24 @@ pub fn pair_hmm_write_params_report_l13() -> String {
     }
 
     out.push('\n');
-    out.push_str("const float InsProbs[20] =\n");
+    out.push_str(&format!("const float InsProbs[{n}] =\n"));
     out.push_str("\t{\n");
-    for i in 0..20 {
+    for i in 0..n {
         out.push_str(&format!("\t{},\t// {}\n", fmt5(ins_probs[i]), a[i] as char));
     }
     out.push_str("\t};\n");
 
     out.push('\n');
-    out.push_str("const float EmitProbs[20][20] =\n");
+    out.push_str(&format!("const float EmitProbs[{n}][{n}] =\n"));
     out.push_str("\t{\n");
     out.push_str("//\t      ");
     for c in a {
         out.push_str(&format!("        {}", *c as char));
     }
     out.push('\n');
-    for i in 0..20 {
+    for i in 0..n {
         out.push_str(&format!("/* {} */ {{ ", a[i] as char));
-        for j in 0..20 {
+        for j in 0..n {
             out.push_str(&format!(" {}", fmt5(emit_probs[i][j])));
         }
         out.push_str(&format!(" }} // {}\n", a[i] as char));
@@ -265,9 +269,9 @@ pub fn pair_hmm_write_params_report_l13() -> String {
     ));
 
     out.push('\n');
-    out.push_str("const float InsScores[20] =\n");
+    out.push_str(&format!("const float InsScores[{n}] =\n"));
     out.push_str("\t{\n");
-    for i in 0..20 {
+    for i in 0..n {
         out.push_str(&format!(
             "\t{},\t// {}\n",
             fmt5(ins_scores[i]),
@@ -277,16 +281,16 @@ pub fn pair_hmm_write_params_report_l13() -> String {
     out.push_str("\t};\n");
 
     out.push('\n');
-    out.push_str("const float EmitScores[20][20] =\n");
+    out.push_str(&format!("const float EmitScores[{n}][{n}] =\n"));
     out.push_str("\t{\n");
     out.push_str("//\t      ");
     for c in a {
         out.push_str(&format!("        {}", *c as char));
     }
     out.push('\n');
-    for i in 0..20 {
+    for i in 0..n {
         out.push_str(&format!("/* {} */ {{ ", a[i] as char));
-        for j in 0..20 {
+        for j in 0..n {
             out.push_str(&format!(" {}", fmt5(emit_scores[i][j])));
         }
         out.push_str(&format!(" }} // {}\n", a[i] as char));
@@ -321,7 +325,7 @@ where
     cmd_line_update(&mut hp);
     hmm_params_to_pair_hmm(&hp);
     let params_report2 = format!("{out_dir}params_report2.txt");
-    pair_hmm_write_params_report_l4(&params_report2);
+    write_output_file(&params_report2, pair_hmm_params_report(&hp.alpha));
 
     let hmm2 = format!("{out_dir}hmm2.tsv");
     hmm_params_to_file(&hp, &hmm2);

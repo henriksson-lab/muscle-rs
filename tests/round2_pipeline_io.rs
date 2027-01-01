@@ -344,9 +344,5 @@ fn misc_invalid_input_dies_cleanly() {
     );
     assert_dies_with(&o, "make_substmx.cpp(88) assert failed: optset_maxpctid");
 
-    // -hmmdump -nt: the amino-only report fails like upstream.
-    std::fs::create_dir_all(d.join("hd")).unwrap();
-    let o = run(&d, &["-hmmdump", "hd/", "-nt"]);
-    assert_dies_with(&o, "hmmdump.cpp(145) assert failed: feq(Sum, 1.0)");
     std::fs::remove_dir_all(&d).unwrap();
 }

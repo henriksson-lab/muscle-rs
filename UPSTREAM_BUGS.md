@@ -763,7 +763,7 @@ Hidden by MUSCLE-B023. Every other caller of `TraceBackBitSW` passes `Besti+1, B
 - Evidence: reproduced
 - Location: hmmdump.cpp:130-168, cmd_hmmdump
 - Upstream: found in a9a2b744ab7c; latest checked: a9a2b744ab7c (2026-12-29); reported: unknown
-- Port: reproduced
+- Port: fixed
 - Old ID: U50
 
 - `muscle -hmmdump hd/ -nt`
@@ -771,7 +771,10 @@ Hidden by MUSCLE-B023. Every other caller of `TraceBackBitSW` passes `Besti+1, B
   `hmm.tsv`, `params_report.txt` and part of `params_report2.txt`.
 - Cause: the second parameter report sums insert and match probabilities
   over the 20 amino letters (`hmmdump.cpp:130-168`), but with `-nt` the pair
-  HMM holds nucleotide parameters. muscle-rs fails with the same message.
+  HMM holds nucleotide parameters.
+- muscle-rs writes the second report for A, C, G and T (4 and 4x4 values), and
+  then the other files. The first one, `params_report.txt`, still has the
+  default amino acid parameters, as upstream.
 
 ### MUSCLE-B037: `-align -minsuper N` dies whenever it switches to Super5
 - Type: logic
@@ -903,7 +906,7 @@ Hidden by MUSCLE-B023. Every other caller of `TraceBackBitSW` passes `Besti+1, B
 - Evidence: reproduced
 - Location: kmerdist33.cpp:63; kmerdist66.cpp:80; upgma5.cpp:197
 - Upstream: found in a9a2b744ab7c; latest checked: a9a2b744ab7c (2026-12-29); reported: unknown
-- Port: partial
+- Port: fixed
 - Old ID: U26
 
 - `muscle -muscle3 with_short.fa -output o.afa`, where `with_short.fa` is
@@ -911,7 +914,8 @@ Hidden by MUSCLE-B023. Every other caller of `TraceBackBitSW` passes `Besti+1, B
 - Result: `upgma5.cpp:197 Assertion (Lmin != UINT_MAX)` (exit 134).
 - Cause: the self k-mer count is 0, so `d1 = 0/0` (`kmerdist33.cpp:63`,
   `kmerdist66.cpp:80`), and `std::min` passes the NaN through.
-- muscle-rs makes no NaN, but still refuses such sequences, with a message (D18).
+- muscle-rs aligns such sequences. Their distance to every other sequence is 3,
+  the largest k-mer distance, as there is no word in common (D18, D238).
 
 ### MUSCLE-B044: `-usorter` logs a garbage hit count
 - Type: uninitialized
@@ -1111,12 +1115,12 @@ Hidden by MUSCLE-B023. Every other caller of `TraceBackBitSW` passes `Besti+1, B
 - Evidence: read
 - Location: myutils.cpp:1239-1254, Replace
 - Upstream: found in a9a2b744ab7c; latest checked: a9a2b744ab7c (2026-12-29); reported: unknown
-- Port: reproduced
+- Port: fixed
 - Old ID: section D
 
 `Replace()` truncates at the match and never appends the replacement or the rest of the string: the loop
 `for (i = n+m; i < n; …)` never runs. It is currently unused. Found by reading. The translation (`replace` in
-`src/myutils.rs`) does the same.
+`src/myutils.rs`) replaces the first match and keeps the rest.
 
 ### MUSCLE-B054: `isspace`, `isalpha` and `isalnum` are called with a negative `char`
 - Type: portability
@@ -1247,13 +1251,14 @@ first.
 - Evidence: reproduced
 - Location: m3refine.cpp:15, SplitIndexes3
 - Upstream: found in a9a2b744ab7c; latest checked: a9a2b744ab7c (2026-12-29); reported: unknown
-- Port: reproduced
+- Port: fixed
 - Old ID: U82
 
 - `muscle -m3refine two.afa` (two aligned sequences) gives `m3refine.cpp(7) assert failed: N > 0`.
 - Cause: `SplitIndexes3` splits the sequences into three groups with `randu32()%(N-1)`. With N = 2 one group is
   always empty, so `NormalizeWeights` asserts. With N = 1 this would be `% 0`, but that fails earlier (next entry).
-- muscle-rs dies with the same assert text.
+- muscle-rs treats an empty group as a profile without columns: the other group is aligned to gaps only
+  (`DDDD...` or `IIII...` in the log). The path between the two sequences is computed as usual (D238).
 
 ### MUSCLE-B060: Weights of a single sequence do not sum to 1 (`-m3refine`, `-m3select`)
 - Type: validation
@@ -1265,14 +1270,14 @@ first.
 - Evidence: reproduced
 - Location: profile3.cpp:75, Profile3::FromMSA; clustalweights.cpp, ClustalWeights::Run
 - Upstream: found in a9a2b744ab7c; latest checked: a9a2b744ab7c (2026-12-29); reported: unknown
-- Port: partial
+- Port: fixed
 - Old ID: U82, U237
 
 - `muscle -m3refine one.afa` (one sequence) gives
   `profile3.cpp(75) assert failed: SumWeights > 0.9 && SumWeights < 1.1`.
 - `-m3select` dies with the same assert on one sequence; there it is hidden by MUSCLE-B032.
 - Cause: the Clustal weights of a single sequence do not sum to 1, so `Profile3::FromMSA` asserts.
-- muscle-rs dies with the same assert text in `-m3refine`; `-m3select` writes the sequence.
+- In muscle-rs a single sequence has the weight 1, so `-m3refine` works; `-m3select` writes the sequence.
 
 ### MUSCLE-B061: `Ensemble::ToUpper` overruns a replicate with fewer sequences
 - Type: memory
@@ -1542,7 +1547,7 @@ first.
 - Evidence: sanitizer
 - Location: m3refine.cpp, M3Refine; nwsmall3.cpp:201, NWSmall3
 - Upstream: found in a9a2b744ab7c; latest checked: a9a2b744ab7c (2026-12-29); reported: unknown
-- Port: partial
+- Port: fixed
 - Old ID: U172
 
 - `muscle -m3refine inputs/m3refine_gaprow.afa` (`ref_alns/BB11001`-like
@@ -1553,9 +1558,7 @@ first.
   projects each, deleting all-gap columns. A block made only of all-gap
   rows has no columns, and `NWSmall3` indexes its empty profile. Distinct
   from MUSCLE-B059 (one or two sequences).
-- muscle-rs dies with "-m3refine: sub-alignment of all-gap rows has no
-  columns (>label)" at the same point (D175).
-- This is a clean error instead of a crash, but the alignment is still refused.
+- muscle-rs aligns the other block to gaps only, as for MUSCLE-B059 (D238).
 
 ### MUSCLE-B072: `-super6` threads race for the next pair of clusters
 - Type: concurrency
@@ -2157,11 +2160,14 @@ muscle-rs.
 - Evidence: reproduced
 - Location: addconfseq.cpp:73
 - Upstream: found in a9a2b744ab7c; latest checked: a9a2b744ab7c (2026-12-29); reported: unknown
-- Port: partial
+- Port: fixed
 - Old ID: U202
 
 - When the input already has a `_conf_` row, e.g. its own output for an
-  ensemble of one alignment. `-efastats` then rejects the file. muscle-rs writes the same output, with a warning.
+  ensemble of one alignment. `-efastats` then rejects the file.
+- muscle-rs renames the new row to the first unused of `_conf_ dupelabel1`, `_conf_ dupelabel2` ..., as upstream does
+  with duplicate labels in FASTA input, and warns. Likewise for `_conf_2` and `-label`. The rows of the input are kept,
+  and still count as sequences in the confidences.
 
 ### MUSCLE-B103: Nucleotide alignments with many gaps are taken for protein
 - Type: logic
@@ -3118,10 +3124,12 @@ count up to 92682 sequences and dies above that.
 - Evidence: read
 - Location: cmp_ref_msas.cpp:27,38, cmd_cmp_ref_msas; qscorer.cpp:452, QScorer::SetRefColIsAligned
 - Upstream: found in a9a2b744ab7c; latest checked: a9a2b744ab7c (2026-12-29); reported: unknown
-- Port: reproduced
+- Port: fixed
 - Old ID: D219
 
-The value is stored in `QScorer::m_MaxGapFract`, which `CmpRefMSAs` does not use. muscle-rs has not changed this.
+The value is stored in `QScorer::m_MaxGapFract`, which `CmpRefMSAs` does not use. In muscle-rs a
+reference column with a larger fraction of gaps does not count as aligned, as in the other scoring commands. Without the
+option (default 1) nothing changes.
 
 ### MUSCLE-B158: `-build_guide_tree` does nothing
 - Type: logic

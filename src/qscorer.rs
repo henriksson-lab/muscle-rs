@@ -575,15 +575,18 @@ pub fn q_scorer_set_test_col_is_aligned(qs: &mut QScorer) {
     }
 }
 
-/// Record whether each reference column is considered aligned.
+/// Record whether each reference column is considered aligned, i.e. also has
+/// few enough gaps for `max_gap_fract`, which upstream ignores here.
 #[track_caller]
 pub fn q_scorer_set_ref_col_is_aligned(qs: &mut QScorer) {
     qs.ref_col_is_aligned.clear();
     let ref_msa = qs.ref_msa.as_ref().expect("QScorer ref not set");
     let ref_col_count = multi_sequence_get_col_count(ref_msa);
     for ref_col in 0..ref_col_count {
-        qs.ref_col_is_aligned
-            .push(msa_col_is_aligned(ref_msa, ref_col));
+        qs.ref_col_is_aligned.push(
+            msa_col_is_aligned(ref_msa, ref_col)
+                && msa_col_is_upper(ref_msa, ref_col, qs.max_gap_fract),
+        );
     }
 }
 
