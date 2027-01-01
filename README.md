@@ -2,9 +2,9 @@
 
 A Rust implementation of [MUSCLE](https://drive5.com/muscle5) (MUltiple Sequence Comparison by Log-Expectation), a widely-used multiple sequence alignment tool for biological sequences.
 
-* 2026-12-29: Further audit/fix rounds until one found no medium+ issues: more steps run in parallel (`-super4/5/6/7`, `-eacluster`, `-profalign` and others), the upstream bugs U219-U245 no longer replicated, and the code brought closer to upstream's structure
+* 2026-12-29: Further audit/fix rounds until one found no medium+ issues: more steps run in parallel (`-super4/5/6/7`, `-eacluster`, `-profalign` and others), further upstream bugs (old IDs U219-U245 in [UPSTREAM_BUGS.md](UPSTREAM_BUGS.md)) no longer replicated, and the code brought closer to upstream's structure
 * 2026-12-27: Repeated audit/fix rounds until no medium+ issues remained: options that were silently ignored now honoured, a thread work-split overflow on many-core machines fixed, `.mega` input handled as upstream, remaining reachable panics turned into clean errors, library API errors made quiet; byte-identical to upstream on the parity set (decisions in [DECISIONS.md](DECISIONS.md))
-* 2026-12-26: Audit pass: translation bugs, unsound `unsafe`, a threading race and reachable panics fixed; upstream bugs no longer replicated (see [Differences from upstream](#differences-from-upstream) and [upstream-bugs/](upstream-bugs/README.md)); new opt-in `validateinput` feature
+* 2026-12-26: Audit pass: translation bugs, unsound `unsafe`, a threading race and reachable panics fixed; upstream bugs no longer replicated (see [Differences from upstream](#differences-from-upstream) and [UPSTREAM_BUGS.md](UPSTREAM_BUGS.md)); new opt-in `validateinput` feature
 * 2026-08-15: CI added, bug fixed
 * 2026-05-24: Careful testing on real data now possible. But beware, there is global state that should be removed in future versions!
 
@@ -196,7 +196,7 @@ sequences, `10059` residues, max length `471`).
 
 Upstream `-super6` with more than
 one thread is not deterministic: its cluster distance step races on shared
-counters and on the random generator (U173 in [upstream-bugs/](upstream-bugs/README.md)).
+counters and on the random generator (MUSCLE-B072 and MUSCLE-B073 in [UPSTREAM_BUGS.md](UPSTREAM_BUGS.md)).
 muscle-rs computes that step the way upstream does at `-threads 1`. That is why
 `-super6 BB11005 -threads 5` differs. `-super6`, `-uclustpd` and `-uclustpd2`
 pick new cluster seeds in batches of the thread count, so their output depends
@@ -213,7 +213,7 @@ of bounds, divides by zero or prints garbage on a number of inputs; this
 translation instead stops with a `---Fatal error---` message (exit status 1;
 a `MuscleError` from the library API), or makes the command work where the
 intent is clear. The verified upstream bugs, with reproducers, are listed in
-[upstream-bugs/README.md](upstream-bugs/README.md). In particular:
+[UPSTREAM_BUGS.md](UPSTREAM_BUGS.md). In particular:
 
 - Rejected with an error: empty input (except `-consseq`, `-derep` and
   `-fa2efa`, which exit 0), empty or all-gap sequences,
@@ -246,14 +246,14 @@ intent is clear. The verified upstream bugs, with reproducers, are listed in
   upstream writes every residue as the byte 0xFF).
 - Deeply nested Newick trees are parsed without stack overflow.
 
-**Other differences:**
+**Other differences** (intended ones that are not upstream bugs are listed in [DEVIATIONS.md](DEVIATIONS.md)):
 
 - Some commands complete normally upstream with a wrong result. The largest
   differences on ordinary input: `-super5`, `-uclust` and `-eacluster` also
-  find clusters that share only one word with a sequence (U239), `-super5`
-  puts the inserts of added sequences in the right columns (U180), `-mega2` applies the feature weights once
-  (U232), `-upgma5`, `-upgma5_msa` and `-swdistmx` always join the closest
-  clusters (U238), and `-muscle3_randomorder` weights sequences equally (U240).
+  find clusters that share only one word with a sequence (MUSCLE-B142), `-super5`
+  puts the inserts of added sequences in the right columns (MUSCLE-B074), `-mega2` applies the feature weights once
+  (MUSCLE-B135), `-upgma5`, `-upgma5_msa` and `-swdistmx` always join the closest
+  clusters (MUSCLE-B141), and `-muscle3_randomorder` weights sequences equally (MUSCLE-B143).
 - Carriage returns are stripped from labels (upstream keeps `\r` from CRLF
   files in output labels).
 - A NUL byte inside a label is kept and written out (upstream's C strings

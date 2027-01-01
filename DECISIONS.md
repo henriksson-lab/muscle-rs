@@ -6,6 +6,9 @@ involve. Policy throughout: byte-identical to upstream on valid input; never
 replicate upstream bugs; expensive checks go behind the opt-in
 `validateinput` feature.
 
+Numbers such as U173 are the `Old ID`s in [UPSTREAM_BUGS.md](UPSTREAM_BUGS.md). Decisions that are intended
+differences from upstream are summarised in [DEVIATIONS.md](DEVIATIONS.md), which refers to the numbers here.
+
 ## Error handling
 
 - **D1. User errors call `die()` and stop with upstream's message.**
