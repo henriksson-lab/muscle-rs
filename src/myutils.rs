@@ -34,8 +34,7 @@ pub(crate) static RAND_STATE: std::sync::Mutex<RandState> = std::sync::Mutex::ne
 });
 pub(crate) static PENDING_RAND_SEED: std::sync::Mutex<Option<uint>> = std::sync::Mutex::new(None);
 
-pub(crate) static START_TIME: std::sync::OnceLock<std::time::SystemTime> =
-    std::sync::OnceLock::new();
+pub(crate) static START_TIME: std::sync::OnceLock<std::time::Duration> = std::sync::OnceLock::new();
 
 pub static G_ARGV: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 pub static G_ARG1: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
@@ -271,8 +270,19 @@ pub fn free_buffer(_buffer: &mut Vec<u8>) {}
 
 /// Returns whole seconds elapsed since the first call (initializes the global start time on first use).
 pub fn get_elapsed_secs() -> uint {
-    let start = START_TIME.get_or_init(std::time::SystemTime::now);
-    start.elapsed().map(|d| d.as_secs() as uint).unwrap_or(0)
+    let start = *START_TIME.get_or_init(unix_time);
+    unix_time().saturating_sub(start).as_secs() as uint
+}
+
+/// Time since 1970. Always 0 in a browser (`wasm32-unknown-unknown`), where the
+/// standard library has no clock and panics.
+fn unix_time() -> std::time::Duration {
+    if cfg!(all(target_family = "wasm", target_os = "unknown")) {
+        return std::time::Duration::ZERO;
+    }
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
 }
 
 /// Returns true if `file_name` refers to an existing filesystem entry.
@@ -2312,10 +2322,7 @@ fn progress_unchecked(s: &str) -> String {
 /// C `asctime(localtime(&now))`, e.g. `"Sat Dec 26 19:05:00 2026\n"`, as
 /// C++ prints in the -log header/footer and the fatal-error context.
 fn asctime_now() -> String {
-    let secs = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0);
+    let secs = unix_time().as_secs() as i64;
     #[cfg(unix)]
     {
         unsafe extern "C" {
@@ -2496,10 +2503,7 @@ pub fn get_progress_level_str() -> String {
 }
 
 fn get_progress_time_secs() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+    unix_time().as_secs()
 }
 
 fn progress_step_throttle(state: &mut ProgressState, is_last_step: bool) -> bool {
@@ -3087,10 +3091,7 @@ fn init_rand_seed() -> uint32 {
         Some(seed) => {
             set_cmd_opt_used("randseed");
             if seed == 0 {
-                let now = std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map(|d| d.as_secs())
-                    .unwrap_or(0);
+                let now = unix_time().as_secs();
                 (now.wrapping_mul(u64::from(std::process::id()))) as uint32
             } else {
                 seed
