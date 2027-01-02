@@ -163,7 +163,7 @@ The tests also exercise real upstream fixtures in `muscle/test_data`.
 
 ## Benchmarks
 
-Measured 2026-12-28 on `main` against vendored upstream MUSCLE commit
+Measured 2026-12-28 on `main` (before the corrections of 1 January 2027) against vendored upstream MUSCLE commit
 `a9a2b744ab7c` (`v5.3-11-ga9a2b74`), on macOS arm64 (18 cores).
 
 These are local measurements: the median of three runs, using wall seconds
@@ -204,9 +204,9 @@ on `-threads` (default: the number of CPU cores), exactly as upstream's does.
 
 ## Differences from upstream
 
-On valid input the output is meant to be byte-identical to upstream MUSCLE
-(verified on the parity suite and on `-align`, `-super5`, `-super6` for all
-`test_data/fa` sets and all `test_data/mega` sets). Deliberate differences:
+On valid input the output is meant to be the same as that of upstream MUSCLE,
+except where upstream has bugs. Some of these change ordinary results, mainly
+of `-super5` (see below). Deliberate differences:
 
 **Upstream bugs are not replicated.** Upstream crashes, reads or writes out
 of bounds, divides by zero or prints garbage on a number of inputs; this
@@ -335,4 +335,4 @@ In addition, we appreciate if you cite the paper below describing the translatio
 
 ## License
 
-GPL-3.0
+GPL-3.0, as for MUSCLE; see [LICENSE](LICENSE).
